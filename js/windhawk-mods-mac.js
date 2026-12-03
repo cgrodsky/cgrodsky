@@ -109,6 +109,7 @@ window.WhMacLook = window.WhMacLook || {
       /* the symbols: small and dark, only while pointing at the group (macOS behaviour) */
       .win .win-controls button.ctl::before, .win .win-controls button.ctl::after { opacity: 0; transition: opacity .1s; }
       .win .win-controls:hover button.ctl::before, .win .win-controls:hover button.ctl::after { opacity: 1; }
+      @media (hover: none) { .win .win-controls button.ctl::before, .win .win-controls button.ctl::after { opacity: 1; } }
       .win .win-controls .ctl-close::before, .win .win-controls .ctl-close::after { width: 7px !important; border-top-width: 1.2px !important; }
       .win .win-controls .ctl-min::before { width: 7px !important; border-top-width: 1.2px !important; }
       .win .win-controls .ctl-max::before { width: 6px !important; height: 6px !important; border: 0 !important; background: rgba(0,0,0,.55); clip-path: polygon(0 0, 100% 0, 0 100%, 0 0, 100% 100%, 100% 0); transform: translate(-50%, -50%) !important; }
@@ -161,11 +162,11 @@ window.WhMacLook = window.WhMacLook || {
 };
 
 /* Windhawk mod "macOS look": window controls, windows, menus and controls styled from the measurements
-   and colours in the "macOS UI Library" for Sketch (www.macosui.com, Version 7) that the owner supplied.
-   Only values were taken (sizes, radii, colours, shadows, blur); no images or symbols are copied. Library
+   and colors in the "macOS UI Library" for Sketch (www.macosui.com, Version 7) that the owner supplied.
+   Only values were taken (sizes, radii, colors, shadows, blur); no images or symbols are copied. Library
    values used:
-     Window controls: 12px circles 8px apart (close #ed6a5f, minimise #f4bf4f, zoom #61c554), 0.5px border
-       rgba(0,0,0,.2). Title: 13px, #4d4d4d, centred. Title bar rgba(252,252,252,.8) with 30px blur.
+     Window controls: 12px circles 8px apart (close #ed6a5f, minimize #f4bf4f, zoom #61c554), 0.5px border
+       rgba(0,0,0,.2). Title: 13px, #4d4d4d, centered. Title bar rgba(252,252,252,.8) with 30px blur.
      Window: 10px radius; shadows 0 0 3px rgba(0,0,0,.25) and 0 8px 40px rgba(0,0,0,.25).
      Menu: 6px radius; rgba(246,246,246,.75) with 25px blur; shadows 0 0 2px rgba(0,0,0,.5) and 0 8px 40px
        rgba(0,0,0,.25); 22px rows, 13px text; separator #c6c6c6 at 50%; selection #007aff.
@@ -187,18 +188,18 @@ window.Windhawk && Windhawk.registerMod({
 
 Gives Windows 12 the look of macOS. Choose the **Style**: **macOS 27** uses the measurements from Apple's own macOS 27 design kit (Liquid Glass: bigger 14 px traffic lights, 16 px window corners, rounder frosted menus, the newer blue), and **Classic** uses the macOS UI Library for Sketch (Big Sur).
 
-- **Traffic-light window buttons**: red, yellow and green circles on the left of every title bar (close, minimise, zoom). Their symbols appear when you point at them. On touch screens each button has a larger invisible tap area.
-- **macOS windows**: rounded 10 px corners, the soft two-layer macOS shadow, a frosted title bar and a centred title.
+- **Traffic-light window buttons**: red, yellow and green circles on the left of every title bar (close, minimize, zoom). Their symbols appear when you point at them (always shown on touch screens, where each button also has a larger tap area).
+- **macOS windows**: rounded 10 px corners, the soft two-layer macOS shadow, a frosted title bar and a centered title.
 - **macOS menus**: right-click menus become compact frosted macOS menus with blue highlighted items.
 - **Controls**: blue switches, checkboxes, radio buttons and focus rings, and main buttons in the macOS blue style.
 - **System font**: the Mac system font where the device has it.
 
-Each part has its own switch in Settings. Dark theme uses matching dark colours.
+Each part has its own switch in Settings. Dark theme uses matching dark colors.
 
 Tip: this mod's **Main buttons** setting and the separate **macOS buttons** mod both restyle main buttons. Use one or the other.
 
 ### Credits
-Measurements and colours from Apple's macOS 27 design kit for Figma and the macOS UI Library for Sketch (www.macosui.com). No images from either are included.`,
+Measurements and colors from Apple's macOS 27 design kit for Figma and the macOS UI Library for Sketch (www.macosui.com). No images from either are included.`,
   changelog: [{ version: "1.1.0", date: "2026-12-03", notes: "macOS 27 style from Apple's design kit (now the default); the Big Sur look is the Classic style." }, { version: "1.0.0", date: "2026-12-03", notes: "First release." }],
   settings: [
     { key: "style", label: "Style", type: "select", default: "tahoe", options: [{ value: "tahoe", label: "macOS 27 (Liquid Glass)" }, { value: "classic", label: "Classic (Big Sur)" }], description: "macOS 27 uses Apple's current design kit; Classic uses the macOS UI Library." },
@@ -215,11 +216,12 @@ Measurements and colours from Apple's macOS 27 design kit for Figma and the macO
 });
 
 /* Mac dock + menu bar for the Apple theme kits. While a kit's theme is current, the Windows 12 taskbar is
-   restyled into a frosted, centred dock (app icons on Mac-style rounded-square tiles, a dot under running
+   restyled into a frosted, centered dock (app icons on Mac-style rounded-square tiles, a dot under running
    apps, magnify on hover with a mouse) and a Mac menu bar runs across the top: the Windows 12 logo (opens
    Start), the active app's name, app menus, and Wi-Fi, battery, search and the clock on the right — each
-   opens the matching Windows 12 panel. Maximised windows sit between the bar and the dock. The icons are
-   the sim's own app icons on Mac-style tiles; no Apple icons or logos are used. */
+   opens the matching Windows 12 panel. Maximized windows sit between the bar and the dock. The icons are
+   the sim's own app icons on Mac-style tiles, except File Explorer and Calculator, which use the Finder and
+   Calculator icons the owner supplied (assets/mac/). */
 window.WhMacShell = window.WhMacShell || (function () {
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const IC = {
@@ -246,6 +248,8 @@ window.WhMacShell = window.WhMacShell || (function () {
   }
   const winTitle = (w) => { const t = w && w.querySelector(".win-titlebar .t-text"); return t ? t.textContent.trim() : ""; };
   const press = (sel) => { const e = document.querySelector(sel); if (e) e.click(); };
+  // Mac app icons the owner supplied, shown in the dock for the matching Windows 12 apps.
+  const MAC_ICONS = { fileexplorer: "assets/mac/finder.png", calculator: "assets/mac/calculator.png" };
   function css(o) {
     const MB = o.bar, M = o.style === "tahoe";
     return `
@@ -270,11 +274,13 @@ window.WhMacShell = window.WhMacShell || (function () {
         box-shadow: ${M ? "inset 0 0 0 .5px rgba(255,255,255,.9), inset 0 -1px 1px rgba(0,0,0,.06), 0 1.5px 3px rgba(0,0,0,.22)" : "0 0 0 .5px rgba(0,0,0,.12), 0 1.5px 3px rgba(0,0,0,.25)"} !important;
         display: inline-flex !important; align-items: center; justify-content: center; }
       body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-img, body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-fallback { width: 34px !important; height: 34px !important; }
+      ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap { background: url("${url}") center / 116% no-repeat !important; box-shadow: none !important; }
+      body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap > * { visibility: hidden !important; }`).join("\n")}
       body.whm-on .taskbar .tb-apps > .tb-btn[data-app]::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(0,0,0,.55); }
       body.dark.whm-on .taskbar .tb-apps > .tb-btn[data-app]::after { background: rgba(255,255,255,.8); }
       @media (hover: hover) and (pointer: fine) { body.whm-on .taskbar .tb-apps > .tb-btn:hover { transform: scale(1.28) translateY(-6px); } }
       body.whm-on .taskbar .tb-apps > .tb-btn:active { filter: brightness(.82); }
-      /* maximised windows: between the menu bar and the dock */
+      /* maximized windows: between the menu bar and the dock */
       body.whm-on .win.maximized { top: ${MB}px !important; height: calc(100% - ${MB}px - 84px) !important; }
       body.whm-on .start-menu, body.whm-on .search-panel { bottom: 92px !important; }
       /* menu bar */
@@ -385,7 +391,7 @@ window.WhMacShell = window.WhMacShell || (function () {
 
 /* Windhawk "Apple theme kits": downloading one from Windhawk adds its theme to Settings › Personalization ›
    Themes. Picking that theme applies the whole Apple look (window buttons, windows, menus, controls, main
-   buttons, accent colour, wallpaper); picking any other theme turns the look off again. Uninstalling or
+   buttons, accent color, wallpaper); picking any other theme turns the look off again. Uninstalling or
    turning off the kit removes its theme, and if it was the current theme, switches back to Windows (light).
    Wallpapers (assets/wall_apple_old.jpg, wall_apple_new.jpg) are original abstract art, not Apple's images. */
 (function () {
@@ -400,7 +406,7 @@ Adds the **${o.theme}** theme to **Settings › Personalization › Themes**. Th
 Choose the theme to switch Windows 12 to ${o.look}:
 - traffic-light window buttons, ${o.winNote}
 - frosted macOS menus and blue switches, checkboxes and focus rings
-- macOS blue main buttons and accent colour (${o.accent})
+- macOS blue main buttons and accent color (${o.accent})
 - a Mac dock in place of the taskbar (your apps on Mac-style rounded-square tiles, a dot under open apps) and a Mac menu bar across the top with the app's name, app menus, Wi-Fi, battery, search and the clock
 - a matching wallpaper (original artwork made for this kit)
 
@@ -439,13 +445,13 @@ ${o.credits} No Apple images are included.`,
     look: "the classic Big Sur-era Mac look", winNote: "10 px rounded windows and the frosted title bar",
     accent: "#007aff", wallpaper: "assets/wall_apple_old.jpg", thumb: "assets/wall_apple_old_thumb.jpg",
     description: "Adds an Old Apple (Big Sur) theme to Settings › Personalization › Themes.", installs: 71200, rating: 4.7,
-    credits: "Measurements and colours from the macOS UI Library for Sketch (www.macosui.com).",
+    credits: "Measurements and colors from the macOS UI Library for Sketch (www.macosui.com).",
   });
   themeKit({
     id: "apple-theme-new", name: "New Apple theme kit", theme: "New Apple (macOS 27)", themeId: "apple-new", kit: "apple-new", style: "tahoe",
     look: "the current Liquid Glass Mac look", winNote: "16 px rounded windows and the 14 px buttons of macOS 27",
     accent: "#0088ff", wallpaper: "assets/wall_apple_new.jpg", thumb: "assets/wall_apple_new_thumb.jpg",
     description: "Adds a New Apple (macOS 27) theme to Settings › Personalization › Themes.", installs: 88900, rating: 4.8,
-    credits: "Measurements and colours from Apple's macOS 27 design kit for Figma.",
+    credits: "Measurements and colors from Apple's macOS 27 design kit for Figma.",
   });
 })();
