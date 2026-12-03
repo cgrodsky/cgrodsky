@@ -88,6 +88,10 @@
     { id: "lakeside", name: "Lakeside (time of day)", mode: "dark", accent: "#2a5bd7", cursor: "white", bg: { mode: "dynamic" }, thumb: T("dyn_sunset") },
     { id: "xp", name: "Windows XP (classic)", mode: "light", accent: "#245edb", cursor: "white", xp: true, bg: { mode: "picture", wallpaper: "assets/xp_wallpaper.png" }, thumb: "assets/xp_wallpaper.png" },
   ];
+  // Theme packs added by other parts of Windows 12 (e.g. a Windhawk theme kit) while they are installed:
+  // Personalize.registerThemes(source, [pack…]) / unregisterThemes(source). A pack may carry `kit`, a look
+  // that its provider switches on while that theme is the current one (stored in desktop.themeKit).
+  const EXTRA = new Map();
   const packThumb = (t) => t.thumb || (t.bg && t.bg.images && t.bg.images[0] ? thumbOf(t.bg.images[0]) : t.bg && t.bg.wallpaper ? wpUrl(t.bg.wallpaper) : "");
 
   // ===================================================================
@@ -295,11 +299,22 @@
     const bg = { mode: b.mode, fit: b.fit };
     if (b.mode === "picture" || b.mode === "solid") bg.wallpaper = wp;
     if (b.mode === "slideshow") Object.assign(bg, ss.source === "folder" ? { source: "folder", folder: ss.folder } : { images: ss.images }, { interval: ss.interval, shuffle: ss.shuffle });
-    return { name: name || "Custom", mode: resolvedMode(), accent: (S().accent || "#0067c0").toLowerCase(), cursor: cursorStyle(), xp: !!S().desktop.xpTheme, bg };
+    return { name: name || "Custom", kit: S().desktop.themeKit || "", mode: resolvedMode(), accent: (S().accent || "#0067c0").toLowerCase(), cursor: cursorStyle(), xp: !!S().desktop.xpTheme, bg };
   }
   function bgSig(bg) { if (!bg) return ""; const m = bg.mode; if (m === "picture" || m === "solid") return m + ":" + wpUrl(bg.wallpaper); if (m === "slideshow") return m + ":" + (bg.source === "folder" ? "f:" + (bg.folder || []).join("/") : (bg.images || []).join("|")); return m; }
-  function themeSig(t) { return [t.mode, (t.accent || "").toLowerCase(), bgSig(t.bg), !!t.xp].join("#"); }
-  function allThemes() { return PACKS.map((t) => Object.assign({ builtin: true }, t)).concat((pz().theme.custom || []).map((t) => Object.assign({ builtin: false }, t))); }
+  function themeSig(t) { return [t.mode, (t.accent || "").toLowerCase(), bgSig(t.bg), !!t.xp, t.kit || ""].join("#"); }
+  function extraThemes() { const out = []; EXTRA.forEach((list, source) => list.forEach((t) => out.push(Object.assign({ builtin: true, source }, t)))); return out; }
+  function allThemes() { return PACKS.map((t) => Object.assign({ builtin: true }, t)).concat(extraThemes(), (pz().theme.custom || []).map((t) => Object.assign({ builtin: false }, t))); }
+  function registerThemes(source, list) {
+    const src = String(source || "");
+    if (!src) return;
+    EXTRA.set(src, (Array.isArray(list) ? list : []).filter((t) => t && t.id && t.name).map((t) => Object.assign({}, t)));
+    try { window.dispatchEvent(new CustomEvent("themes-changed", { detail: { source: src } })); } catch (_) {}
+  }
+  function unregisterThemes(source) {
+    if (!EXTRA.delete(String(source || ""))) return;
+    try { window.dispatchEvent(new CustomEvent("themes-changed", { detail: { source: String(source) } })); } catch (_) {}
+  }
   function currentThemeId() {
     const sig = themeSig(snapshot()), all = allThemes(), last = all.find((x) => x.id === pz().theme.current);
     if (last && themeSig(last) === sig) return last.id;   // the theme last applied / saved, if nothing changed since
@@ -332,6 +347,7 @@
     if (t.accent) { S().accent = t.accent; document.documentElement.style.setProperty("--accent", t.accent); }
     S().desktop.xpTheme = !!t.xp;
     S().desktop.taskbarStyle = t.taskbar || "";
+    S().desktop.themeKit = t.kit || "";
     applyTaskbarStyle();
     if (t.cursor && window.A11y && A11y.set) { try { A11y.set("ptr.style", t.cursor, { now: true }); } catch (_) {} }
     const bg = Object.assign({}, t.bg || { mode: "picture", wallpaper: "default" });
@@ -1055,6 +1071,7 @@
       if (t.bg && t.bg.mode === "solid") img.style.background = t.bg.wallpaper; else if (th) img.style.backgroundImage = `url("${th}")`;
       if (t.bg && t.bg.mode === "slideshow" && t.bg.source === "folder") { img.style.background = "linear-gradient(135deg,#6b8bd6,#9b6fd8)"; img.appendChild(el(`<span class="pz-theme-tag">Slideshow</span>`)); }
       it.querySelector(".pz-theme-acc").style.background = t.accent;
+      if (t.source && t.sourceName) img.appendChild(el(`<span class="pz-theme-tag">${esc(t.sourceName)}</span>`));
       it.classList.toggle("pz-theme-dark", t.mode === "dark");
       const use = () => { applyTheme(t); redraw(); };
       it.onclick = use; it.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); use(); } };
@@ -1269,7 +1286,7 @@
     wallpaperCss, crossfade, setBackground: setBg, nextBackground: slideNext,
     spotlight: () => spotCurrent(), dynamicPhase: (d) => dynPhase(d), sunTimes,
     // themes
-    themes: allThemes, applyTheme: (idOrTheme) => applyTheme(typeof idOrTheme === "string" ? allThemes().find((t) => t.id === idOrTheme) : idOrTheme),
+    themes: allThemes, registerThemes, unregisterThemes, applyTheme: (idOrTheme) => applyTheme(typeof idOrTheme === "string" ? allThemes().find((t) => t.id === idOrTheme) : idOrTheme),
     currentTheme: currentThemeId, saveTheme, exportTheme, importTheme: importThemeText, snapshot,
     // night light / HDR
     nightTick: () => nightTick(true), nightStatus, setHdr: (v) => { pz().hdr = !!v; save(); applyHdr(); }, hdrSupported,

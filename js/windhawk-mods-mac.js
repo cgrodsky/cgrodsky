@@ -67,56 +67,10 @@ Button design from Uiverse.io by **mrhyddenn** (https://uiverse.io/mrhyddenn/cud
   },
 });
 
-/* Windhawk mod "macOS look": window controls, windows, menus and controls styled from the measurements
-   and colours in the "macOS UI Library" for Sketch (www.macosui.com, Version 7) that the owner supplied.
-   Only values were taken (sizes, radii, colours, shadows, blur); no images or symbols are copied. Library
-   values used:
-     Window controls: 12px circles 8px apart (close #ed6a5f, minimise #f4bf4f, zoom #61c554), 0.5px border
-       rgba(0,0,0,.2). Title: 13px, #4d4d4d, centred. Title bar rgba(252,252,252,.8) with 30px blur.
-     Window: 10px radius; shadows 0 0 3px rgba(0,0,0,.25) and 0 8px 40px rgba(0,0,0,.25).
-     Menu: 6px radius; rgba(246,246,246,.75) with 25px blur; shadows 0 0 2px rgba(0,0,0,.5) and 0 8px 40px
-       rgba(0,0,0,.25); 22px rows, 13px text; separator #c6c6c6 at 50%; selection #007aff.
-     Primary push button: #007aff, 5px radius, top shading rgba(255,255,255,.17) -> 0, shadow 0 .5px .5px
-       rgba(0,0,0,.1), white 13px label.
-     Switch: on track #007aff, off track rgba(0,0,0,.04) with inset 0 1px 2px rgba(0,0,0,.1); white knob
-       with 0.5px rgba(0,0,0,.08) border. Checkbox / radio tint #007aff. Focus ring #007aff at 50%. */
-window.Windhawk && Windhawk.registerMod({
-  id: "macos-look",
-  name: "macOS look",
-  author: "w12-community",
-  version: "1.1.0",
-  updated: "2026-12-03",
-  category: "Windows",
-  description: "Traffic-light window buttons, macOS windows, menus and controls, measured from the macOS UI Library.",
-  installs: 96100,
-  rating: 4.8,
-  readme: `## macOS look
-
-Gives Windows 12 the look of macOS. Choose the **Style**: **macOS 27** uses the measurements from Apple's own macOS 27 design kit (Liquid Glass: bigger 14 px traffic lights, 16 px window corners, rounder frosted menus, the newer blue), and **Classic** uses the macOS UI Library for Sketch (Big Sur).
-
-- **Traffic-light window buttons**: red, yellow and green circles on the left of every title bar (close, minimise, zoom). Their symbols appear when you point at them. On touch screens each button has a larger invisible tap area.
-- **macOS windows**: rounded 10 px corners, the soft two-layer macOS shadow, a frosted title bar and a centred title.
-- **macOS menus**: right-click menus become compact frosted macOS menus with blue highlighted items.
-- **Controls**: blue switches, checkboxes, radio buttons and focus rings, and main buttons in the macOS blue style.
-- **System font**: the Mac system font where the device has it.
-
-Each part has its own switch in Settings. Dark theme uses matching dark colours.
-
-Tip: this mod's **Main buttons** setting and the separate **macOS buttons** mod both restyle main buttons. Use one or the other.
-
-### Credits
-Measurements and colours from Apple's macOS 27 design kit for Figma and the macOS UI Library for Sketch (www.macosui.com). No images from either are included.`,
-  changelog: [{ version: "1.1.0", date: "2026-12-03", notes: "macOS 27 style from Apple's design kit (now the default); the Big Sur look is the Classic style." }, { version: "1.0.0", date: "2026-12-03", notes: "First release." }],
-  settings: [
-    { key: "style", label: "Style", type: "select", default: "tahoe", options: [{ value: "tahoe", label: "macOS 27 (Liquid Glass)" }, { value: "classic", label: "Classic (Big Sur)" }], description: "macOS 27 uses Apple's current design kit; Classic uses the macOS UI Library." },
-    { key: "traffic", label: "Traffic-light window buttons", type: "boolean", default: true },
-    { key: "windows", label: "macOS windows and title bars", type: "boolean", default: true },
-    { key: "menus", label: "macOS menus", type: "boolean", default: true },
-    { key: "controls", label: "Blue switches, checkboxes and focus rings", type: "boolean", default: true },
-    { key: "buttons", label: "Main buttons in macOS blue", type: "boolean", default: true, description: "Turn off if you use the macOS buttons mod." },
-    { key: "font", label: "Mac system font", type: "boolean", default: false, description: "Uses the Mac font on Apple devices; other devices keep a similar system font." },
-  ],
-  apply(settings, ctx) {
+/* Shared by the "macOS look" mod and the two Apple theme kits: builds the macOS look's stylesheet from a
+   settings object { style: "tahoe"|"classic", traffic, windows, menus, controls, buttons, font }. */
+window.WhMacLook = window.WhMacLook || {
+  css(settings) {
     const parts = [];
     // Two sets of measurements. "tahoe": Apple's macOS 27 Figma kit (Window Controls, Window BG, Menu
     // Background, Menu Items, Buttons, Toggles - Switches). "classic": the macOS UI Library for Sketch.
@@ -202,6 +156,119 @@ Measurements and colours from Apple's macOS 27 design kit for Figma and the macO
     if (settings.font) parts.push(`
       body, .win, .win-titlebar, .desk-ctx, .taskbar { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", system-ui, sans-serif; }
     `);
-    ctx.css(parts.join("\n"));
+    return parts.join("\n");
+  },
+};
+
+/* Windhawk mod "macOS look": window controls, windows, menus and controls styled from the measurements
+   and colours in the "macOS UI Library" for Sketch (www.macosui.com, Version 7) that the owner supplied.
+   Only values were taken (sizes, radii, colours, shadows, blur); no images or symbols are copied. Library
+   values used:
+     Window controls: 12px circles 8px apart (close #ed6a5f, minimise #f4bf4f, zoom #61c554), 0.5px border
+       rgba(0,0,0,.2). Title: 13px, #4d4d4d, centred. Title bar rgba(252,252,252,.8) with 30px blur.
+     Window: 10px radius; shadows 0 0 3px rgba(0,0,0,.25) and 0 8px 40px rgba(0,0,0,.25).
+     Menu: 6px radius; rgba(246,246,246,.75) with 25px blur; shadows 0 0 2px rgba(0,0,0,.5) and 0 8px 40px
+       rgba(0,0,0,.25); 22px rows, 13px text; separator #c6c6c6 at 50%; selection #007aff.
+     Primary push button: #007aff, 5px radius, top shading rgba(255,255,255,.17) -> 0, shadow 0 .5px .5px
+       rgba(0,0,0,.1), white 13px label.
+     Switch: on track #007aff, off track rgba(0,0,0,.04) with inset 0 1px 2px rgba(0,0,0,.1); white knob
+       with 0.5px rgba(0,0,0,.08) border. Checkbox / radio tint #007aff. Focus ring #007aff at 50%. */
+window.Windhawk && Windhawk.registerMod({
+  id: "macos-look",
+  name: "macOS look",
+  author: "w12-community",
+  version: "1.1.0",
+  updated: "2026-12-03",
+  category: "Windows",
+  description: "Traffic-light window buttons, macOS windows, menus and controls, measured from the macOS UI Library.",
+  installs: 96100,
+  rating: 4.8,
+  readme: `## macOS look
+
+Gives Windows 12 the look of macOS. Choose the **Style**: **macOS 27** uses the measurements from Apple's own macOS 27 design kit (Liquid Glass: bigger 14 px traffic lights, 16 px window corners, rounder frosted menus, the newer blue), and **Classic** uses the macOS UI Library for Sketch (Big Sur).
+
+- **Traffic-light window buttons**: red, yellow and green circles on the left of every title bar (close, minimise, zoom). Their symbols appear when you point at them. On touch screens each button has a larger invisible tap area.
+- **macOS windows**: rounded 10 px corners, the soft two-layer macOS shadow, a frosted title bar and a centred title.
+- **macOS menus**: right-click menus become compact frosted macOS menus with blue highlighted items.
+- **Controls**: blue switches, checkboxes, radio buttons and focus rings, and main buttons in the macOS blue style.
+- **System font**: the Mac system font where the device has it.
+
+Each part has its own switch in Settings. Dark theme uses matching dark colours.
+
+Tip: this mod's **Main buttons** setting and the separate **macOS buttons** mod both restyle main buttons. Use one or the other.
+
+### Credits
+Measurements and colours from Apple's macOS 27 design kit for Figma and the macOS UI Library for Sketch (www.macosui.com). No images from either are included.`,
+  changelog: [{ version: "1.1.0", date: "2026-12-03", notes: "macOS 27 style from Apple's design kit (now the default); the Big Sur look is the Classic style." }, { version: "1.0.0", date: "2026-12-03", notes: "First release." }],
+  settings: [
+    { key: "style", label: "Style", type: "select", default: "tahoe", options: [{ value: "tahoe", label: "macOS 27 (Liquid Glass)" }, { value: "classic", label: "Classic (Big Sur)" }], description: "macOS 27 uses Apple's current design kit; Classic uses the macOS UI Library." },
+    { key: "traffic", label: "Traffic-light window buttons", type: "boolean", default: true },
+    { key: "windows", label: "macOS windows and title bars", type: "boolean", default: true },
+    { key: "menus", label: "macOS menus", type: "boolean", default: true },
+    { key: "controls", label: "Blue switches, checkboxes and focus rings", type: "boolean", default: true },
+    { key: "buttons", label: "Main buttons in macOS blue", type: "boolean", default: true, description: "Turn off if you use the macOS buttons mod." },
+    { key: "font", label: "Mac system font", type: "boolean", default: false, description: "Uses the Mac font on Apple devices; other devices keep a similar system font." },
+  ],
+  apply(settings, ctx) {
+    ctx.css(window.WhMacLook.css(settings));
   },
 });
+
+/* Windhawk "Apple theme kits": downloading one from Windhawk adds its theme to Settings › Personalization ›
+   Themes. Picking that theme applies the whole Apple look (window buttons, windows, menus, controls, main
+   buttons, accent colour, wallpaper); picking any other theme turns the look off again. Uninstalling or
+   turning off the kit removes its theme, and if it was the current theme, switches back to Windows (light).
+   Wallpapers (assets/wall_apple_old.jpg, wall_apple_new.jpg) are original abstract art, not Apple's images. */
+(function () {
+  function themeKit(o) {
+    window.Windhawk && Windhawk.registerMod({
+      id: o.id, name: o.name, author: "w12-community", version: "1.0.0", updated: "2026-12-03", category: "Desktop",
+      description: o.description, installs: o.installs, rating: o.rating,
+      readme: `## ${o.name}
+
+Adds the **${o.theme}** theme to **Settings › Personalization › Themes**. The theme is only there while this kit is installed and turned on.
+
+Choose the theme to switch Windows 12 to ${o.look}:
+- traffic-light window buttons, ${o.winNote}
+- frosted macOS menus and blue switches, checkboxes and focus rings
+- macOS blue main buttons and accent colour (${o.accent})
+- a matching wallpaper (original artwork made for this kit)
+
+Pick any other theme to go back. Uninstalling the kit removes the theme too.
+
+### Credits
+${o.credits} No Apple images are included.`,
+      changelog: [{ version: "1.0.0", date: "2026-12-03", notes: "First release." }],
+      settings: [],
+      apply(settings, ctx) {
+        const P = window.Personalize;
+        const SRC = "windhawk:" + o.id;
+        if (P && P.registerThemes) P.registerThemes(SRC, [{ id: o.themeId, name: o.theme, sourceName: "Windhawk", mode: "light", accent: o.accent, cursor: "white", kit: o.kit, bg: { mode: "picture", wallpaper: o.wallpaper }, thumb: o.thumb }]);
+        const look = ctx.css("");
+        const active = () => !!(window.State && State.data && State.data.desktop && State.data.desktop.themeKit === o.kit);
+        const sync = () => look.update(active() ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, font: false }) : "");
+        sync();
+        ctx.on(window, "theme-change", sync);
+        return function cleanup() {
+          const wasActive = active();
+          if (P && P.unregisterThemes) P.unregisterThemes(SRC);
+          if (wasActive && P && P.applyTheme) { try { P.applyTheme("win-light"); } catch (e) {} }
+        };
+      },
+    });
+  }
+  themeKit({
+    id: "apple-theme-old", name: "Old Apple theme kit", theme: "Old Apple (Big Sur)", themeId: "apple-old", kit: "apple-old", style: "classic",
+    look: "the classic Big Sur-era Mac look", winNote: "10 px rounded windows and the frosted title bar",
+    accent: "#007aff", wallpaper: "assets/wall_apple_old.jpg", thumb: "assets/wall_apple_old_thumb.jpg",
+    description: "Adds an Old Apple (Big Sur) theme to Settings › Personalization › Themes.", installs: 71200, rating: 4.7,
+    credits: "Measurements and colours from the macOS UI Library for Sketch (www.macosui.com).",
+  });
+  themeKit({
+    id: "apple-theme-new", name: "New Apple theme kit", theme: "New Apple (macOS 27)", themeId: "apple-new", kit: "apple-new", style: "tahoe",
+    look: "the current Liquid Glass Mac look", winNote: "16 px rounded windows and the 14 px buttons of macOS 27",
+    accent: "#0088ff", wallpaper: "assets/wall_apple_new.jpg", thumb: "assets/wall_apple_new_thumb.jpg",
+    description: "Adds a New Apple (macOS 27) theme to Settings › Personalization › Themes.", installs: 88900, rating: 4.8,
+    credits: "Measurements and colours from Apple's macOS 27 design kit for Figma.",
+  });
+})();
