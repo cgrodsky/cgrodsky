@@ -39,7 +39,7 @@
       doom: "id Software", cafe: "Sip & Bite Inc.", messenger: "Microsoft Corporation", xbox: "Microsoft Corporation",
       grammarly: "Grammarly, Inc.", spotify: "Spotify AB", netflix: "Netflix, Inc.", discord: "Discord Inc.", whatsapp: "WhatsApp LLC",
       zoom: "Zoom Video Communications", slack: "Slack Technologies", notion: "Notion Labs", figma: "Figma, Inc.", audacity: "Audacity Team",
-      flstudio: "Image-Line", krillion: "Everythingle · original game by krillion.io", oddlyright: "Windows 12 Game Studios", windhawk: "Ramen Software",
+      flstudio: "Image-Line", krillion: "Everythingle · original game by krillion.io", oddlyright: "Windows 12 Game Studios", windhawk: "Ramen Software", unity: "Unity Technologies", unreal: "Epic Games",
     };
     const publisher = (a) => PUB[a.id] || (a.game ? "Windows 12 Game Studios" : a.decorative ? "Contoso Ltd." : "Microsoft Corporation");
     // Web games (a.web) are real third-party sites: the Store shows honest facts about them — no made-up
