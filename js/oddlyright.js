@@ -88,15 +88,16 @@
   //  Tiers (our own names and points)
   // =====================================================================
   const TIERS = {
-    oddly: { name: "Oddly Right", pts: 125, lvl: 5, lines: ["Nobody saw that coming.", "Right, and wonderfully odd.", "A rare find. Take a bow."] },
-    gem: { name: "Hidden Gem", pts: 80, lvl: 4, lines: ["Most people walk right past that one.", "A lovely find.", "Not many people go there."] },
-    path: { name: "Off the Path", pts: 50, lvl: 3, lines: ["A step away from the crowd.", "Good, and a little unusual.", "Not the first thing people say."] },
-    fair: { name: "Fair Pick", pts: 25, lvl: 2, lines: ["Solid and sensible.", "A respectable answer.", "Plenty of people think of that one."] },
-    crowd: { name: "Crowd Pleaser", pts: 12, lvl: 1, lines: ["The crowd loves this one.", "Right, and so is half the room.", "Classic. Very classic."] },
-    trap: { name: "Open Secret", pts: 8, lvl: 0, lines: ["Looks clever. Everyone thinks so.", "The famous surprise answer, so not a surprise.", "Sneaky pick, but lots of people know it."] },
+    oddly: { name: "Unicorn", pts: 1000, lvl: 6, lines: ["Almost nobody says that. Legendary.", "A true unicorn of an answer.", "Right, and practically one of a kind."] },
+    gem: { name: "Wild Card", pts: 750, lvl: 5, lines: ["Nobody saw that coming.", "Right, and wonderfully wild.", "A bold pick that pays off."] },
+    path: { name: "Rare Find", pts: 500, lvl: 4, lines: ["Most people walk right past that one.", "A lovely find.", "Not many people go there."] },
+    sharp: { name: "Sharp", pts: 300, lvl: 3, lines: ["A step away from the crowd.", "Good, and a little unusual.", "Not the first thing people say."] },
+    fair: { name: "Solid", pts: 150, lvl: 2, lines: ["Solid and sensible.", "A respectable answer.", "Plenty of people think of that one."] },
+    crowd: { name: "Crowd Pleaser", pts: 50, lvl: 1, lines: ["The crowd loves this one.", "Right, and so is half the room.", "Classic. Very classic."] },
+    trap: { name: "Bandwagon", pts: 100, lvl: 0, lines: ["Clever, but everyone jumped on it.", "The famous surprise answer, so not a surprise.", "Sneaky pick, but the whole bandwagon knows it."] },
   };
-  const TIER_ORDER = ["oddly", "gem", "path", "fair", "crowd", "trap"];
-  function tierFor(R) { return R >= 0.78 ? "oddly" : R >= 0.58 ? "gem" : R >= 0.38 ? "path" : R >= 0.2 ? "fair" : "crowd"; }
+  const TIER_ORDER = ["oddly", "gem", "path", "sharp", "fair", "crowd", "trap"];
+  function tierFor(R) { return R >= 0.8 ? "oddly" : R >= 0.64 ? "gem" : R >= 0.48 ? "path" : R >= 0.33 ? "sharp" : R >= 0.18 ? "fair" : "crowd"; }
   // A few hand-written notes for famous "clever" answers.
   const TRAP_NOTES = {
     "fruit:tomato": "Botanically right, and the most popular gotcha there is.",
@@ -842,12 +843,12 @@
     const rf = res.f != null ? clamp(1 - (Math.log10(res.f + 0.001) + 1) / 3.7, 0, 1) : null;
     let R = rs != null && rf != null ? 0.6 * rs + 0.4 * rf : rs != null ? rs : rf;
     const lt = res.listTier;
-    const listR = { c: 0.1, u: 0.5, r: 0.85 }[lt];
+    const listR = { c: 0.1, u: 0.4, r: 0.85 }[lt];
     // A listed answer always scores from its list tier, so the same answer earns the same points whether
     // Wikidata replied in time, was slow or was offline (online signals only rate answers not on the list).
     if (listR != null) R = listR;
     else if (R == null) R = 0.5;
-    if (res.fuzzy) R = Math.min(R, 0.3); // a close spelling scores Fair Pick at most
+    if (res.fuzzy) R = Math.min(R, 0.3); // a close spelling scores Solid at most
     const base = R;
     R = clamp(R - 0.07 * Math.min(n, 6), 0, 1);
     const trap = lt === "t" || (n >= 3 && base >= 0.55);
@@ -862,7 +863,7 @@
       const label = res.label && keyOf(res.label) !== keyOf(res.answer) ? res.label : res.answer;
       return label + (res.desc ? ": " + res.desc : "") + ".";
     }
-    if (res.fuzzy) return "Close enough to " + res.answer + " — a close spelling scores Fair Pick at most.";
+    if (res.fuzzy) return "Close enough to " + res.answer + " — a close spelling scores Solid at most.";
     return p.custom ? "On this prompt's answer list." : "On our answer list for this prompt.";
   }
 
@@ -1632,7 +1633,7 @@
         fb.className = "or-fb or-t-" + res.tier;
         fb.innerHTML = `<div class="or-fb-top"><span class="or-badge">${ic(res.tier === "trap" ? "eye" : "sparkle", 16)}${esc(T0.name)}</span><span class="or-pts">+${res.pts}</span></div>
           <div class="or-fb-ans">${esc(res.answer)}</div>
-          <div class="or-meter" role="img" aria-label="Rarity ${T0.lvl} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= T0.lvl ? "on" : ""}"></i>`).join("")}</div>
+          <div class="or-meter" role="img" aria-label="Rarity ${T0.lvl} of 6">${[1, 2, 3, 4, 5, 6].map((i) => `<i class="${i <= T0.lvl ? "on" : ""}"></i>`).join("")}</div>
           <p class="or-fb-line">${esc(res.line)}</p>
           <p class="or-fb-why">${esc(res.why)}</p>
           <p class="or-fb-sum" hidden></p>
@@ -1994,7 +1995,7 @@
           <li>${ic("timer", 22)}<span><b>Seven prompts, 25 seconds each.</b> A short “get ready” count comes first — tap it to skip.</span></li>
           <li>${ic("pencil", 22)}<span><b>Type any right answer.</b> A wrong answer doesn't end the prompt: fix it and try again until the clock runs out. Skip when you're stuck.</span></li>
           <li>${ic("sparkle", 22)}<span><b>Rarer is better.</b> Every right answer scores, and answers few people would think of score the most. You can't reuse an answer in the same round.</span></li>
-          <li>${ic("eye", 22)}<span><b>Watch for Open Secrets.</b> Some answers look clever but everybody gives them (think Liechtenstein for a landlocked country). They're right, but score low.</span></li>
+          <li>${ic("eye", 22)}<span><b>Watch out for the Bandwagon.</b> Some answers look clever but everybody gives them (think Liechtenstein for a landlocked country). They're right, but score low.</span></li>
           <li>${ic("calendar", 22)}<span><b>The Daily is the same for everyone</b> on a given date. Finish it each day to build a streak.</span></li>
         </ol>
         <section class="or-card"><h3 class="or-h3">Scoring</h3><div class="or-tiertable">${TIER_ORDER.map((t) => `<div class="or-tt-row or-t-${t}"><span class="or-pill or-t-${t}">${esc(TIERS[t].name)}</span><span class="or-tt-d">${esc({ oddly: "Almost nobody says this", gem: "A rare, lovely find", path: "Uncommon", fair: "A sensible pick", crowd: "One of the first answers people give", trap: "Looks clever, but it's everyone's go-to" }[t])}</span><b>+${TIERS[t].pts}</b></div>`).join("")}</div></section>

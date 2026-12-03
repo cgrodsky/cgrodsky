@@ -31,6 +31,7 @@ body.dark .or-app {
 .or-t-oddly { --tc: #8a3ffc; --tcbg: rgba(138, 63, 252, .12); }
 .or-t-gem { --tc: #0b958c; --tcbg: rgba(11, 149, 140, .12); }
 .or-t-path { --tc: #2c6be0; --tcbg: rgba(44, 107, 224, .12); }
+.or-t-sharp { --tc: #c2410c; --tcbg: rgba(194, 65, 12, .12); }
 .or-t-fair { --tc: #248a4c; --tcbg: rgba(36, 138, 76, .12); }
 .or-t-crowd { --tc: #636b78; --tcbg: rgba(99, 107, 120, .13); }
 .or-t-trap { --tc: #b86e00; --tcbg: rgba(214, 133, 0, .14); }
@@ -38,6 +39,7 @@ body.dark .or-app {
 body.dark .or-t-oddly { --tc: #b88bff; --tcbg: rgba(184, 139, 255, .16); }
 body.dark .or-t-gem { --tc: #35cdbf; --tcbg: rgba(53, 205, 191, .15); }
 body.dark .or-t-path { --tc: #69a4ff; --tcbg: rgba(105, 164, 255, .16); }
+body.dark .or-t-sharp { --tc: #ff9a5c; --tcbg: rgba(255, 154, 92, .16); }
 body.dark .or-t-fair { --tc: #5ccf86; --tcbg: rgba(92, 207, 134, .15); }
 body.dark .or-t-crowd { --tc: #a3aab6; --tcbg: rgba(163, 170, 182, .15); }
 body.dark .or-t-trap { --tc: #f5ae3c; --tcbg: rgba(245, 174, 60, .16); }
