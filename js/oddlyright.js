@@ -567,12 +567,13 @@
   //  Answer engine
   // =====================================================================
   const WDQS = "https://query.wikidata.org/sparql";
-  const TIMEOUT = 8000;
+  const TIMEOUT = 8000;  // one request
+  const LOOK_MS = 9000;  // one answer check (a search request plus a class check)
   const NET = { inflight: 0, queue: [], max: 2, ctrls: new Set(), requests: 0 };
   const ENG = { down: 0, reason: "", listeners: new Set(), timer: 0, last: "", slow: 0 };
   // Side services back off on their own after a failure (they never take the main engine down).
   const SIDE = { dm: 0, wp: 0 };
-  const sideDown = (k, err) => { SIDE[k] = Date.now() + (err && err.code === 429 ? 180000 : 60000); };
+  const sideDown = (k, err) => { if (err && err.code === "abort") return; SIDE[k] = Date.now() + (err && err.code === 429 ? 180000 : 60000); };
   const mem = new Map(); // in-memory cache of online lookups (also persisted, bounded)
   function settings() { return store().settings; }
   function engineMode() { return settings().engine === "offline" ? "off-setting" : Date.now() < ENG.down ? "off-fallback" : "online"; }
@@ -580,42 +581,51 @@
     const m = engineMode(); if (m === ENG.last) return; ENG.last = m;
     ENG.listeners.forEach((fn) => { try { fn(m); } catch (e) {} });
   }
-  // A single slow lookup just falls back for that answer; two in a row (or any hard failure such as
-  // 429, 5xx, a network error or malformed JSON) switch to the built-in lists for a while.
+  // A slow or failed lookup only affects that answer (the player can try it again). Only a run of
+  // failures in a row (3 slow / 5xx / bad replies, or 2 network errors) or a 429 switches to the
+  // built-in lists for a while. Requests we cancel ourselves (closing the window) never count.
   function markDown(err) {
     const code = err && err.code;
-    if (code === "timeout" && ++ENG.slow < 2) return;
+    if (code === "abort") return;
+    if (code !== 429 && ++ENG.slow < (code === "network" ? 2 : 3)) return;
     ENG.slow = 0;
-    const ms = code === 429 ? 120000 : code === "timeout" ? 30000 : 45000;
+    const ms = code === 429 ? 120000 : code === "network" ? 45000 : 30000;
     ENG.down = Date.now() + ms;
-    ENG.reason = code === 429 ? "busy" : code === "timeout" ? "slow" : code === "json" ? "bad reply" : "unreachable";
+    ENG.reason = code === 429 ? "busy" : code === "json" ? "bad reply" : code === "network" ? "unreachable" : "slow";
     clearTimeout(ENG.timer); ENG.timer = setTimeout(emitEngine, ms + 50);
     emitEngine();
   }
   function markUp() { ENG.slow = 0; if (ENG.down) { ENG.down = 0; ENG.reason = ""; clearTimeout(ENG.timer); } emitEngine(); }
 
-  function slot() { return new Promise((res) => { if (NET.inflight < NET.max) { NET.inflight++; res(); } else NET.queue.push(res); }); }
-  function release() { NET.inflight = Math.max(0, NET.inflight - 1); const n = NET.queue.shift(); if (n) { NET.inflight++; n(); } }
+  // Resolves false when a request may start, true when it was cancelled while waiting.
+  function slot() { return new Promise((res) => { if (NET.inflight < NET.max) { NET.inflight++; res(false); } else NET.queue.push(res); }); }
+  function release() { NET.inflight = Math.max(0, NET.inflight - 1); const n = NET.queue.shift(); if (n) { NET.inflight++; n(false); } }
   // A plain GET (no custom headers, so no CORS preflight; no referrer, no cookies).
   async function getJSON(url, ms) {
-    await slot();
+    if (await slot()) throw Object.assign(new Error("abort"), { code: "abort" }); // cancelled while queued
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     if (ctrl) NET.ctrls.add(ctrl);
     let timedOut = false;
     const t = setTimeout(() => { timedOut = true; if (ctrl) ctrl.abort(); }, ms || TIMEOUT);
+    // Why a request failed: our own timeout, our own cancel (window closed), or the network.
+    const failCode = () => (timedOut ? "timeout" : ctrl && ctrl.orStopped ? "abort" : "network");
     NET.requests++;
     try {
       let r;
       try { r = await fetch(url, { signal: ctrl ? ctrl.signal : undefined, credentials: "omit", referrerPolicy: "no-referrer", cache: "default" }); }
-      catch (e) { throw Object.assign(new Error(timedOut ? "timeout" : "network"), { code: timedOut ? "timeout" : "network" }); }
+      catch (e) { const c = failCode(); throw Object.assign(new Error(c), { code: c }); }
       if (r.status === 429) throw Object.assign(new Error("rate limited"), { code: 429 });
       if (!r.ok) throw Object.assign(new Error("http " + r.status), { code: r.status });
       let txt;
-      try { txt = await r.text(); } catch (e) { throw Object.assign(new Error(timedOut ? "timeout" : "network"), { code: timedOut ? "timeout" : "network" }); }
+      try { txt = await r.text(); } catch (e) { const c = failCode(); throw Object.assign(new Error(c), { code: c }); }
       try { return JSON.parse(txt); } catch (e) { throw Object.assign(new Error("malformed JSON"), { code: "json" }); }
     } finally { clearTimeout(t); if (ctrl) NET.ctrls.delete(ctrl); release(); }
   }
-  function abortAll() { NET.ctrls.forEach((c) => { try { c.abort(); } catch (e) {} }); }
+  // Cancel everything in flight or queued (the window closed). Not a network failure.
+  function abortAll() {
+    NET.queue.splice(0).forEach((wake) => wake(true));
+    NET.ctrls.forEach((c) => { try { c.orStopped = true; c.abort(); } catch (e) {} });
+  }
   const withTimeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(Object.assign(new Error("timeout"), { code: "timeout" })), ms); p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
 
   // ---- SPARQL building (user text is sanitised AND escaped before it goes into a string literal) ----
@@ -641,13 +651,19 @@
   }
   // Custom prompts: a user-chosen class can be a normal class, a taxon or an occupation.
   const customWhere = (qids) => ({ isa: qids, taxon: qids, occ: qids });
-  function searchQuery(w, terms) {
-    return "SELECT DISTINCT ?q ?item ?itemLabel ?itemDescription ?sl ?ord ?mt ?title WHERE {\n" +
+  // Step 1: a plain entity search (cheap). Step 2: a class check for the few hits that really match
+  // the answer, walking up from those items only. One combined query let the optimizer start the
+  // P279*/P171* walk from the class end, which often took 10-25 s.
+  function searchQuery(terms) {
+    return "SELECT ?q ?item ?itemLabel ?itemDescription ?sl ?ord ?mt WHERE {\n" +
       " VALUES ?q { " + terms.map(sparqlStr).join(" ") + " }\n" +
-      ' SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch"; wikibase:endpoint "www.wikidata.org"; mwapi:search ?q; mwapi:language "en"; mwapi:limit "10". ?item wikibase:apiOutputItem mwapi:item. ?ord wikibase:apiOrdinal true. ?mt wikibase:apiOutput "match/@text". }\n ' +
-      whereOf(w) + "\n ?item wikibase:sitelinks ?sl .\n" +
-      " OPTIONAL { ?art schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title . }\n" +
+      ' SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch"; wikibase:endpoint "www.wikidata.org"; mwapi:search ?q; mwapi:language "en"; mwapi:limit "10". ?item wikibase:apiOutputItem mwapi:item. ?ord wikibase:apiOrdinal true. ?mt wikibase:apiOutput "match/@text". }\n' +
+      " ?item wikibase:sitelinks ?sl .\n" +
       ' SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }\n} LIMIT 40';
+  }
+  function classQuery(w, qids) {
+    return "SELECT DISTINCT ?item ?title WHERE {\n VALUES ?item { " + qids.filter((q) => QID.test(q)).map((q) => "wd:" + q).join(" ") + " }\n " +
+      whereOf(w) + "\n OPTIONAL { ?art schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title . }\n} LIMIT 20";
   }
   const sparqlURL = (q) => WDQS + "?format=json&query=" + encodeURIComponent(q);
   function rowsOf(json) {
@@ -694,17 +710,37 @@
   }
   async function sparqlLookup(w, answer, ms) {
     const a = cleanForSearch(answer); if (!a) return { found: false };
+    const budget = ms || LOOK_MS, t0 = Date.now();
     const terms = [a];
     const n = norm(a), vs = variants(n);
     if (vs.length > 1 && keyOf(vs[1]) !== keyOf(a)) terms.push(vs[1]);
-    const json = await getJSON(sparqlURL(searchQuery(w, terms)), ms);
+    const tk = terms.map(keyOf);
+    const rows = rowsOf(await getJSON(sparqlURL(searchQuery(terms)), clamp(budget - 2000, 2500, 8000)));
     // Items with no sitelinks at all are mostly stubs or misfiled data (a "drummer" military rank
     // filed under musical instruments), so they don't count as online proof; the offline lists still can.
-    const rows = rowsOf(json).filter((x) => x.sl >= 1);
-    const r = pickRow(rows, terms);
+    const cands = rows.filter((r) => r.sl >= 1 && closeEnough(r, Math.max(0, tk.indexOf(keyOf(r.q))) > 0));
+    if (!cands.length) return { found: false }; // nothing by that name at all: a quick, definite "no"
+    const ids = [];
+    cands.slice().sort((x, y) => x.ord - y.ord).forEach((r) => { if (ids.length < 8 && ids.indexOf(r.qid) < 0) ids.push(r.qid); });
+    const json2 = await getJSON(sparqlURL(classQuery(w, ids)), clamp(budget - (Date.now() - t0), 2500, 8000));
+    if (!json2 || !json2.results || !Array.isArray(json2.results.bindings)) throw Object.assign(new Error("malformed JSON"), { code: "json" });
+    const ok = new Map();
+    json2.results.bindings.forEach((b) => {
+      const qid = ((b && b.item && typeof b.item.value === "string" ? b.item.value : "").match(/\/(Q\d+)$/) || [])[1];
+      if (qid && QID.test(qid) && !ok.get(qid)) ok.set(qid, b.title && typeof b.title.value === "string" ? b.title.value : "");
+    });
+    const okRows = cands.filter((r) => ok.has(r.qid)).map((r) => Object.assign({}, r, { title: ok.get(r.qid) }));
+    const r = pickRow(okRows, terms);
     if (!r) return { found: false };
+    // How well known the NAME is: a common answer often matches a minor duplicate item ("dog" ->
+    // Canis familiaris, 7 sites) while the main item fails the class check. Count every hit called
+    // exactly this (label or alias) - at half weight when it is a different kind of thing.
+    const qk = keyOf(r.q), same = (x) => keyOf(x.label) === qk || keyOf(x.mt) === qk;
+    let sl = r.sl;
+    okRows.forEach((x) => { if (same(x)) sl = Math.max(sl, x.sl); });
+    rows.forEach((x) => { if (same(x)) sl = Math.max(sl, Math.round(x.sl / 2)); });
     const label = r.label && !QID.test(r.label) ? r.label : r.mt && !QID.test(r.mt) ? r.mt : titleCase(a); // no English label -> the matched text
-    return { found: true, qid: r.qid, label: cleanText(label, 80), desc: cleanText(r.desc, 160), sl: clamp(r.sl, 0, 100000), title: cleanText(r.title, 200), mt: cleanText(r.mt, 80) };
+    return { found: true, qid: r.qid, label: cleanText(label, 80), desc: cleanText(r.desc, 160), sl: clamp(sl, 0, 100000), title: cleanText(r.title, 200), mt: cleanText(r.mt, 80) };
   }
   // Datamuse word frequency (occurrences per million words). Single words / short phrases only.
   async function wordFreq(n) {
@@ -745,15 +781,24 @@
   }
 
   // ---- Offline lists ----
+  // Every answer on every built-in list (a typed word that is a real answer somewhere is never a typo).
+  let ALL_KEYS = null;
+  function allKeys() { if (!ALL_KEYS) { ALL_KEYS = new Set(); PROMPTS.forEach((p) => p.lmap.forEach((e, k) => ALL_KEYS.add(k))); } return ALL_KEYS; }
   function listLookup(p, answer) {
     if (!p || !p.lmap || !p.lmap.size) return null;
     const vs = variants(norm(answer)).map((v) => v.replace(/['\s]/g, ""));
     for (const k of vs) if (p.lmap.has(k)) return Object.assign({ k }, p.lmap.get(k));
-    const k0 = vs[0]; if (!k0 || k0.length < 5) return null;
+    // Typo tolerance is narrow on purpose: real, different words must not pass ("bagel" is not
+    // "bael", "tiger" is not "Niger"). Only 6+ letters, same first letter, letters only, never for
+    // rare or trap entries, and never when the typed word is itself an answer on any built-in list.
+    const k0 = vs[0]; if (!k0 || k0.length < 6 || /[+#\d]/.test(k0)) return null;
+    if (vs.some((v) => allKeys().has(v))) return null;
     const maxD = k0.length >= 9 ? 2 : 1;
     let best = null, bd = 99;
-    // Typo tolerance is for letters only: "Google" is not a misspelt "Google+", nor "C" of "C#".
-    p.lmap.forEach((ent, lk) => { if (lk.length < 4 || /[+#\d]/.test(lk + k0) || Math.abs(lk.length - k0.length) > maxD) return; const d = lev(k0, lk, maxD); if (d <= maxD && d < bd) { bd = d; best = Object.assign({ k: lk, fuzzy: true }, ent); } });
+    p.lmap.forEach((ent, lk) => {
+      if ((ent.t !== "c" && ent.t !== "u") || lk.length < 5 || lk[0] !== k0[0] || /[+#\d]/.test(lk) || Math.abs(lk.length - k0.length) > maxD) return;
+      const d = lev(k0, lk, maxD); if (d <= maxD && d < bd) { bd = d; best = Object.assign({ k: lk, fuzzy: true }, ent); }
+    });
     return best;
   }
 
@@ -798,11 +843,11 @@
     let R = rs != null && rf != null ? 0.6 * rs + 0.4 * rf : rs != null ? rs : rf;
     const lt = res.listTier;
     const listR = { c: 0.1, u: 0.5, r: 0.85 }[lt];
-    if (R == null) R = listR != null ? listR : 0.5;
-    else if (lt === "c") R = Math.min(R, 0.17);
-    else if (lt === "u") R = clamp(R, 0.3, 0.72);
-    else if (lt === "r") R = Math.max(R, 0.62);
-    if (res.src === "trust") R = 0.3;
+    // A listed answer always scores from its list tier, so the same answer earns the same points whether
+    // Wikidata replied in time, was slow or was offline (online signals only rate answers not on the list).
+    if (listR != null) R = listR;
+    else if (R == null) R = 0.5;
+    if (res.fuzzy) R = Math.min(R, 0.3); // a close spelling scores Fair Pick at most
     const base = R;
     R = clamp(R - 0.07 * Math.min(n, 6), 0, 1);
     const trap = lt === "t" || (n >= 3 && base >= 0.55);
@@ -812,15 +857,13 @@
     const line = note || T.lines[hashStr(res.k + p.id) % T.lines.length];
     return Object.assign(res, { R: Math.round(R * 100) / 100, tier, tierName: T.name, pts: T.pts, trap, line, seen: n });
   }
-  function freqWord(f) { return f == null ? "" : "Word use: " + (f < 0.3 ? "very rare" : f < 2 ? "rare" : f < 15 ? "everyday" : "very common"); }
   function whyOf(p, res) {
     if (res.src === "wikidata") {
       const label = res.label && keyOf(res.label) !== keyOf(res.answer) ? res.label : res.answer;
-      return "Found on Wikidata: " + label + (res.desc ? " (" + res.desc + ")" : "") + " — " + p.noun + "; covered on " + plural(res.sl, "Wikimedia site") + ".";
+      return label + (res.desc ? ": " + res.desc : "") + ".";
     }
-    if (res.src === "trust") return "Couldn't check this one right now, so it's accepted on trust.";
-    if (p.custom) return "On this prompt's own answer list" + (res.fuzzy ? " (close spelling)" : "") + ".";
-    return "On the built-in answer list for “" + p.text + "”" + (res.fuzzy ? " (close spelling)" : "") + ".";
+    if (res.fuzzy) return "Close enough to " + res.answer + " — a close spelling scores Fair Pick at most.";
+    return p.custom ? "On this prompt's answer list." : "On our answer list for this prompt.";
   }
 
   // The main check: is `answer` right for prompt `pid`, and how rare is it?
@@ -834,34 +877,46 @@
     if (!n) return { valid: false, reason: "empty", answer: raw };
     if (n.length > 60) return { valid: false, reason: "too-long", answer: raw };
     const k = keyOf(n);
-    const hit = listLookup(p, raw);
+    let hit = listLookup(p, raw);
+    const exact = hit && !hit.fuzzy;
     const mode = engineMode();
     const online = mode === "online" && !!p.w && !opts.offline;
-    const ck = "v1|" + p.id + "|" + k + "|" + (p.custom ? hashStr(JSON.stringify(p.w)) : "b");
+    const ck = "v2|" + p.id + "|" + k + "|" + (p.custom ? hashStr(JSON.stringify(p.w)) : "b");
     let look = mem.get(ck) || bget("cache", ck);
     let failed = false, fromCache = !!look;
     let fP = null;
     if (mode === "online" && !opts.offline) fP = wordFreq(n).catch(() => null);
     if (!look && online) {
-      try { look = await withTimeout(sparqlLookup(p.w, raw), TIMEOUT + 1500); markUp(); mem.set(ck, look); bput("cache", ck, look); }
-      catch (e) { failed = true; markDown(e); look = null; }
+      const lp = withTimeout(sparqlLookup(p.w, raw), LOOK_MS + 1000).then((v) => { markUp(); mem.set(ck, v); bput("cache", ck, v); return v; });
+      if (exact) {
+        // A listed answer is right whatever happens online: wait briefly for the Wikidata details
+        // (link, description), never longer. A slow lookup still finishes and fills the cache.
+        lp.catch(() => {});
+        look = await Promise.race([lp.catch(() => null), new Promise((res) => setTimeout(() => res(null), opts.wait != null ? opts.wait : 1500))]);
+      } else {
+        try { look = await lp; } catch (e) { failed = true; markDown(e); look = null; }
+      }
     }
-    const res = { answer: displayOf(p, raw, hit, look, k), k: hit && hit.fuzzy ? hit.k : k, valid: false, offline: !online || failed, cached: fromCache, f: null };
+    // A close spelling never beats a definite online "no", and never matches a real everyday word.
+    if (hit && hit.fuzzy && look && !look.found) hit = null;
+    if (hit && hit.fuzzy && fP) { let f = null; try { f = await withTimeout(fP, 2500); } catch (e) {} if (f != null && f >= 0.5) hit = null; }
+    const res = { answer: displayOf(p, raw, hit, look, k), k, valid: false, offline: !online || failed, cached: fromCache, f: null };
     if (look && look.found) {
-      Object.assign(res, { valid: true, src: "wikidata", qid: look.qid, label: look.label, desc: look.desc, sl: look.sl, title: look.title, listTier: hit ? hit.t : null });
+      Object.assign(res, { valid: true, src: "wikidata", qid: look.qid, label: look.label, desc: look.desc, sl: look.sl, title: look.title, listTier: exact ? hit.t : null });
     } else if (hit) {
       Object.assign(res, { valid: true, src: p.custom ? "custom-list" : "list", listTier: hit.t, fuzzy: !!hit.fuzzy });
       if (hit.fuzzy) res.k = hit.k;
-    } else if (p.custom && !p.lmap.size && (failed || mode !== "online")) {
-      Object.assign(res, { valid: true, src: "trust" });
+    } else if (failed) {
+      res.reason = "unchecked";
+    } else if (p.custom && !p.lmap.size && !online) {
+      res.reason = "needs-online"; // only Wikidata can check this prompt, and it's off
     } else {
-      res.reason = failed ? "unchecked" : !online && p.w ? "unlisted" : "wrong";
+      res.reason = !online && p.w ? "unlisted" : "wrong";
     }
-    if (res.valid && fP) { try { res.f = await withTimeout(fP, 2500); } catch (e) { res.f = null; } }
+    if (res.valid && fP && !res.fuzzy) { try { res.f = await withTimeout(fP, 2500); } catch (e) { res.f = null; } }
     if (!res.valid) return res;
     score(p, res);
     res.why = whyOf(p, res);
-    res.freqWord = freqWord(res.f);
     return res;
   }
 
@@ -882,14 +937,22 @@
     }).filter((r) => QID.test(r.id) && !seen.has(r.id) && seen.add(r.id)).sort((x, y) => (y.cls - x.cls) || (x.ord - y.ord)).slice(0, 8);
   }
   // A few well-known members of a class (for the "Show examples" preview).
-  async function classExamples(qid) {
-    if (!QID.test(qid)) return [];
-    // Sort and cut to 6 inside a subquery, so the label service only labels those 6.
-    const q = "SELECT ?x ?xLabel ?sl WHERE {\n { SELECT ?x ?sl WHERE {\n  { SELECT DISTINCT ?x WHERE { { ?x wdt:P31 wd:" + qid + " } UNION { ?x wdt:P279 wd:" + qid + " } UNION { ?x wdt:P171 wd:" + qid + " } UNION { ?x wdt:P106 wd:" + qid + " } } LIMIT 300 }\n" +
-      '  ?x wikibase:sitelinks ?sl .\n } ORDER BY DESC(?sl) LIMIT 6 }\n SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }\n} ORDER BY DESC(?sl)';
-    const json = await getJSON(sparqlURL(q), 15000);
-    if (!json || !json.results || !Array.isArray(json.results.bindings)) throw Object.assign(new Error("malformed JSON"), { code: "json" });
-    return json.results.bindings.map((b) => cleanText(b && b.xLabel && b.xLabel.value, 60)).filter((s) => s && !/^Q\d+$/.test(s));
+  // One request per class at a time, and answers are kept, so repeated taps can't pile up (or earn a 429).
+  const EX = new Map();
+  function classExamples(qid) {
+    if (!QID.test(qid)) return Promise.resolve([]);
+    if (EX.has(qid)) return EX.get(qid);
+    // The optimizer must not reorder this: with the sitelinks join hoisted it scans every item.
+    const q = "SELECT ?x ?xLabel ?sl WHERE {\n hint:Query hint:optimizer \"None\" .\n" +
+      " { SELECT DISTINCT ?x WHERE { { ?x wdt:P31 wd:" + qid + " } UNION { ?x wdt:P279 wd:" + qid + " } UNION { ?x wdt:P171 wd:" + qid + " } UNION { ?x wdt:P106 wd:" + qid + " } } LIMIT 80 }\n" +
+      ' ?x wikibase:sitelinks ?sl .\n SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }\n} ORDER BY DESC(?sl) LIMIT 6';
+    const pr = getJSON(sparqlURL(q), 15000).then((json) => {
+      if (!json || !json.results || !Array.isArray(json.results.bindings)) throw Object.assign(new Error("malformed JSON"), { code: "json" });
+      return json.results.bindings.map((b) => cleanText(b && b.xLabel && b.xLabel.value, 60)).filter((s) => s && !/^Q\d+$/.test(s));
+    });
+    EX.set(qid, pr);
+    pr.catch(() => setTimeout(() => { if (EX.get(qid) === pr) EX.delete(qid); }, 20000)); // after a failure, allow a retry in 20 s
+    return pr;
   }
 
   // =====================================================================
@@ -1037,12 +1100,14 @@
     if (!prompts.length) throw new Error("None of the prompts in that code could be used.");
     return { id: "p_" + uid(), name, prompts };
   }
+  // Big enough for the largest pack the editor allows (60 prompts x 300 answers of up to 60 characters).
+  const CODE_MAX = 2500000;
   function importCode(text) {
     const s = String(text || "");
-    if (s.length > 60000) throw new Error("That's too long to be a pack code.");
+    if (s.length > CODE_MAX + 2000) throw new Error("That's too long to be a pack code.");
     const m = /ODDLY1-([A-Za-z0-9_-]{8,})/.exec(s);
     if (!m) throw new Error("Couldn't find a pack code. Codes start with ODDLY1-.");
-    if (m[1].length > 50000) throw new Error("That's too long to be a pack code.");
+    if (m[1].length > CODE_MAX) throw new Error("That's too long to be a pack code.");
     let json, data;
     try { json = b64d(m[1]); } catch (e) { throw new Error("That code is damaged."); }
     try { data = JSON.parse(json); } catch (e) { throw new Error("That code is damaged."); }
@@ -1112,17 +1177,22 @@
     </div>`;
     const root = body.querySelector(".or-app"), main = root.querySelector(".or-main");
     const backBtn = root.querySelector(".or-back"), chip = root.querySelector(".or-engine"), unlBtn = root.querySelector(".or-unl-btn"), toastEl = root.querySelector(".or-toast");
-    let closed = false, screen = "home", screenArg = null, screenTimer = 0, toastTimer = 0, sheetEl = null;
+    let closed = false, screen = "home", screenArg = null, screenTimer = 0, toastTimer = 0, sheetEl = null, sheetReturn = null, sheetSeq = 0;
     const timers = new Set();
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!closed) fn(); }, ms); timers.add(t); return t; };
 
     // ---------- top bar ----------
     function paintTop() {
       if (closed) return;
-      const m = engineMode(), narrow = root.clientWidth < 560;
-      chip.className = "or-chip or-engine " + (m === "online" ? "or-on" : "or-off");
-      chip.innerHTML = ic(m === "online" ? "cloud" : "cloudOff", 16) + "<span>" + (m === "online" ? (narrow ? "Online" : "Online answer engine") : (narrow ? "Offline" : m === "off-setting" ? "Offline mode — built-in answers" : "Offline — using built-in answers")) + "</span>";
-      chip.title = m === "online" ? "Answers are checked live on Wikidata" : "Answers are checked against built-in lists";
+      const m = engineMode(), narrow = root.clientWidth < 560, playing = screen === "play";
+      // Online is the normal state: just an icon. Offline gets a label. During play the chip is
+      // only shown when offline, and it can't open anything (no sheet over a running clock).
+      chip.className = "or-chip or-engine " + (m === "online" ? "or-on or-icononly" : "or-off");
+      chip.innerHTML = ic(m === "online" ? "cloud" : "cloudOff", 18) + (m === "online" ? "" : "<span>" + (narrow || playing ? "Offline" : m === "off-setting" ? "Offline mode" : "Offline for now") + "</span>");
+      chip.setAttribute("aria-label", m === "online" ? "Answer engine: online" : "Answer engine: offline, using built-in answers");
+      chip.title = m === "online" ? "Answers are checked online" : "Answers are checked against built-in lists";
+      chip.hidden = playing && m === "online"; chip.disabled = playing;
+      unlBtn.hidden = playing;
       const own = entitled();
       unlBtn.className = "or-unl-btn" + (own ? " or-owned" : "");
       unlBtn.innerHTML = own ? ic("sparkle", 16) + "<span>Unlimited</span>" : ic("sparkle", 16) + "<span>" + (narrow ? "Unlimited" : "Get Unlimited") + "</span>";
@@ -1166,17 +1236,29 @@
 
     // ---------- sheets ----------
     function sheet(html, onMount, cls) {
-      closeSheet();
-      const m = el('<div class="or-sheet-mask"><div class="or-sheet' + (cls ? " " + cls : "") + '" role="dialog" aria-modal="true">' + html + "</div></div>");
+      const prev = sheetEl ? sheetReturn : document.activeElement;
+      closeSheet(true);
+      const m = el('<div class="or-sheet-mask"><div class="or-sheet' + (cls ? " " + cls : "") + '" role="dialog" aria-modal="true" tabindex="-1">' + html + "</div></div>");
       m.addEventListener("click", (e) => { if (e.target === m) closeSheet(); });
-      root.appendChild(m); sheetEl = m;
+      root.appendChild(m); sheetEl = m; sheetReturn = prev;
       const sh = m.querySelector(".or-sheet");
+      const t = sh.querySelector(".or-sh-t");
+      if (t) { t.id = "or-sh-t-" + ++sheetSeq; sh.setAttribute("aria-labelledby", t.id); } else sh.setAttribute("aria-label", "Oddly Right");
       sh.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => closeSheet()));
       if (onMount) onMount(sh);
-      if (!coarse) { const f = sh.querySelector("[data-autofocus]") || sh.querySelector("button"); if (f) f.focus(); }
+      // Move focus into the dialog. On touch, focus the dialog itself so no keyboard pops up.
+      const f = !coarse && (sh.querySelector("[data-autofocus]") || sh.querySelector("button"));
+      try { (f || sh).focus({ preventScroll: true }); } catch (e) {}
       return sh;
     }
-    function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
+    function closeSheet(replacing) {
+      if (!sheetEl) return;
+      sheetEl.remove(); sheetEl = null;
+      const r = sheetReturn; sheetReturn = null;
+      if (replacing || closed || !r || !r.isConnected || !root.contains(r)) return;
+      if (coarse && /^(INPUT|TEXTAREA)$/.test(r.tagName)) return; // don't pop the iPad keyboard back up
+      try { r.focus({ preventScroll: true }); } catch (e) {}
+    }
     function confirmSheet(o) {
       sheet(`<h2 class="or-sh-t">${esc(o.title)}</h2><p class="or-sh-p">${esc(o.body)}</p>
         <div class="or-sh-actions"><button class="or-btn ${o.danger ? "or-danger" : "or-primary"} or-ok" type="button" data-autofocus>${esc(o.ok || "OK")}</button><button class="or-btn or-ghost" type="button" data-close>${esc(o.cancel || "Cancel")}</button></div>`,
@@ -1185,6 +1267,8 @@
 
     // ---------- Unlimited purchase ----------
     function balance() { const b = S().bank; return b && typeof b.balance === "number" && isFinite(b.balance) ? b.balance : 0; }
+    // A hard limit that Unlimited can't lift (shown instead of the upsell to Unlimited owners).
+    function limitMsg(msg) { toast(msg); }
     function upsell(reason) {
       if (entitled()) { toast("Unlimited is already on."); return; }
       sheet(`<div class="or-sh-hero">${MARK(48)}<div><h2 class="or-sh-t">Oddly Right Unlimited</h2><p class="or-sh-p">${esc(reason || "Play as much as you like, whenever you like.")}</p></div></div>
@@ -1228,7 +1312,7 @@
     function engineSheet() {
       const m = engineMode();
       sheet(`<h2 class="or-sh-t">Answer engine</h2>
-        <p class="or-sh-p">${m === "online" ? "Answers are checked live on Wikidata, with word use from Datamuse and summaries from Wikipedia. Lookups are cached on this device." : m === "off-setting" ? "Offline mode is on: answers are checked against the built-in lists, with no network requests." : "The online engine didn't answer in time (" + esc(ENG.reason || "unreachable") + "), so answers are checked against the built-in lists for now. It tries again automatically."}</p>
+        <p class="or-sh-p">${m === "online" ? "Answers are checked online with Wikidata, and Wikipedia adds a short summary. Lookups are saved on this device, so repeats are instant." : m === "off-setting" ? "Offline mode is on: answers are checked against the built-in lists, with no network requests." : "Wikidata isn't answering right now" + (ENG.reason === "busy" ? " (too many requests)" : "") + ", so answers are checked against the built-in lists. It tries again on its own in a minute or two."}</p>
         <div class="or-seg" role="radiogroup" aria-label="Answer engine"><button type="button" role="radio" data-v="online" aria-checked="${settings().engine === "online"}">${ic("cloud", 16)} Online</button><button type="button" role="radio" data-v="offline" aria-checked="${settings().engine === "offline"}">${ic("cloudOff", 16)} Offline</button></div>
         <div class="or-sh-actions">${m === "off-fallback" ? `<button class="or-btn or-primary or-retry" type="button">${ic("refresh", 18)} Try online again</button>` : ""}<button class="or-btn or-ghost" type="button" data-close>Done</button></div>`,
       (sh) => {
@@ -1244,6 +1328,7 @@
       const dk = todayKey(), num = dayNum(dk), st = store(), done = st.daily[dk];
       const cur = st.cur && st.cur.mode === "daily" && st.cur.d === dk && !done ? st.cur : null;
       const own = entitled(), left = unlLeft(), streak = streakNow();
+      const curNext = cur ? (cur.i | 0) + (cur.open === cur.i ? 1 : 0) : 0; // a prompt left open counts as skipped
       const tiles = [
         ["unlimited", "infinity", "Unlimited", own ? "Endless random rounds" : left + " of 3 free rounds left today", "#6d4aff"],
         ["packs", "packs", "Themed packs", PACKS.length + " packs · " + (own ? "all unlocked" : FREE_PACKS + " free"), "#ff7a45"],
@@ -1258,7 +1343,7 @@
           <div class="or-hero-l">
             <div class="or-eyebrow">${ic("calendar", 16)}<span>${preLaunch ? "Daily" : "Daily #" + num} · ${fmtDay(dk)}</span></div>
             <h1 class="or-hero-t">${preLaunch ? "The first Daily is on its way" : done ? "Today's Daily is done" : cur ? "Pick up where you left off" : "Today's Daily"}</h1>
-            <p class="or-hero-s">${preLaunch ? "Daily #1 arrives on " + fmtDay(LAUNCH) + "." : done ? "You scored <b>" + (done.s | 0) + "</b> points. A new Daily unlocks at midnight." : cur ? "Prompt " + (Math.min(cur.i, ROUND_LEN - 1) + 1) + " of " + ROUND_LEN + " is next." : "Seven prompts, 25 seconds each. Every right answer scores — rarer ones score more."}</p>
+            <p class="or-hero-s">${preLaunch ? "Daily #1 arrives on " + fmtDay(LAUNCH) + "." : done ? "You scored <b>" + (done.s | 0) + "</b> points. A new Daily unlocks at midnight." : cur ? (curNext >= ROUND_LEN ? "All seven prompts are done. See your result." : "Prompt " + (curNext + 1) + " of " + ROUND_LEN + " is next.") : "Seven prompts, 25 seconds each. Every right answer scores — rarer ones score more."}</p>
             <div class="or-hero-acts"></div>
           </div>
           <div class="or-hero-r">
@@ -1306,6 +1391,13 @@
       const round = newRound({ mode: replay ? "replay" : "daily", date: dk, title: "Daily #" + num + (replay ? " (replay)" : ""), prompts: dailyPrompts(dk) });
       if (!replay && st.cur && st.cur.mode === "daily" && st.cur.d === dk && Array.isArray(st.cur.res)) {
         round.results = st.cur.res.slice(0, ROUND_LEN).map((r) => ({ pid: String(r.pid || ""), text: String(r.text || ""), answer: cleanText(r.answer, 60), tier: TIERS[r.tier] ? r.tier : null, pts: TIERS[r.tier] ? TIERS[r.tier].pts : 0, k: String(r.k || ""), qid: QID.test(r.qid) ? r.qid : "", skipped: !!r.skipped, timeout: !!r.timeout }));
+        // A prompt that was on screen when the page went away (reload, crash) counts as skipped,
+        // the same as leaving it on purpose: it can't come back with a fresh clock.
+        if (st.cur.open === round.results.length && round.results.length < ROUND_LEN) {
+          const op = round.prompts[round.results.length];
+          round.results.push({ pid: op.id, text: op.text, answer: "", tier: null, pts: 0, k: "", qid: "", skipped: true, timeout: false });
+          R = round; persistDaily(); R = null;
+        }
         round.i = round.results.length;
         round.results.forEach((r) => { round.score += r.pts; if (r.k) round.usedK.add(r.k); if (r.qid) round.usedQ.add(r.qid); });
         if (round.i >= ROUND_LEN) { lastRound = round; finishRound(); return; }
@@ -1314,7 +1406,7 @@
     }
     function startUnlimited() {
       if (unlLeft() <= 0) return upsell("You've played today's 3 free Unlimited rounds. Come back tomorrow, or go Unlimited.");
-      useUnl();
+      // A free round is used when its first prompt starts (see endLead), not when the tile is tapped.
       startRound(newRound({ mode: "unlimited", title: "Unlimited", prompts: pickPrompts(PROMPTS, ROUND_LEN) }));
     }
     function startArchive(dk) {
@@ -1339,7 +1431,11 @@
     // =================================================================
     //  Play
     // =================================================================
-    const P = { phase: "idle", token: 0, tried: new Set(), busy: false, leadT: 0, leadN: 0, tries: 0 };
+    // The clock keeps running while an answer is checked (so checks can't be used to stop it). If it
+    // runs out mid-check, the verdict still counts. Time lost to a failed lookup is given back, up to
+    // CREDIT_MS per prompt.
+    const CREDIT_MS = 8000;
+    const P = { phase: "idle", token: 0, tried: new Set(), busy: false, leadT: 0, leadN: 0, tries: 0, expired: false, credit: CREDIT_MS, pending: "" };
     const T = { total: SECS * 1000, left: SECS * 1000, running: false, last: 0, iv: 0, lastSec: SECS };
     let E = {}; // play elements
 
@@ -1352,8 +1448,9 @@
           <div class="or-score"><span>Score</span><b>${R.score}</b></div>
         </div>
         <div class="or-stage"></div>
+        <div class="or-sr" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>`;
-      E = { pips: main.querySelectorAll(".or-pips i"), score: main.querySelector(".or-score b"), stage: main.querySelector(".or-stage") };
+      E = { pips: main.querySelectorAll(".or-pips i"), score: main.querySelector(".or-score b"), stage: main.querySelector(".or-stage"), sr: main.querySelector(".or-sr") };
       showPrompt();
     };
     function paintPips() {
@@ -1365,7 +1462,7 @@
     }
     function showPrompt() {
       const p = R.prompts[R.i];
-      P.token++; P.phase = "lead"; P.tried = new Set(); P.busy = false; P.tries = 0;
+      P.token++; P.phase = "lead"; P.tried = new Set(); P.busy = false; P.tries = 0; P.expired = false; P.credit = CREDIT_MS; P.pending = "";
       stopTimer(); T.left = T.total; T.lastSec = SECS;
       const pk = p.custom ? null : packById(p.pack);
       E.stage.innerHTML = `<section class="or-pcard" data-phase="lead">
@@ -1377,19 +1474,23 @@
             <button class="or-go" type="submit" aria-label="Submit answer">${ic("arrow", 22)}</button>
           </form>
           <div class="or-msg" aria-live="polite"></div>
-          <div class="or-prow"><span class="or-checking" hidden>${SPIN}<span>Checking…</span></span><span class="or-tries"></span><span class="or-grow"></span><button class="or-btn or-ghost or-skip" type="button">${ic("skip", 18)}<span>Skip</span></button></div>
+          <div class="or-prow"><span class="or-checking" hidden>${SPIN}<span class="or-checking-t">Checking…</span></span><span class="or-tries"></span><span class="or-grow"></span><button class="or-btn or-ghost or-skip" type="button">${ic("skip", 18)}<span>Skip</span></button></div>
           <button class="or-lead" type="button" aria-label="Start now"><span class="or-lead-k">Prompt ${R.i + 1} of ${R.prompts.length}</span><b class="or-lead-n">3</b><span class="or-lead-t">Get ready · tap to start</span></button>
         </section>
         <section class="or-fb" hidden></section>`;
       Object.assign(E, {
         card: E.stage.querySelector(".or-pcard"), fb: E.stage.querySelector(".or-fb"), input: E.stage.querySelector(".or-input"), form: E.stage.querySelector(".or-aform"),
         msg: E.stage.querySelector(".or-msg"), bar: E.stage.querySelector(".or-tbar i"), num: E.stage.querySelector(".or-tnum"), timer: E.stage.querySelector(".or-timer"),
-        checking: E.stage.querySelector(".or-checking"), tries: E.stage.querySelector(".or-tries"), lead: E.stage.querySelector(".or-lead"), leadN: E.stage.querySelector(".or-lead-n"),
+        checking: E.stage.querySelector(".or-checking"), checkingT: E.stage.querySelector(".or-checking-t"), tries: E.stage.querySelector(".or-tries"), lead: E.stage.querySelector(".or-lead"), leadN: E.stage.querySelector(".or-lead-n"),
       });
       paintPips(); paintTimer();
       E.form.addEventListener("submit", (e) => { e.preventDefault(); if (P.phase === "lead") { endLead(); return; } submit(); });
       E.lead.onclick = () => { endLead(); try { E.input.focus({ preventScroll: true }); } catch (e) { E.input.focus(); } };
       E.stage.querySelector(".or-skip").onclick = () => { if (P.phase === "lead") endLead(); skip(); };
+      // Tapping or clicking the arrow must not take focus (and the iPad keyboard) away from the box.
+      const goBtn = E.stage.querySelector(".or-go");
+      goBtn.addEventListener("pointerdown", (e) => { if (document.activeElement === E.input) e.preventDefault(); });
+      goBtn.addEventListener("mousedown", (e) => { if (document.activeElement === E.input) e.preventDefault(); });
       E.input.addEventListener("focus", keepVisible);
       // Focus inside the tap that got us here, so the iPad keyboard opens (and stays open) right away.
       try { E.input.focus({ preventScroll: true }); } catch (e) { try { E.input.focus(); } catch (e2) {} }
@@ -1408,10 +1509,12 @@
       clearTimeout(P.leadT); timers.delete(P.leadT);
       P.phase = "answer"; E.card.dataset.phase = "answer";
       E.lead.classList.add("or-gone"); later(() => { if (E.lead) E.lead.hidden = true; }, 260);
+      if (R.mode === "unlimited" && !R.charged) { R.charged = true; useUnl(); }
+      if (R.mode === "daily") persistDaily(true); // the prompt is now seen: a reload counts it as skipped
       SFX.go(); startTimer();
       if (document.activeElement !== E.input && !coarse) { try { E.input.focus({ preventScroll: true }); } catch (e) {} }
     }
-    // ---- timer (paused while the engine checks an answer) ----
+    // ---- timer (keeps running while an answer is checked; pauses only while the page is hidden) ----
     function startTimer() { stopTimer(); T.running = true; T.last = performance.now(); T.iv = setInterval(tick, 100); paintTimer(); }
     function stopTimer() { if (T.iv) clearInterval(T.iv); T.iv = 0; T.running = false; }
     function pauseTimer() { if (!T.running) return; tick(); T.running = false; if (E.timer) E.timer.classList.add("or-paused"); }
@@ -1421,7 +1524,11 @@
       const n = performance.now(); T.left -= n - T.last; T.last = n;
       const sec = Math.ceil(Math.max(0, T.left) / 1000);
       if (sec !== T.lastSec) { T.lastSec = sec; if (sec <= 5 && sec > 0) SFX.tick(); }
-      if (T.left <= 0) { T.left = 0; paintTimer(); timeUp(); return; }
+      if (T.left <= 0) {
+        T.left = 0; paintTimer();
+        if (P.busy) { T.running = false; P.expired = true; return; } // wait for the verdict on the last answer
+        timeUp(); return;
+      }
       paintTimer();
     }
     function paintTimer() {
@@ -1435,33 +1542,53 @@
       E.msg.innerHTML = html; E.msg.className = "or-msg" + (kind ? " or-" + kind : "");
       if (kind === "bad") { E.form.classList.remove("or-shake"); void E.form.offsetWidth; E.form.classList.add("or-shake"); }
     }
+    function refocus() {
+      if (!E.input || document.activeElement === E.input) return;
+      if (coarse && !root.contains(document.activeElement)) return; // don't pop the iPad keyboard up out of nowhere
+      try { E.input.focus({ preventScroll: true }); } catch (e) {}
+    }
     async function submit() {
-      if (P.phase !== "answer" || P.busy) return;
+      if (P.phase !== "answer") return;
       const raw = E.input.value, n = norm(raw), shown = esc(titleCase(raw));
+      if (P.busy) { if (n) say("One moment — still checking <b>" + esc(P.pending) + "</b>.", "hint"); return; }
       if (!n) { say("Type an answer first.", "hint"); return; }
       const k = keyOf(n);
-      if (R.usedK.has(k)) { say("You already used <b>" + shown + "</b> this round — try another.", "bad"); E.input.value = ""; SFX.bad(); return; }
-      if (P.tried.has(k)) { say("Already tried <b>" + shown + "</b> — try something else.", "bad"); E.input.value = ""; SFX.bad(); return; }
-      const p = R.prompts[R.i], token = P.token;
-      P.busy = true; pauseTimer(); E.checking.hidden = false; E.card.classList.add("or-busy");
+      if (R.usedK.has(k)) { say("You already used <b>" + shown + "</b> this round — try another.", "bad"); E.input.value = ""; SFX.bad(); refocus(); return; }
+      if (P.tried.has(k)) { say("Already tried <b>" + shown + "</b> — try something else.", "bad"); E.input.value = ""; SFX.bad(); refocus(); return; }
+      const p = R.prompts[R.i], token = P.token, t0 = performance.now();
+      P.busy = true; P.pending = titleCase(raw);
+      E.input.value = ""; // the box is free for the next guess while this one is checked
+      E.checkingT.textContent = "Checking " + P.pending + "…";
+      E.checking.hidden = false; E.card.classList.add("or-busy"); say("", "");
       let res;
       try { res = await check(p, raw); } catch (e) { res = { valid: false, reason: "unchecked", answer: titleCase(raw) }; }
       if (closed || token !== P.token || P.phase !== "answer") return;
-      P.busy = false; E.checking.hidden = true; E.card.classList.remove("or-busy");
+      P.busy = false; P.pending = ""; E.checking.hidden = true; E.card.classList.remove("or-busy");
       if (res.valid && (R.usedK.has(res.k) || (res.qid && R.usedQ.has(res.qid)))) {
-        say("You already used <b>" + esc(res.answer) + "</b> this round — try another.", "bad"); clearIf(raw); resumeTimer(); SFX.bad(); return;
+        say("You already used <b>" + esc(res.answer) + "</b> this round — try another.", "bad"); SFX.bad(); afterMiss(); return;
       }
       if (res.valid) { accept(p, res); return; }
-      P.tried.add(k); P.tries++;
+      // Only a definite "no" blocks a retry; a lookup that failed can be tried again.
+      if (res.reason === "wrong") P.tried.add(k);
+      if (res.reason === "unchecked" && P.credit > 0) { const back = Math.min(P.credit, performance.now() - t0); P.credit -= back; T.left = Math.min(T.total, T.left + back); paintTimer(); }
+      P.tries++;
       E.tries.textContent = plural(P.tries, "try", "tries");
       const a = "<b>" + esc(res.answer || titleCase(raw)) + "</b>";
-      say(res.reason === "unchecked" ? "Couldn't check " + a + " right now — try another answer."
+      say(res.reason === "unchecked" ? "Couldn't check " + a + " just now — send it again, or try another answer."
         : res.reason === "unlisted" ? a + " isn't on the offline list for this one — try another."
+        : res.reason === "needs-online" ? "This prompt can only be checked online, and the answer engine is offline. Skip it, or turn Online back on."
         : res.reason === "too-long" ? "That's a bit long — try a shorter answer."
         : a + " isn't " + esc(p.noun) + " — try again.", "bad");
-      clearIf(raw); SFX.bad(); resumeTimer();
+      SFX.bad(); afterMiss();
     }
-    function clearIf(raw) { if (E.input && E.input.value === raw) E.input.value = ""; }
+    // After a miss: if the clock ran out during the check, the prompt ends now; otherwise carry on.
+    function afterMiss() {
+      if (P.expired) {
+        if (T.left <= 0) { timeUp(); return; }
+        P.expired = false; resumeTimer();
+      }
+      refocus();
+    }
     function accept(p, res) {
       stopTimer(); P.phase = "feedback"; E.card.dataset.phase = "done";
       bumpCount(p.id, res.qid || res.k);
@@ -1483,9 +1610,9 @@
       showFeedback(p, null, timeout);
     }
     function timeUp() { skip(true); }
-    function persistDaily() {
+    function persistDaily(open) {
       if (R.mode !== "daily") return;
-      store().cur = { mode: "daily", d: R.date, i: R.results.length, res: R.results.map((r) => ({ pid: r.pid, text: r.text, answer: r.answer, tier: r.tier, k: r.k, qid: r.qid, skipped: !!r.skipped, timeout: !!r.timeout })) };
+      store().cur = { mode: "daily", d: R.date, i: R.results.length, open: open ? R.i : -1, res: R.results.map((r) => ({ pid: r.pid, text: r.text, answer: r.answer, tier: r.tier, k: r.k, qid: r.qid, skipped: !!r.skipped, timeout: !!r.timeout })) };
       save(true);
     }
     function examplesFor(p) {
@@ -1501,11 +1628,11 @@
       const fb = E.fb;
       if (res) {
         const T0 = TIERS[res.tier];
-        const chips = [res.freqWord, res.seen ? "Picked here " + plural(res.seen, "time") + " before" : "First time picked here", res.offline ? "Checked offline" : res.cached ? "From cache" : "Checked live"].filter(Boolean);
+        const chips = [res.seen ? "Picked here " + plural(res.seen, "time") + " before" : "First time picked here"];
         fb.className = "or-fb or-t-" + res.tier;
         fb.innerHTML = `<div class="or-fb-top"><span class="or-badge">${ic(res.tier === "trap" ? "eye" : "sparkle", 16)}${esc(T0.name)}</span><span class="or-pts">+${res.pts}</span></div>
           <div class="or-fb-ans">${esc(res.answer)}</div>
-          <div class="or-meter" aria-label="Rarity ${T0.lvl} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= T0.lvl ? "on" : ""}"></i>`).join("")}</div>
+          <div class="or-meter" role="img" aria-label="Rarity ${T0.lvl} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= T0.lvl ? "on" : ""}"></i>`).join("")}</div>
           <p class="or-fb-line">${esc(res.line)}</p>
           <p class="or-fb-why">${esc(res.why)}</p>
           <p class="or-fb-sum" hidden></p>
@@ -1514,7 +1641,7 @@
           <div class="or-fb-acts"><button class="or-btn or-primary or-next" type="button">${esc(last ? "See results" : "Next prompt")}${ic("arrow", 18)}</button></div>`;
         const links = fb.querySelector(".or-fb-links");
         if (res.title) links.appendChild(el(`<a class="or-link or-wp" href="https://en.wikipedia.org/wiki/${encodeURIComponent(res.title.replace(/ /g, "_"))}" target="_blank" rel="noopener noreferrer">${ic("external", 15)}Read on Wikipedia</a>`));
-        if (res.qid) links.appendChild(el(`<a class="or-link" href="https://www.wikidata.org/wiki/${res.qid}" target="_blank" rel="noopener noreferrer">${ic("external", 15)}Wikidata ${res.qid}</a>`));
+        else if (res.qid && QID.test(res.qid)) links.appendChild(el(`<a class="or-link" href="https://www.wikidata.org/wiki/${res.qid}" target="_blank" rel="noopener noreferrer">${ic("external", 15)}More about it</a>`));
         if (res.title && engineMode() === "online") {
           const sumEl = fb.querySelector(".or-fb-sum"), token = P.token;
           const cached = bget("wp", cleanText(res.title, 200));
@@ -1536,6 +1663,8 @@
       }
       fb.hidden = false;
       paintPips();
+      // Screen readers: announce the verdict (focus moves to the Next button, which alone says little).
+      if (E.sr) { const sr = E.sr, msg = res ? TIERS[res.tier].name + ", plus " + res.pts + " points: " + res.answer + "." : (timeout ? "Time's up." : "Skipped.") + " No points."; sr.textContent = ""; later(() => { sr.textContent = msg; }, 120); }
       const nx = fb.querySelector(".or-next");
       nx.onclick = () => next();
       try { nx.focus({ preventScroll: true }); } catch (e) {}
@@ -1549,18 +1678,22 @@
     }
     function stopPlay() { stopTimer(); P.token++; P.phase = "idle"; clearTimeout(P.leadT); E = {}; }
     // Leaving mid-prompt: the Daily keeps its progress (the open prompt counts as skipped).
+    // Leaving during the "get ready" count (the prompt isn't shown yet) or after a result costs nothing.
     function confirmLeave(then) {
       if (!R || P.phase === "idle") return then();
       const daily = R.mode === "daily";
+      const nothingLost = daily ? P.phase !== "answer" : P.phase === "lead" && !R.results.length;
+      if (nothingLost) { R = null; return then(); }
+      const usedFree = R.mode === "unlimited" && R.charged && !entitled();
       confirmSheet({
         title: "Leave this round?",
-        body: daily ? "Your Daily progress is saved. The prompt you're on counts as skipped." : "This round won't be saved.",
+        body: daily ? "Your Daily progress is saved. The prompt you're on counts as skipped." : "This round won't be saved." + (usedFree ? " It still counts as one of today's 3 free rounds." : ""),
         ok: "Leave", danger: !daily,
         onOk: () => { forfeitOpen(); R = null; then(); },
       });
     }
     function forfeitOpen() {
-      if (!R || R.mode !== "daily" || (P.phase !== "answer" && P.phase !== "lead")) return;
+      if (!R || R.mode !== "daily" || P.phase !== "answer") return;
       const p = R.prompts[R.i];
       if (!R.results[R.i]) R.results[R.i] = { pid: p.id, text: p.text, answer: "", tier: null, pts: 0, skipped: true };
       persistDaily();
@@ -1683,12 +1816,16 @@
       });
     };
     function newPack() {
-      if (!canAddPack()) return upsell(entitled() ? "You've reached the pack limit." : "Free play includes 1 custom pack. Unlimited removes the limit.");
+      if (!canAddPack()) return entitled() ? limitMsg("You have " + MAX_CUSTOM.packs + " packs, the most there can be. Delete one to make another.") : upsell("Free play includes 1 custom pack. Unlimited removes the limit.");
       const pk = { id: "p_" + uid(), name: "My pack " + (store().packs.length + 1), prompts: [] };
       store().packs.push(pk); save(true); go("packedit", pk.id);
     }
     function shareCodeSheet(pk) {
       const code = exportPack(pk), text = "Oddly Right pack: " + pk.name + " (" + plural((pk.prompts || []).length, "prompt") + ")\n" + code;
+      if (code.length - 7 > CODE_MAX) {
+        const big = (pk.prompts || []).slice().sort((a, b) => (b.list || []).length - (a.list || []).length).slice(0, 3).map((cp) => "“" + cp.text + "”");
+        return confirmSheet({ title: "This pack is too big to share", body: "Its code would be too long to paste. Shorten the answer lists of the biggest prompts (" + big.join(", ") + "), or split it into two packs.", ok: "OK", cancel: "Close", onOk: () => {} });
+      }
       sheet(`<h2 class="or-sh-t">Share “${esc(pk.name)}”</h2><p class="or-sh-p">Send this code to a friend. They can paste it into Make your own › Import a pack.</p>
         <textarea class="or-code" readonly rows="4" aria-label="Share code">${esc(text)}</textarea>
         <div class="or-sh-actions"><button class="or-btn or-primary or-copy" type="button" data-autofocus>${ic("copy", 18)} Copy code</button>${navigator.share ? `<button class="or-btn or-share-btn" type="button">${ic("share", 18)} Share…</button>` : ""}<button class="or-btn or-ghost" type="button" data-close>Done</button></div>`,
@@ -1708,7 +1845,10 @@
         sh.querySelector(".or-imp").onclick = () => {
           let pk;
           try { pk = importCode(ta.value); } catch (e) { msg.textContent = e && e.message ? e.message : "That code didn't work."; return; }
-          if (!canAddPack()) { closeSheet(); upsell("Free play includes 1 custom pack. Unlimited lets you import more."); return; }
+          if (!canAddPack()) {
+            if (entitled()) { msg.textContent = "You have " + MAX_CUSTOM.packs + " packs, the most there can be. Delete one to import this pack."; return; }
+            closeSheet(); upsell("Free play includes 1 custom pack. Unlimited lets you import more."); return;
+          }
           if (!entitled() && pk.prompts.length > FREE_CUSTOM.prompts) { closeSheet(); upsell("That pack has " + pk.prompts.length + " prompts. Free packs hold up to " + FREE_CUSTOM.prompts + "."); return; }
           store().packs.push(pk); save(true); closeSheet(); go("make"); toast("Imported “" + pk.name + "” with " + plural(pk.prompts.length, "prompt") + ".");
         };
@@ -1727,7 +1867,7 @@
       nameIn.addEventListener("input", () => { pk.name = cleanText(nameIn.value, 40) || "My pack"; save(); });
       nameIn.addEventListener("blur", () => { nameIn.value = pk.name; save(true); });
       const acts = main.querySelector(".or-pe-acts");
-      acts.appendChild(btn("Add prompt", "plus", "or-primary", () => { if (!canAddPrompt(pk)) return upsell(own ? "This pack is full." : "Free packs hold up to " + FREE_CUSTOM.prompts + " prompts. Unlimited removes the limit."); go("promptedit", { pack: pk.id, id: null }); }));
+      acts.appendChild(btn("Add prompt", "plus", "or-primary", () => { if (!canAddPrompt(pk)) return entitled() ? limitMsg("This pack is full (" + MAX_CUSTOM.prompts + " prompts). Start a new pack for more.") : upsell("Free packs hold up to " + FREE_CUSTOM.prompts + " prompts. Unlimited removes the limit."); go("promptedit", { pack: pk.id, id: null }); }));
       const bottom = main.querySelector(".or-pe-bottom");
       if (n) bottom.appendChild(btn("Play this pack", "play", "or-primary or-big", () => startCustom(pk.id)));
       if (n) bottom.appendChild(btn("Share", "share", "", () => shareCodeSheet(pk)));
@@ -1812,7 +1952,10 @@
         const pkNow = store().packs.find((p) => p.id === arg.pack); if (!pkNow) return go("make");
         const data = { text, cls: draft.cls.map((c) => ({ id: c.id, label: cleanText(c.label, 60), desc: cleanText(c.desc, 160) })), list };
         if (cp) { const target = pkNow.prompts.find((x) => x.id === cp.id); if (target) Object.assign(target, data); }
-        else { if (!canAddPrompt(pkNow)) return upsell("Free packs hold up to " + FREE_CUSTOM.prompts + " prompts."); pkNow.prompts.push(Object.assign({ id: "c_" + uid() }, data)); }
+        else {
+          if (!canAddPrompt(pkNow)) { if (entitled()) { msg.textContent = "This pack is full (" + MAX_CUSTOM.prompts + " prompts). Start a new pack for more."; return; } return upsell("Free packs hold up to " + FREE_CUSTOM.prompts + " prompts."); }
+          pkNow.prompts.push(Object.assign({ id: "c_" + uid() }, data));
+        }
         save(true); draft = null; go("packedit", arg.pack); toast("Prompt saved.");
       }));
       acts.appendChild(btn("Cancel", "", "or-ghost", () => back()));
@@ -1921,7 +2064,7 @@
     const onVis = () => {
       if (closed) return;
       if (document.hidden) { if (P.phase === "answer" && T.running) { pauseTimer(); visPaused = true; } }
-      else if (visPaused) { visPaused = false; if (P.phase === "answer" && !P.busy) resumeTimer(); }
+      else if (visPaused) { visPaused = false; if (P.phase === "answer" && !P.expired) resumeTimer(); }
     };
     document.addEventListener("visibilitychange", onVis);
 
@@ -1989,9 +2132,9 @@
       get mode() { return engineMode(); },
       get status() { return { mode: engineMode(), down: ENG.down, reason: ENG.reason, inflight: NET.inflight, queued: NET.queue.length, requests: NET.requests }; },
       reset: () => { ENG.down = 0; ENG.reason = ""; mem.clear(); emitEngine(); },
-      query: (promptId, answer) => { const p = promptById(promptId); return p && p.w ? searchQuery(p.w, [cleanForSearch(answer)]) : null; },
+      query: (promptId, answer) => { const p = promptById(promptId); return p && p.w ? searchQuery([cleanForSearch(answer)]) : null; },
       // Uncached Wikidata-only verdict (for verification): { found, qid, label, sl } or { error }.
-      lookupRaw: async (promptId, answer, ms) => { const p = promptById(promptId); if (!p || !p.w) return { error: "no-online-check" }; try { return await sparqlLookup(p.w, answer, clamp(+ms || TIMEOUT, 1000, 60000)); } catch (e) { return { error: String(e && e.code || e) }; } },
+      lookupRaw: async (promptId, answer, ms) => { const p = promptById(promptId); if (!p || !p.w) return { error: "no-online-check" }; try { return await sparqlLookup(p.w, answer, clamp(+ms || LOOK_MS, 1000, 60000)); } catch (e) { return { error: String(e && e.code || e) }; } },
       norm, keyOf, variants,
     },
     prompts: () => PROMPTS.map((p) => ({ id: p.id, pack: p.pack, text: p.text, noun: p.noun, w: p.w, sizes: [p._l[0], p._l[1], p._l[2], p._l[3]].map((x) => (x ? x.split(",").length : 0)) })),

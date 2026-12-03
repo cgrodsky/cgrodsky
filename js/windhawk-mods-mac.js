@@ -84,7 +84,7 @@ window.Windhawk && Windhawk.registerMod({
   id: "macos-look",
   name: "macOS look",
   author: "w12-community",
-  version: "1.0.0",
+  version: "1.1.0",
   updated: "2026-12-03",
   category: "Windows",
   description: "Traffic-light window buttons, macOS windows, menus and controls, measured from the macOS UI Library.",
@@ -92,7 +92,7 @@ window.Windhawk && Windhawk.registerMod({
   rating: 4.8,
   readme: `## macOS look
 
-Gives Windows 12 the look of macOS, using the sizes, colours and shadows of the **macOS UI Library** for Sketch.
+Gives Windows 12 the look of macOS. Choose the **Style**: **macOS 27** uses the measurements from Apple's own macOS 27 design kit (Liquid Glass: bigger 14 px traffic lights, 16 px window corners, rounder frosted menus, the newer blue), and **Classic** uses the macOS UI Library for Sketch (Big Sur).
 
 - **Traffic-light window buttons**: red, yellow and green circles on the left of every title bar (close, minimise, zoom). Their symbols appear when you point at them. On touch screens each button has a larger invisible tap area.
 - **macOS windows**: rounded 10 px corners, the soft two-layer macOS shadow, a frosted title bar and a centred title.
@@ -105,9 +105,10 @@ Each part has its own switch in Settings. Dark theme uses matching dark colours.
 Tip: this mod's **Main buttons** setting and the separate **macOS buttons** mod both restyle main buttons. Use one or the other.
 
 ### Credits
-Measurements and colours from the macOS UI Library for Sketch (www.macosui.com). No images from it are included.`,
-  changelog: [{ version: "1.0.0", date: "2026-12-03", notes: "First release." }],
+Measurements and colours from Apple's macOS 27 design kit for Figma and the macOS UI Library for Sketch (www.macosui.com). No images from either are included.`,
+  changelog: [{ version: "1.1.0", date: "2026-12-03", notes: "macOS 27 style from Apple's design kit (now the default); the Big Sur look is the Classic style." }, { version: "1.0.0", date: "2026-12-03", notes: "First release." }],
   settings: [
+    { key: "style", label: "Style", type: "select", default: "tahoe", options: [{ value: "tahoe", label: "macOS 27 (Liquid Glass)" }, { value: "classic", label: "Classic (Big Sur)" }], description: "macOS 27 uses Apple's current design kit; Classic uses the macOS UI Library." },
     { key: "traffic", label: "Traffic-light window buttons", type: "boolean", default: true },
     { key: "windows", label: "macOS windows and title bars", type: "boolean", default: true },
     { key: "menus", label: "macOS menus", type: "boolean", default: true },
@@ -117,23 +118,40 @@ Measurements and colours from the macOS UI Library for Sketch (www.macosui.com).
   ],
   apply(settings, ctx) {
     const parts = [];
-    const BLUE = "#007aff";
+    // Two sets of measurements. "tahoe": Apple's macOS 27 Figma kit (Window Controls, Window BG, Menu
+    // Background, Menu Items, Buttons, Toggles - Switches). "classic": the macOS UI Library for Sketch.
+    const T = settings.style !== "classic";
+    const BLUE = T ? "#0088ff" : "#007aff";
+    const V = T ? {
+      dot: 7, gap: 13, close: "#fa9891", closeRim: "rgba(196,0,0,.45)", min: "#ffda66", minRim: "rgba(158,10,0,.4)", zoom: "#ade392", zoomRim: "rgba(0,86,0,.4)",
+      winR: 16, winSh: "0 0 1px rgba(0,0,0,.8), 0 18px 54px rgba(0,0,0,.3)", winShDark: "0 0 0 .5px rgba(255,255,255,.14), 0 0 1px rgba(0,0,0,.8), 0 18px 54px rgba(0,0,0,.5)",
+      bar: "rgba(255,255,255,.72)", barDark: "rgba(44,44,46,.72)",
+      menuR: 12, menuBg: "rgba(232,232,232,.62)", menuBgDark: "rgba(40,40,42,.62)", menuSh: "0 0 0 .5px #dbdbdb, 0 8px 48px rgba(0,0,0,.25)", item: 24, itemR: 6,
+      btnR: 6, btnBg: "#0088ff",
+    } : {
+      dot: 6, gap: 8, close: "#ed6a5f", closeRim: "rgba(0,0,0,.2)", min: "#f4bf4f", minRim: "rgba(0,0,0,.2)", zoom: "#61c554", zoomRim: "rgba(0,0,0,.2)",
+      winR: 10, winSh: "0 0 3px rgba(0,0,0,.25), 0 8px 40px rgba(0,0,0,.25)", winShDark: "0 0 0 .5px rgba(255,255,255,.12), 0 0 3px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.45)",
+      bar: "rgba(252,252,252,.8)", barDark: "rgba(56,56,58,.8)",
+      menuR: 6, menuBg: "rgba(246,246,246,.75)", menuBgDark: "rgba(40,40,42,.75)", menuSh: "0 0 2px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.25)", item: 22, itemR: 4,
+      btnR: 5, btnBg: "linear-gradient(rgba(255,255,255,.17), rgba(255,255,255,0)), #007aff",
+    };
+    const dot = (c, rim) => `radial-gradient(circle at 50% 50%, ${c} 0 ${V.dot - 0.6}px, ${rim} ${V.dot - 0.5}px ${V.dot}px, transparent ${V.dot + 0.4}px)`;
     if (settings.traffic) parts.push(`
       .win .win-titlebar { flex-direction: row-reverse; padding: 0 12px 0 0 !important; }
       .win .win-titlebar .title { justify-content: center; }
       .win .win-titlebar .title .ico-wrap { display: none !important; }
       .win .win-controls { display: flex; align-items: center; gap: 0; height: 100%; padding: 0 4px 0 6px; }
       .win .win-controls button.ctl {
-        width: 20px !important; height: 100% !important; min-height: 24px; padding: 0 !important; border-radius: 0 !important;
-        background: radial-gradient(circle at 50% 50%, var(--wh-tl) 0 5.5px, rgba(0,0,0,.2) 5.6px 6px, transparent 6.4px) !important;
+        width: ${V.dot * 2 + V.gap}px !important; height: 100% !important; min-height: 24px; padding: 0 !important; border-radius: 0 !important;
+        background: var(--wh-tl-bg) !important;
         color: rgba(0,0,0,.55) !important;
       }
       .win .win-controls button.ctl:hover { filter: none; }
-      .win .win-controls button.close { order: 1; --wh-tl: #ed6a5f; }
-      .win .win-controls button.min { order: 2; --wh-tl: #f4bf4f; }
-      .win .win-controls button.max { order: 3; --wh-tl: #61c554; }
-      .win .win-controls button.close:hover { background: radial-gradient(circle at 50% 50%, #ed6a5f 0 5.5px, rgba(0,0,0,.2) 5.6px 6px, transparent 6.4px) !important; color: rgba(0,0,0,.55) !important; }
-      .win .win-controls button:disabled { opacity: 1; --wh-tl: #d6d6d6; }
+      .win .win-controls button.close { order: 1; --wh-tl-bg: ${dot(V.close, V.closeRim)}; }
+      .win .win-controls button.min { order: 2; --wh-tl-bg: ${dot(V.min, V.minRim)}; }
+      .win .win-controls button.max { order: 3; --wh-tl-bg: ${dot(V.zoom, V.zoomRim)}; }
+      .win .win-controls button.close:hover { background: var(--wh-tl-bg) !important; color: rgba(0,0,0,.55) !important; }
+      .win .win-controls button:disabled { opacity: 1; --wh-tl-bg: ${dot("#d6d6d6", "rgba(0,0,0,.15)")}; }
       /* the symbols: small and dark, only while pointing at the group (macOS behaviour) */
       .win .win-controls button.ctl::before, .win .win-controls button.ctl::after { opacity: 0; transition: opacity .1s; }
       .win .win-controls:hover button.ctl::before, .win .win-controls:hover button.ctl::after { opacity: 1; }
@@ -142,25 +160,25 @@ Measurements and colours from the macOS UI Library for Sketch (www.macosui.com).
       .win .win-controls .ctl-max::before { width: 6px !important; height: 6px !important; border: 0 !important; background: rgba(0,0,0,.55); clip-path: polygon(0 0, 100% 0, 0 100%, 0 0, 100% 100%, 100% 0); transform: translate(-50%, -50%) !important; }
       .win.maximized .win-controls .ctl-max::after { display: none !important; }
       body.dark .win .win-controls button.ctl { color: rgba(0,0,0,.6) !important; }
-      @media (pointer: coarse) { .win .win-controls button.ctl { width: 28px !important; } }
+      @media (pointer: coarse) { .win .win-controls button.ctl { width: ${Math.max(28, V.dot * 2 + V.gap)}px !important; } }
     `);
     if (settings.windows) parts.push(`
-      .win:not(.maximized) { border-radius: 10px !important; box-shadow: 0 0 3px rgba(0,0,0,.25), 0 8px 40px rgba(0,0,0,.25) !important; }
-      .win .win-titlebar { background: rgba(252,252,252,.8) !important; -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); border-bottom: .5px solid rgba(0,0,0,.1); }
+      .win:not(.maximized) { border-radius: ${V.winR}px !important; box-shadow: ${V.winSh} !important; }
+      .win .win-titlebar { background: ${V.bar} !important; -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); border-bottom: .5px solid rgba(0,0,0,.1); }
       .win .win-titlebar .title .t-text { font-size: 13px; font-weight: 600; color: #4d4d4d; letter-spacing: -.01em; }
-      body.dark .win .win-titlebar { background: rgba(56,56,58,.8) !important; border-bottom-color: rgba(0,0,0,.45); }
+      body.dark .win .win-titlebar { background: ${V.barDark} !important; border-bottom-color: rgba(0,0,0,.45); }
       body.dark .win .win-titlebar .title .t-text { color: rgba(255,255,255,.85); }
-      body.dark .win:not(.maximized) { box-shadow: 0 0 0 .5px rgba(255,255,255,.12), 0 0 3px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.45) !important; }
+      body.dark .win:not(.maximized) { box-shadow: ${V.winShDark} !important; }
     `);
     if (settings.menus) parts.push(`
-      .desk-ctx { border-radius: 6px !important; padding: 5px !important; min-width: 220px; border: 0 !important;
-        background: rgba(246,246,246,.75) !important; -webkit-backdrop-filter: blur(25px) saturate(1.8); backdrop-filter: blur(25px) saturate(1.8);
-        box-shadow: 0 0 2px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.25) !important; color: #000 !important; }
-      .desk-ctx button { min-height: 22px; padding: 3px 9px !important; border-radius: 4px !important; font-size: 13px !important; gap: 7px !important; }
+      .desk-ctx { border-radius: ${V.menuR}px !important; padding: 5px !important; min-width: 220px; border: 0 !important;
+        background: ${V.menuBg} !important; -webkit-backdrop-filter: blur(25px) saturate(1.8); backdrop-filter: blur(25px) saturate(1.8);
+        box-shadow: ${V.menuSh} !important; color: #000 !important; }
+      .desk-ctx button { min-height: ${V.item}px; padding: 3px 9px !important; border-radius: ${V.itemR}px !important; font-size: 13px !important; gap: 7px !important; }
       .desk-ctx button:hover, .desk-ctx button:focus-visible { background: ${BLUE} !important; color: #fff !important; outline: none; }
       .desk-ctx button:hover .dctx-ic, .desk-ctx button:hover .dctx-arrow { opacity: 1; color: #fff; }
       .desk-ctx .dctx-sep { height: 1px !important; margin: 5px 9px !important; background: #c6c6c6 !important; opacity: .5; }
-      body.dark .desk-ctx { background: rgba(40,40,42,.75) !important; color: #fff !important; box-shadow: 0 0 0 .5px rgba(255,255,255,.15), 0 0 2px rgba(0,0,0,.6), 0 8px 40px rgba(0,0,0,.4) !important; }
+      body.dark .desk-ctx { background: ${V.menuBgDark} !important; color: #fff !important; box-shadow: 0 0 0 .5px rgba(255,255,255,.15), 0 0 2px rgba(0,0,0,.6), 0 8px 40px rgba(0,0,0,.4) !important; }
       body.dark .desk-ctx .dctx-sep { background: rgba(255,255,255,.25) !important; }
       @media (pointer: coarse) { .desk-ctx button { min-height: 36px; } }
     `);
@@ -177,8 +195,8 @@ Measurements and colours from the macOS UI Library for Sketch (www.macosui.com).
       :is(.btn-primary, button.primary, .btn.primary, .mss-btn-primary, .fx-primary, .fam-btn-primary, .sh2-primary, .eg-primary, .vc-primary,
           .su-btn-pri, .rl-primary, .rc-btn-primary, .ptz-primary, .pt-primary, .pr-primary, .cr-primary, .cn-primary, .or-primary,
           .gmr-primary, .gmr-btn-pri, .fh-primary, .wh-primary) {
-        background: linear-gradient(rgba(255,255,255,.17), rgba(255,255,255,0)), ${BLUE} !important;
-        color: #fff !important; border: 0 !important; border-radius: 5px !important; box-shadow: 0 .5px .5px rgba(0,0,0,.1) !important; text-shadow: none !important;
+        background: ${V.btnBg} !important;
+        color: #fff !important; border: 0 !important; border-radius: ${V.btnR}px !important; box-shadow: 0 .5px .5px rgba(0,0,0,.1) !important; text-shadow: none !important;
       }
     `);
     if (settings.font) parts.push(`
