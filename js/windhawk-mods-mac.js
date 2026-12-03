@@ -214,6 +214,175 @@ Measurements and colours from Apple's macOS 27 design kit for Figma and the macO
   },
 });
 
+/* Mac dock + menu bar for the Apple theme kits. While a kit's theme is current, the Windows 12 taskbar is
+   restyled into a frosted, centred dock (app icons on Mac-style rounded-square tiles, a dot under running
+   apps, magnify on hover with a mouse) and a Mac menu bar runs across the top: the Windows 12 logo (opens
+   Start), the active app's name, app menus, and Wi-Fi, battery, search and the clock on the right — each
+   opens the matching Windows 12 panel. Maximised windows sit between the bar and the dock. The icons are
+   the sim's own app icons on Mac-style tiles; no Apple icons or logos are used. */
+window.WhMacShell = window.WhMacShell || (function () {
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const IC = {
+    wifi: '<svg viewBox="0 0 20 16" width="17" height="14" fill="currentColor"><path d="M10 13.6a1.6 1.6 0 1 0 0 .01zM5.6 9.9l1.4 1.4a4.3 4.3 0 0 1 6 0l1.4-1.4a6.3 6.3 0 0 0-8.8 0zM2.7 7l1.4 1.4a8.4 8.4 0 0 1 11.8 0L17.3 7A10.4 10.4 0 0 0 2.7 7z"/></svg>',
+    search: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6.8" cy="6.8" r="4.8"/><path d="M10.4 10.4 14 14"/></svg>',
+    cc: '<svg viewBox="0 0 18 16" width="16" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1.5" width="16" height="5.5" rx="2.75"/><circle cx="13.9" cy="4.25" r="1.6" fill="currentColor" stroke="none"/><rect x="1" y="9" width="16" height="5.5" rx="2.75"/><circle cx="4.1" cy="11.75" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  };
+  function batteryHtml() {
+    let b = null; try { b = window.WM && WM.battery ? WM.battery() : null; } catch (e) {}
+    if (!b) return "";
+    const pct = Math.round((b.level || 0) * 100);
+    return `<span class="whm-batt" title="Battery ${pct}%${b.charging ? ", charging" : ""}">${pct}%<span class="whm-batt-i"><i style="width:${Math.max(6, pct)}%"></i></span></span>`;
+  }
+  function clockText() {
+    const d = window.State && State.now ? State.now() : new Date();
+    const day = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+    const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return day + " " + t;
+  }
+  function activeWin() {
+    const wins = [...document.querySelectorAll(".win")].filter((w) => w.style.display !== "none" && w.offsetParent !== null);
+    if (!wins.length) return null;
+    return wins.reduce((a, w) => ((+getComputedStyle(w).zIndex || 0) >= (+getComputedStyle(a).zIndex || 0) ? w : a));
+  }
+  const winTitle = (w) => { const t = w && w.querySelector(".win-titlebar .t-text"); return t ? t.textContent.trim() : ""; };
+  const press = (sel) => { const e = document.querySelector(sel); if (e) e.click(); };
+  function css(o) {
+    const MB = o.bar, M = o.style === "tahoe";
+    return `
+      body.whm-on .taskbar { background: transparent !important; box-shadow: none !important; border: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+      body.whm-on .taskbar :is(.tb-widgets, .tb-search, .tb-copilot, .tb-tray, .ap-showdesktop) { display: none !important; }
+      body.whm-on .taskbar .tb-apps > .tb-btn.wx-tv-btn { display: none !important; }
+      body.whm-on .taskbar .tb-dock {
+        position: absolute !important; left: 50% !important; bottom: 8px !important; transform: translateX(-50%) !important; right: auto !important; top: auto !important;
+        height: auto !important; padding: 6px 8px !important; border-radius: ${M ? 26 : 18}px !important;
+        background: ${M ? "rgba(255,255,255,.28)" : "rgba(246,246,246,.42)"} !important;
+        -webkit-backdrop-filter: blur(${M ? 28 : 22}px) saturate(1.8) !important; backdrop-filter: blur(${M ? 28 : 22}px) saturate(1.8) !important;
+        box-shadow: inset 0 0 0 .5px rgba(255,255,255,${M ? ".55" : ".35"}), 0 0 0 .5px rgba(0,0,0,.18), 0 10px 30px rgba(0,0,0,.25) !important; border: 0 !important;
+      }
+      body.whm-on .taskbar .tb-apps { gap: 6px !important; align-items: flex-end; }
+      body.whm-on .taskbar .tb-apps > .tb-btn { width: 52px !important; height: 56px !important; padding: 0 !important; background: none !important; border-radius: 0 !important; box-shadow: none !important; position: relative; overflow: visible !important;
+        transition: transform .16s cubic-bezier(.2,.8,.3,1.2); transform-origin: 50% 100%; }
+      body.whm-on .taskbar .tb-apps > .tb-btn::before { display: none !important; }
+      /* each icon sits on a Mac-style rounded-square tile */
+      body.whm-on .taskbar .tb-apps > .tb-btn > .ico-wrap, body.whm-on .taskbar .tb-apps > .tb-btn > svg, body.whm-on .taskbar .tb-apps > .tb-btn > img {
+        width: 48px !important; height: 48px !important; box-sizing: border-box; padding: 7px; border-radius: 23%;
+        background: ${M ? "linear-gradient(160deg, rgba(255,255,255,.95), rgba(236,240,248,.9))" : "linear-gradient(#ffffff, #eceef2)"};
+        box-shadow: ${M ? "inset 0 0 0 .5px rgba(255,255,255,.9), inset 0 -1px 1px rgba(0,0,0,.06), 0 1.5px 3px rgba(0,0,0,.22)" : "0 0 0 .5px rgba(0,0,0,.12), 0 1.5px 3px rgba(0,0,0,.25)"} !important;
+        display: inline-flex !important; align-items: center; justify-content: center; }
+      body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-img, body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-fallback { width: 34px !important; height: 34px !important; }
+      body.whm-on .taskbar .tb-apps > .tb-btn[data-app]::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(0,0,0,.55); }
+      body.dark.whm-on .taskbar .tb-apps > .tb-btn[data-app]::after { background: rgba(255,255,255,.8); }
+      @media (hover: hover) and (pointer: fine) { body.whm-on .taskbar .tb-apps > .tb-btn:hover { transform: scale(1.28) translateY(-6px); } }
+      body.whm-on .taskbar .tb-apps > .tb-btn:active { filter: brightness(.82); }
+      /* maximised windows: between the menu bar and the dock */
+      body.whm-on .win.maximized { top: ${MB}px !important; height: calc(100% - ${MB}px - 84px) !important; }
+      body.whm-on .start-menu, body.whm-on .search-panel { bottom: 92px !important; }
+      /* menu bar */
+      .whm-bar { position: fixed; z-index: 9400; left: 0; right: 0; top: 0; height: ${MB}px; display: flex; align-items: center; gap: 2px; padding: 0 10px;
+        font: 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: #000; -webkit-user-select: none; user-select: none;
+        background: ${M ? "rgba(255,255,255,.32)" : "rgba(246,246,246,.62)"}; -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
+        box-shadow: 0 .5px 0 rgba(0,0,0,.12); }
+      body.dark .whm-bar { color: #fff; background: ${M ? "rgba(30,30,32,.38)" : "rgba(40,40,42,.62)"}; }
+      .whm-bar button { all: unset; box-sizing: border-box; height: ${MB - 4}px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: ${M ? 7 : 4}px; cursor: default; white-space: nowrap; touch-action: manipulation; }
+      .whm-bar button:hover, .whm-bar button.whm-open { background: rgba(0,0,0,.1); }
+      body.dark .whm-bar button:hover, body.dark .whm-bar button.whm-open { background: rgba(255,255,255,.16); }
+      .whm-bar button:focus-visible { outline: 2px solid ${M ? "#0088ff" : "#007aff"}; outline-offset: -2px; }
+      .whm-logo .ico-wrap { width: 16px !important; height: 16px !important; }
+      .whm-logo .ico-wrap > * { width: 16px !important; height: 16px !important; }
+      .whm-app { font-weight: 700; }
+      .whm-sp { flex: 1; }
+      .whm-batt { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+      .whm-batt-i { position: relative; width: 22px; height: 11px; border-radius: 3px; border: 1px solid currentColor; opacity: .85; box-sizing: border-box; padding: 1px; }
+      .whm-batt-i::after { content: ""; position: absolute; right: -3px; top: 3px; width: 1.5px; height: 4px; border-radius: 0 1px 1px 0; background: currentColor; }
+      .whm-batt-i i { display: block; height: 100%; border-radius: 1px; background: currentColor; }
+      .whm-clock { font-variant-numeric: tabular-nums; }
+      .whm-menu { position: fixed; z-index: 9500; min-width: 200px; padding: 5px; border-radius: ${M ? 12 : 6}px; color: #000;
+        font: 13px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+        background: ${M ? "rgba(232,232,232,.72)" : "rgba(246,246,246,.82)"}; -webkit-backdrop-filter: blur(25px) saturate(1.8); backdrop-filter: blur(25px) saturate(1.8);
+        box-shadow: ${M ? "0 0 0 .5px #dbdbdb, 0 8px 48px rgba(0,0,0,.25)" : "0 0 2px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.25)"}; }
+      body.dark .whm-menu { color: #fff; background: rgba(40,40,42,.78); }
+      .whm-menu button { all: unset; box-sizing: border-box; display: flex; width: 100%; min-height: ${M ? 24 : 22}px; align-items: center; justify-content: space-between; gap: 18px; padding: 3px 10px; border-radius: ${M ? 6 : 4}px; cursor: default; }
+      .whm-menu button:hover:not(:disabled), .whm-menu button:focus-visible { background: ${M ? "#0088ff" : "#007aff"}; color: #fff; }
+      .whm-menu button:disabled { opacity: .4; }
+      .whm-menu kbd { font: inherit; opacity: .55; }
+      .whm-menu hr { border: 0; height: 1px; margin: 5px 10px; background: rgba(0,0,0,.12); }
+      body.dark .whm-menu hr { background: rgba(255,255,255,.18); }
+      @media (pointer: coarse) { .whm-bar button { padding: 0 12px; } .whm-menu button { min-height: 38px; } }
+    `;
+  }
+  // start(ctx, o): call while the theme is current; returns stop().
+  function start(ctx, o) {
+    const style = ctx.css(css(o));
+    document.body.classList.add("whm-on");
+    const bar = document.createElement("div");
+    bar.className = "whm-bar gbs-skip"; bar.setAttribute("role", "menubar"); bar.setAttribute("aria-label", "Menu bar");
+    bar.innerHTML = `<button class="whm-logo" data-m="start" aria-label="Start">${window.Icon ? Icon.mini("winflag", "Start") : "W"}</button>
+      <button class="whm-app" data-m="app"></button>
+      <button data-m="file">File</button><button data-m="edit">Edit</button><button data-m="view">View</button><button data-m="window">Window</button><button data-m="help">Help</button>
+      <span class="whm-sp"></span>
+      <button data-m="battery" class="whm-bt" aria-label="Battery"></button>
+      <button data-m="wifi" aria-label="Wi-Fi">${IC.wifi}</button>
+      <button data-m="search" aria-label="Search">${IC.search}</button>
+      <button data-m="cc" aria-label="Quick settings">${IC.cc}</button>
+      <button data-m="clock" class="whm-clock" aria-label="Notifications and calendar"></button>`;
+    (document.getElementById("screen") || document.body).appendChild(bar);
+    let menu = null, menuBtn = null;
+    const closeMenu = () => { if (menu) { menu.remove(); menu = null; } if (menuBtn) { menuBtn.classList.remove("whm-open"); menuBtn = null; } };
+    const winAct = (fn) => () => { const w = activeWin(); if (w) fn(w); };
+    const ctl = (w, sel) => { const b = w.querySelector(".win-controls ." + sel); if (b) b.click(); };
+    const MENUS = {
+      app: () => { const n = appName(); return [[`About ${n}`, null], "-", [`Hide ${n}`, winAct((w) => ctl(w, "min"))], [`Quit ${n}`, winAct((w) => ctl(w, "close")), "⌘Q"]]; },
+      file: () => [["New Window", winAct((w) => { const id = [...document.querySelectorAll(".taskbar .tb-btn.active[data-app]")].map((b) => b.dataset.app)[0]; if (id && window.WM) WM.open(id); })], "-", ["Close Window", winAct((w) => ctl(w, "close")), "⌘W"]],
+      edit: () => [["Undo", () => document.execCommand && document.execCommand("undo"), "⌘Z"], ["Redo", () => document.execCommand && document.execCommand("redo"), "⇧⌘Z"], "-", ["Select All", () => document.execCommand && document.execCommand("selectAll"), "⌘A"]],
+      view: () => [["Enter Full Screen", winAct((w) => ctl(w, "max")), "⌃⌘F"]],
+      window: () => [["Minimize", winAct((w) => ctl(w, "min")), "⌘M"], ["Zoom", winAct((w) => ctl(w, "max"))], "-", ["Bring All to Front", () => {}]],
+      help: () => [["Search", () => press(".taskbar .tb-search")], ["Windows 12 Tips", () => { if (window.WM) try { WM.open("tips"); } catch (e) {} }]],
+    };
+    const openMenu = (btn, key) => {
+      closeMenu();
+      const items = MENUS[key] ? MENUS[key]() : [];
+      menu = document.createElement("div"); menu.className = "whm-menu gbs-skip"; menu.setAttribute("role", "menu");
+      menu.innerHTML = items.map((it, i) => it === "-" ? "<hr>" : `<button role="menuitem" data-i="${i}" ${it[1] ? "" : "disabled"}><span>${esc(it[0])}</span>${it[2] ? `<kbd>${esc(it[2])}</kbd>` : ""}</button>`).join("");
+      menu.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; const it = items[+b.dataset.i]; closeMenu(); if (it && it[1]) it[1](); });
+      (document.getElementById("screen") || document.body).appendChild(menu);
+      const r = btn.getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(innerWidth - menu.offsetWidth - 4, r.left)) + "px"; menu.style.top = (r.bottom + 4) + "px";
+      menuBtn = btn; btn.classList.add("whm-open");
+    };
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-m]"); if (!b) return;
+      e.stopPropagation();
+      const m = b.dataset.m;
+      if (MENUS[m]) { if (menuBtn === b) closeMenu(); else openMenu(b, m); return; }
+      closeMenu();
+      if (m === "start") press(".taskbar .tb-btn.start");
+      else if (m === "search") press(".taskbar .tb-search");
+      else if (m === "wifi" || m === "cc" || m === "battery") press(".taskbar .tb-qs");
+      else if (m === "clock") press("#tbClock");
+    });
+    ctx.on(document, "pointerdown", (e) => { if (menu && !e.target.closest(".whm-menu, .whm-bar")) closeMenu(); }, true);
+    ctx.on(document, "keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+    const appBtn = bar.querySelector(".whm-app"), clock = bar.querySelector(".whm-clock"), batt = bar.querySelector(".whm-bt");
+    // The app's own name, like the Mac menu bar: the focused taskbar button's label, else the window title.
+    const appName = () => {
+      const t = winTitle(activeWin());
+      if (!t) return "Desktop";
+      const names = [...document.querySelectorAll(".taskbar .tb-apps > .tb-btn[data-app]")].map((b) => b.getAttribute("title") || "").filter(Boolean);
+      const hit = names.filter((n) => t === n || t.endsWith(" - " + n) || t.startsWith(n + " - ") || t.includes(n)).sort((a, b) => b.length - a.length)[0];
+      return hit || (t.includes(" - ") ? t.split(" - ").pop() : t);
+    };
+    const tick = () => {
+      const n = appName();
+      if (appBtn.textContent !== n) appBtn.textContent = n;
+      const c = clockText(); if (clock.textContent !== c) clock.textContent = c;
+      const bh = batteryHtml(); if (batt.innerHTML !== bh) batt.innerHTML = bh; batt.hidden = !bh;
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return function stop() { clearInterval(iv); closeMenu(); bar.remove(); document.body.classList.remove("whm-on"); style(); };
+  }
+  return { start, css };
+})();
+
 /* Windhawk "Apple theme kits": downloading one from Windhawk adds its theme to Settings › Personalization ›
    Themes. Picking that theme applies the whole Apple look (window buttons, windows, menus, controls, main
    buttons, accent colour, wallpaper); picking any other theme turns the look off again. Uninstalling or
@@ -232,6 +401,7 @@ Choose the theme to switch Windows 12 to ${o.look}:
 - traffic-light window buttons, ${o.winNote}
 - frosted macOS menus and blue switches, checkboxes and focus rings
 - macOS blue main buttons and accent colour (${o.accent})
+- a Mac dock in place of the taskbar (your apps on Mac-style rounded-square tiles, a dot under open apps) and a Mac menu bar across the top with the app's name, app menus, Wi-Fi, battery, search and the clock
 - a matching wallpaper (original artwork made for this kit)
 
 Pick any other theme to go back. Uninstalling the kit removes the theme too.
@@ -246,11 +416,18 @@ ${o.credits} No Apple images are included.`,
         if (P && P.registerThemes) P.registerThemes(SRC, [{ id: o.themeId, name: o.theme, sourceName: "Windhawk", mode: "light", accent: o.accent, cursor: "white", kit: o.kit, bg: { mode: "picture", wallpaper: o.wallpaper }, thumb: o.thumb }]);
         const look = ctx.css("");
         const active = () => !!(window.State && State.data && State.data.desktop && State.data.desktop.themeKit === o.kit);
-        const sync = () => look.update(active() ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, font: false }) : "");
+        let shell = null;
+        const sync = () => {
+          const on = active();
+          look.update(on ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, font: false }) : "");
+          if (on && !shell && window.WhMacShell) shell = window.WhMacShell.start(ctx, { style: o.style, bar: o.style === "tahoe" ? 28 : 24 });
+          else if (!on && shell) { shell(); shell = null; }
+        };
         sync();
         ctx.on(window, "theme-change", sync);
         return function cleanup() {
           const wasActive = active();
+          if (shell) { shell(); shell = null; }
           if (P && P.unregisterThemes) P.unregisterThemes(SRC);
           if (wasActive && P && P.applyTheme) { try { P.applyTheme("win-light"); } catch (e) {} }
         };
