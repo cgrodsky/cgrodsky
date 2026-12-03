@@ -66,3 +66,124 @@ Button design from Uiverse.io by **mrhyddenn** (https://uiverse.io/mrhyddenn/cud
     ctx.log("macOS buttons on");
   },
 });
+
+/* Windhawk mod "macOS look": window controls, windows, menus and controls styled from the measurements
+   and colours in the "macOS UI Library" for Sketch (www.macosui.com, Version 7) that the owner supplied.
+   Only values were taken (sizes, radii, colours, shadows, blur); no images or symbols are copied. Library
+   values used:
+     Window controls: 12px circles 8px apart (close #ed6a5f, minimise #f4bf4f, zoom #61c554), 0.5px border
+       rgba(0,0,0,.2). Title: 13px, #4d4d4d, centred. Title bar rgba(252,252,252,.8) with 30px blur.
+     Window: 10px radius; shadows 0 0 3px rgba(0,0,0,.25) and 0 8px 40px rgba(0,0,0,.25).
+     Menu: 6px radius; rgba(246,246,246,.75) with 25px blur; shadows 0 0 2px rgba(0,0,0,.5) and 0 8px 40px
+       rgba(0,0,0,.25); 22px rows, 13px text; separator #c6c6c6 at 50%; selection #007aff.
+     Primary push button: #007aff, 5px radius, top shading rgba(255,255,255,.17) -> 0, shadow 0 .5px .5px
+       rgba(0,0,0,.1), white 13px label.
+     Switch: on track #007aff, off track rgba(0,0,0,.04) with inset 0 1px 2px rgba(0,0,0,.1); white knob
+       with 0.5px rgba(0,0,0,.08) border. Checkbox / radio tint #007aff. Focus ring #007aff at 50%. */
+window.Windhawk && Windhawk.registerMod({
+  id: "macos-look",
+  name: "macOS look",
+  author: "w12-community",
+  version: "1.0.0",
+  updated: "2026-12-03",
+  category: "Windows",
+  description: "Traffic-light window buttons, macOS windows, menus and controls, measured from the macOS UI Library.",
+  installs: 96100,
+  rating: 4.8,
+  readme: `## macOS look
+
+Gives Windows 12 the look of macOS, using the sizes, colours and shadows of the **macOS UI Library** for Sketch.
+
+- **Traffic-light window buttons**: red, yellow and green circles on the left of every title bar (close, minimise, zoom). Their symbols appear when you point at them. On touch screens each button has a larger invisible tap area.
+- **macOS windows**: rounded 10 px corners, the soft two-layer macOS shadow, a frosted title bar and a centred title.
+- **macOS menus**: right-click menus become compact frosted macOS menus with blue highlighted items.
+- **Controls**: blue switches, checkboxes, radio buttons and focus rings, and main buttons in the macOS blue style.
+- **System font**: the Mac system font where the device has it.
+
+Each part has its own switch in Settings. Dark theme uses matching dark colours.
+
+Tip: this mod's **Main buttons** setting and the separate **macOS buttons** mod both restyle main buttons. Use one or the other.
+
+### Credits
+Measurements and colours from the macOS UI Library for Sketch (www.macosui.com). No images from it are included.`,
+  changelog: [{ version: "1.0.0", date: "2026-12-03", notes: "First release." }],
+  settings: [
+    { key: "traffic", label: "Traffic-light window buttons", type: "boolean", default: true },
+    { key: "windows", label: "macOS windows and title bars", type: "boolean", default: true },
+    { key: "menus", label: "macOS menus", type: "boolean", default: true },
+    { key: "controls", label: "Blue switches, checkboxes and focus rings", type: "boolean", default: true },
+    { key: "buttons", label: "Main buttons in macOS blue", type: "boolean", default: true, description: "Turn off if you use the macOS buttons mod." },
+    { key: "font", label: "Mac system font", type: "boolean", default: false, description: "Uses the Mac font on Apple devices; other devices keep a similar system font." },
+  ],
+  apply(settings, ctx) {
+    const parts = [];
+    const BLUE = "#007aff";
+    if (settings.traffic) parts.push(`
+      .win .win-titlebar { flex-direction: row-reverse; padding: 0 12px 0 0 !important; }
+      .win .win-titlebar .title { justify-content: center; }
+      .win .win-titlebar .title .ico-wrap { display: none !important; }
+      .win .win-controls { display: flex; align-items: center; gap: 0; height: 100%; padding: 0 4px 0 6px; }
+      .win .win-controls button.ctl {
+        width: 20px !important; height: 100% !important; min-height: 24px; padding: 0 !important; border-radius: 0 !important;
+        background: radial-gradient(circle at 50% 50%, var(--wh-tl) 0 5.5px, rgba(0,0,0,.2) 5.6px 6px, transparent 6.4px) !important;
+        color: rgba(0,0,0,.55) !important;
+      }
+      .win .win-controls button.ctl:hover { filter: none; }
+      .win .win-controls button.close { order: 1; --wh-tl: #ed6a5f; }
+      .win .win-controls button.min { order: 2; --wh-tl: #f4bf4f; }
+      .win .win-controls button.max { order: 3; --wh-tl: #61c554; }
+      .win .win-controls button.close:hover { background: radial-gradient(circle at 50% 50%, #ed6a5f 0 5.5px, rgba(0,0,0,.2) 5.6px 6px, transparent 6.4px) !important; color: rgba(0,0,0,.55) !important; }
+      .win .win-controls button:disabled { opacity: 1; --wh-tl: #d6d6d6; }
+      /* the symbols: small and dark, only while pointing at the group (macOS behaviour) */
+      .win .win-controls button.ctl::before, .win .win-controls button.ctl::after { opacity: 0; transition: opacity .1s; }
+      .win .win-controls:hover button.ctl::before, .win .win-controls:hover button.ctl::after { opacity: 1; }
+      .win .win-controls .ctl-close::before, .win .win-controls .ctl-close::after { width: 7px !important; border-top-width: 1.2px !important; }
+      .win .win-controls .ctl-min::before { width: 7px !important; border-top-width: 1.2px !important; }
+      .win .win-controls .ctl-max::before { width: 6px !important; height: 6px !important; border: 0 !important; background: rgba(0,0,0,.55); clip-path: polygon(0 0, 100% 0, 0 100%, 0 0, 100% 100%, 100% 0); transform: translate(-50%, -50%) !important; }
+      .win.maximized .win-controls .ctl-max::after { display: none !important; }
+      body.dark .win .win-controls button.ctl { color: rgba(0,0,0,.6) !important; }
+      @media (pointer: coarse) { .win .win-controls button.ctl { width: 28px !important; } }
+    `);
+    if (settings.windows) parts.push(`
+      .win:not(.maximized) { border-radius: 10px !important; box-shadow: 0 0 3px rgba(0,0,0,.25), 0 8px 40px rgba(0,0,0,.25) !important; }
+      .win .win-titlebar { background: rgba(252,252,252,.8) !important; -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); border-bottom: .5px solid rgba(0,0,0,.1); }
+      .win .win-titlebar .title .t-text { font-size: 13px; font-weight: 600; color: #4d4d4d; letter-spacing: -.01em; }
+      body.dark .win .win-titlebar { background: rgba(56,56,58,.8) !important; border-bottom-color: rgba(0,0,0,.45); }
+      body.dark .win .win-titlebar .title .t-text { color: rgba(255,255,255,.85); }
+      body.dark .win:not(.maximized) { box-shadow: 0 0 0 .5px rgba(255,255,255,.12), 0 0 3px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.45) !important; }
+    `);
+    if (settings.menus) parts.push(`
+      .desk-ctx { border-radius: 6px !important; padding: 5px !important; min-width: 220px; border: 0 !important;
+        background: rgba(246,246,246,.75) !important; -webkit-backdrop-filter: blur(25px) saturate(1.8); backdrop-filter: blur(25px) saturate(1.8);
+        box-shadow: 0 0 2px rgba(0,0,0,.5), 0 8px 40px rgba(0,0,0,.25) !important; color: #000 !important; }
+      .desk-ctx button { min-height: 22px; padding: 3px 9px !important; border-radius: 4px !important; font-size: 13px !important; gap: 7px !important; }
+      .desk-ctx button:hover, .desk-ctx button:focus-visible { background: ${BLUE} !important; color: #fff !important; outline: none; }
+      .desk-ctx button:hover .dctx-ic, .desk-ctx button:hover .dctx-arrow { opacity: 1; color: #fff; }
+      .desk-ctx .dctx-sep { height: 1px !important; margin: 5px 9px !important; background: #c6c6c6 !important; opacity: .5; }
+      body.dark .desk-ctx { background: rgba(40,40,42,.75) !important; color: #fff !important; box-shadow: 0 0 0 .5px rgba(255,255,255,.15), 0 0 2px rgba(0,0,0,.6), 0 8px 40px rgba(0,0,0,.4) !important; }
+      body.dark .desk-ctx .dctx-sep { background: rgba(255,255,255,.25) !important; }
+      @media (pointer: coarse) { .desk-ctx button { min-height: 36px; } }
+    `);
+    if (settings.controls) parts.push(`
+      .win-body input[type=checkbox], .win-body input[type=radio], .win-body input[type=range], .win-body progress { accent-color: ${BLUE}; }
+      .win-body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select):focus-visible { outline: none !important; box-shadow: 0 0 0 3px rgba(0,122,255,.5) !important; }
+      .sw-track { background: rgba(0,0,0,.04) !important; box-shadow: inset 0 1px 2px rgba(0,0,0,.1), inset 0 0 0 .5px rgba(0,0,0,.12); }
+      .sw-track::before { background: #fff !important; box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 .5px 1px rgba(0,0,0,.12); }
+      .sw input:checked ~ .sw-track { background: ${BLUE} !important; }
+      body.dark .sw-track { background: rgba(255,255,255,.1) !important; }
+      body.dark .sw input:checked ~ .sw-track { background: #0a84ff !important; }
+    `);
+    if (settings.buttons) parts.push(`
+      :is(.btn-primary, button.primary, .btn.primary, .mss-btn-primary, .fx-primary, .fam-btn-primary, .sh2-primary, .eg-primary, .vc-primary,
+          .su-btn-pri, .rl-primary, .rc-btn-primary, .ptz-primary, .pt-primary, .pr-primary, .cr-primary, .cn-primary, .or-primary,
+          .gmr-primary, .gmr-btn-pri, .fh-primary, .wh-primary) {
+        background: linear-gradient(rgba(255,255,255,.17), rgba(255,255,255,0)), ${BLUE} !important;
+        color: #fff !important; border: 0 !important; border-radius: 5px !important; box-shadow: 0 .5px .5px rgba(0,0,0,.1) !important; text-shadow: none !important;
+      }
+    `);
+    if (settings.font) parts.push(`
+      body, .win, .win-titlebar, .desk-ctx, .taskbar { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", system-ui, sans-serif; }
+    `);
+    ctx.css(parts.join("\n"));
+  },
+});
