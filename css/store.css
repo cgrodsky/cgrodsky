@@ -184,6 +184,11 @@ body.dark .mss-search { border-bottom-color: rgba(255, 255, 255, .28); }
 .mss-star { color: var(--mss-star); }
 .mss-card-price { font-size: .8rem; font-weight: 600; margin-top: 3px; color: var(--mss-text); }
 .mss-card-price.is-inst { color: var(--mss-dim); font-weight: 500; }
+.mss-card-web { display: flex; align-items: center; gap: 4px; color: var(--mss-dim); }
+.mss-card-web svg { width: 14px; height: 14px; flex-shrink: 0; }
+/* Sits under the category (not under the price) so the rating + price stay pinned to the card bottom,
+   level with the cards next to it. */
+.mss-card-iap { font-size: .7rem; color: var(--mss-dim); margin-top: 3px; line-height: 1.25; }
 .mss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .mss-grid .mss-card { width: auto; }
 
@@ -268,6 +273,16 @@ body.dark .mss-shot-bar i { background: rgba(255, 255, 255, .25); }
 body.dark .mss-shot-side b, body.dark .mss-shot-main b { background: rgba(255, 255, 255, .16); }
 .mss-shot-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
 .mss-shot-main .ico-wrap { box-shadow: none !important; }
+/* web games: an honest panel in place of screenshots */
+.mss-stat-web svg { width: 16px; height: 16px; color: var(--mss-accent); }
+.mss-web { display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; border-radius: 12px; background: var(--mss-card); border: 1px solid var(--mss-stroke); box-shadow: var(--mss-shadow); max-width: 820px; }
+.mss-web-ic { width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 95, 184, .1); color: var(--mss-accent); }
+body.dark .mss-web-ic { background: rgba(76, 194, 255, .14); }
+.mss-web-ic svg { width: 28px; height: 28px; }
+.mss-web-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mss-web-t b { font-size: 1rem; font-weight: 600; }
+.mss-web-t p { color: var(--mss-dim); font-size: .88rem; margin: 0 0 6px; }
+.mss-web-open svg { width: 15px; height: 15px; }
 .mss-feats, .mss-bul { margin: 6px 0 0; padding: 0; list-style: none; font-size: .88rem; display: grid; gap: 7px; }
 .mss-feats li { display: flex; gap: 9px; align-items: center; }
 .mss-feats svg { width: 17px; height: 17px; color: var(--mss-accent); flex-shrink: 0; }
@@ -390,6 +405,7 @@ body.dark .mss-upd-ic { color: #000; }
 }
 @container mss (max-width: 460px) {
   .mss-promos { grid-template-columns: 1fr; }
+  .mss-web { flex-direction: column; gap: 12px; padding: 16px; }
   .mss-lib-row { flex-wrap: wrap; }
   .mss-lib-row .mss-act { width: 100%; }
   .mss-phead h1 { font-size: 1.45rem; }

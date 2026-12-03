@@ -39,9 +39,26 @@
       doom: "id Software", cafe: "Sip & Bite Inc.", messenger: "Microsoft Corporation", xbox: "Microsoft Corporation",
       grammarly: "Grammarly, Inc.", spotify: "Spotify AB", netflix: "Netflix, Inc.", discord: "Discord Inc.", whatsapp: "WhatsApp LLC",
       zoom: "Zoom Video Communications", slack: "Slack Technologies", notion: "Notion Labs", figma: "Figma, Inc.", audacity: "Audacity Team",
-      flstudio: "Image-Line",
+      flstudio: "Image-Line", krillion: "Everythingle · original game by krillion.io", oddlyright: "Windows 12 Game Studios",
     };
     const publisher = (a) => PUB[a.id] || (a.game ? "Windows 12 Game Studios" : a.decorative ? "Contoso Ltd." : "Microsoft Corporation");
+    // Web games (a.web) are real third-party sites: the Store shows honest facts about them — no made-up
+    // screenshots, sizes, versions, ratings or reviews — and "installing" one just adds it to Start.
+    const isWeb = (a) => !!(a && a.web);
+    const webHost = (a) => { try { return new URL(a.web).host.replace(/^www\./, ""); } catch (e) { return String(a.web || "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""); } };
+    const GAME_KIND = { tictactoe: "ttt", minesweeper: "tiles", g2048: "tiles", "2048": "tiles", sudoku: "tiles", memory: "tiles", lightsout: "tiles", nonogram: "tiles", chess: "board", checkers: "board", reversi: "board", solitaire: "cards", hearts: "cards", freecell: "cards", spider: "cards", klondike: "cards", snake: "arcade", pong: "arcade", breakout: "arcade", tetris: "arcade", flappy: "arcade", "2d": "arcade", oddlyright: "quiz", krillion: "quiz" };
+    // genreOf = what kind of game it is (a listing can say so with a.genre); gameKind = how the Store draws it
+    // (a web game has no screenshots, whatever its genre).
+    const genreOf = (a) => a.genre || GAME_KIND[a.game || a.builtin || a.id] || "arcade";
+    const gameKind = (a) => (isWeb(a) ? "web" : genreOf(a));
+    // Extra Store-search terms. ("browser" is left out of web games on purpose: it should find Edge and Chrome.)
+    const KIND_WORDS = { quiz: "trivia quiz", web: "web game online" };
+    const APP_WORDS = { browser: "web browser", edge: "web browser", chrome: "web browser" };
+    const searchWords = (a) => [APP_WORDS[a.id], isWeb(a) && KIND_WORDS.web, isWeb(a) && webHost(a), (isGame(a) || isWeb(a)) && KIND_WORDS[genreOf(a)]].filter(Boolean).join(" ");
+    // In-app purchases: the listing's own flag wins; otherwise the Store knows which of its games offer them
+    // (so the label can't silently vanish if a listing forgets the flag).
+    const IAP = { oddlyright: true };
+    const hasIap = (a) => (a.iap != null ? !!a.iap : !!IAP[a.id]);
     const age = (a) => (a.id === "doom" ? ["M", "MATURE 17+"] : a.id === "sims" ? ["T", "TEEN"] : ["minecraft", "mclauncher", "stardew", "curseforge"].includes(a.id) ? ["E10+", "EVERYONE 10+"] : ["E", "EVERYONE"]);
     const priceOf = (a) => (a.price ? "$" + a.price.toFixed(2) : "Free");
 
@@ -49,9 +66,9 @@
     // believable view of that kind of app — a real tic-tac-toe board, a browser, a document, etc.
     function buildShots(a, h, pal) {
       const id = a.id, cat = (a.cat || "").toLowerCase();
-      const GAME_KIND = { tictactoe: "ttt", minesweeper: "tiles", g2048: "tiles", "2048": "tiles", sudoku: "tiles", memory: "tiles", lightsout: "tiles", nonogram: "tiles", chess: "board", checkers: "board", reversi: "board", solitaire: "cards", hearts: "cards", freecell: "cards", spider: "cards", klondike: "cards", snake: "arcade", pong: "arcade", breakout: "arcade", tetris: "arcade", flappy: "arcade", "2d": "arcade" };
       const kindOf = () => {
-        if (isGame(a)) return GAME_KIND[a.game || a.builtin || id] || "arcade";
+        if (isWeb(a)) return "web";
+        if (isGame(a)) return gameKind(a);
         if (["edge", "chrome", "browser"].includes(id)) return "browser";
         if (["code", "vscode", "codeeditor", "ai-coding", "aicoding"].includes(id)) return "code";
         if (id === "excel") return "sheet";
@@ -66,6 +83,8 @@
         return "app";
       };
       const kind = kindOf();
+      // Web games get no screenshots at all (we won't fake someone else's game); pDetail shows a panel instead.
+      if (kind === "web") return "";
       const accent = (c) => c[1], deep = (c) => c[0];
       const row = (w, hh, o) => `<span style="display:block;height:${hh || 6}px;width:${w};border-radius:3px;background:rgba(120,130,150,${o == null ? .22 : o})"></span>`;
       const lines = (arr, gap) => `<div style="display:flex;flex-direction:column;gap:${gap || 5}px">${arr.map((w) => row(w, 6)).join("")}</div>`;
@@ -108,6 +127,35 @@
             <div style="position:absolute;top:8px;right:9px;display:flex;gap:3px">${[0, 1, 2].map(() => `<svg viewBox="0 0 24 24" width="11" height="11" fill="#ff5a6a"><path d="M12 21C5 16 2 12 2 8.5 2 6 4 4 6.5 4 8.6 4 10.4 5.2 12 7c1.6-1.8 3.4-3 5.5-3C20 4 22 6 22 8.5 22 12 19 16 12 21z"/></svg>`).join("")}</div>
             <div style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:9px;background:${accent(pal[(h + i) % pal.length])};box-shadow:0 0 18px ${accent(pal[(h + i) % pal.length])}"></div>
             <div style="position:absolute;bottom:14px;left:0;right:0;height:3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 10px,transparent 10px 22px)"></div></div>`,
+        // Type-your-answer trivia (Oddly Right): a prompt card with a rarity badge, a results list, the make-your-own editor.
+        quiz: (i) => {
+          const F = "'Segoe UI',system-ui", ac = "#6d4aff", ink = "#221a4d", mute = "#8a84a8";
+          const R = { vr: ["VERY RARE", "#8b5cf6"], r: ["RARE", "#2f6fed"], c: ["COMMON", "#1f9d55"], vc: ["VERY COMMON", "#8a93a3"] };
+          const badge = (k) => `<span style="display:inline-flex;align-items:center;height:13px;padding:0 5px;border-radius:7px;background:${R[k][1]};color:#fff;font:700 7px ${F};letter-spacing:.4px;white-space:nowrap">${R[k][0]}</span>`;
+          const lab = (t) => `<span style="font:700 7px ${F};color:${mute};letter-spacing:.5px">${t}</span>`;
+          if (i % 3 === 0) return `<div style="flex:1;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f4f1ff,#e2dbfa)">
+            <div style="width:76%;background:#fff;border-radius:9px;box-shadow:0 4px 14px rgba(60,40,140,.18);padding:8px 10px;display:flex;flex-direction:column;gap:5px">
+              <div style="display:flex;justify-content:space-between">${lab("ROUND 2 OF 5")}${lab("SCORE 143")}</div>
+              <div style="font:700 13px ${F};color:${ink}">Name a fruit</div>
+              <div style="display:flex;align-items:center;height:19px;border-radius:6px;border:1.5px solid ${ac};padding:0 7px;font:600 10px ${F};color:${ink}">rambutan<span style="width:1.5px;height:11px;background:${ac};margin-left:1px"></span></div>
+              <div style="display:flex;align-items:center;gap:6px">${badge("r")}<span style="font:700 9.5px ${F};color:#2f6fed">+86 pts</span><span style="flex:1;height:4px;border-radius:2px;background:#ece9f7"><i style="display:block;width:86%;height:100%;border-radius:2px;background:#2f6fed"></i></span></div>
+            </div></div>`;
+          if (i % 3 === 1) {
+            const rows = [["kiwano", "vr", 97], ["rambutan", "r", 86], ["mango", "c", 12], ["apple", "vc", 3]];
+            return `<div style="flex:1;display:flex;flex-direction:column;background:#fff">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 11px 5px"><b style="font:700 11px ${F};color:${ink}">Name a fruit · results</b><span style="font:700 10px ${F};color:${ac}">198 pts</span></div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:4px;padding:0 11px 8px">${rows.map(([w, k, p]) => `<div style="display:flex;align-items:center;gap:6px;height:19px;padding:0 7px;border-radius:5px;background:#f6f4fd"><span style="flex:1;font:600 9.5px ${F};color:${ink}">${w}</span>${badge(k)}<span style="width:24px;text-align:right;font:700 9px ${F};color:${R[k][1]}">+${p}</span></div>`).join("")}</div></div>`;
+          }
+          const chip = (t, on) => `<span style="height:15px;display:inline-flex;align-items:center;padding:0 6px;border-radius:8px;font:600 8px ${F};${on ? `background:${ac};color:#fff` : `background:#fff;color:${ink};box-shadow:inset 0 0 0 1px #d9d3f1`}">${t}</span>`;
+          return `<div style="flex:1;display:flex;background:#faf9ff">
+            <div style="width:30%;background:#efecfb;padding:8px 6px;display:flex;flex-direction:column;gap:5px">${lab("MY PROMPTS")}${["Name a cheese", "Name a planet", "Name a dog breed"].map((t, k) => `<span style="font:600 8px ${F};color:${k ? "#4a4270" : "#fff"};background:${k ? "transparent" : ac};border-radius:4px;padding:3px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span>`).join("")}</div>
+            <div style="flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;gap:5px">
+              <b style="font:700 11px ${F};color:${ink}">Make your own</b>${lab("PROMPT")}
+              <div style="height:18px;border-radius:5px;border:1.5px solid #d9d3f1;background:#fff;display:flex;align-items:center;padding:0 6px;font:600 9.5px ${F};color:${ink}">Name a cheese</div>${lab("ANSWERS COUNT IF THEY ARE")}
+              <div style="display:flex;gap:4px;flex-wrap:wrap">${chip("a cheese", true)}${chip("a type of cheese", false)}</div>
+              <div style="display:flex;gap:6px;margin-top:auto"><span style="height:17px;display:inline-flex;align-items:center;padding:0 10px;border-radius:9px;background:${ac};color:#fff;font:700 8.5px ${F}">Save</span><span style="height:17px;display:inline-flex;align-items:center;padding:0 10px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1px #d9d3f1;color:${ink};font:700 8.5px ${F}">Try it</span></div>
+            </div></div>`;
+        },
         browser: (i) => `<div style="flex:1;display:flex;flex-direction:column;background:#fff">
             <div style="height:20px;display:flex;align-items:center;gap:5px;padding:0 8px;background:#e9edf4"><span style="width:44px;height:11px;border-radius:5px 5px 0 0;background:#fff"></span><span style="width:44px;height:11px;border-radius:5px 5px 0 0;background:rgba(255,255,255,.5)"></span></div>
             <div style="height:16px;display:flex;align-items:center;padding:0 8px;background:#f5f7fb"><span style="flex:1;height:9px;border-radius:5px;background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></span></div>
@@ -134,7 +182,7 @@
     // "Core" = ships with Windows (can't be uninstalled here); Store-installed apps can be.
     const isCore = (id) => { const arr = S().installedApps, i = arr.indexOf(id); if (i < 0) return isInstalled(id); arr.splice(i, 1); const r = isInstalled(id); arr.splice(i, 0, id); return r; };
     const canUninstall = (id) => S().installedApps.includes(id) && !isCore(id);
-    const priceLabel = (a) => { const j = JOBS[a.id]; if (j) return j.phase === "download" ? "Downloading " + Math.floor(j.pct) + "%" : "Installing…"; return isInstalled(a.id) ? "Installed" : priceOf(a); };
+    const priceLabel = (a) => { const j = JOBS[a.id]; if (j) return j.phase === "download" ? "Downloading " + Math.floor(j.pct) + "%" : j.web ? "Adding…" : "Installing…"; return isInstalled(a.id) ? "Installed" : priceOf(a); };
 
     const SVG = (p) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
     const IC = {
@@ -153,6 +201,8 @@
       x: SVG('<path d="M7 7l10 10M17 7 7 17"/>'),
       refresh: SVG('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>'),
       download: SVG('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'),
+      globe: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.7 2.6 2.7 14.4 0 17M12 3.5c-2.7 2.6-2.7 14.4 0 17"/>'),
+      ext: SVG('<path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/>'),
     };
     const NAV = [["home", "Home"], ["apps", "Apps"], ["gaming", "Gaming"], ["movies", "Movies & TV"]];
     const NAV_BOTTOM = [["library", "Library"], ["help", "Help"]];
@@ -220,8 +270,8 @@
       const c = el(`<button class="mss-card" title="${esc(a.name)}">
         <div class="mss-card-ic">${Icon.box(a.id, a.name, 64)}</div>
         <div class="mss-card-name">${esc(a.name)}</div>
-        <div class="mss-card-cat">${esc(a.cat)}</div>
-        <div class="mss-card-rate">${rating(a)} <span class="mss-star">★</span></div>
+        <div class="mss-card-cat">${esc(a.cat)}</div>${hasIap(a) ? `<div class="mss-card-iap">Offers in-app purchases</div>` : ""}
+        ${isWeb(a) ? `<div class="mss-card-rate mss-card-web">${IC.globe}<span>Web game</span></div>` : `<div class="mss-card-rate">${rating(a)} <span class="mss-star">★</span></div>`}
         <div class="mss-card-price" data-mss-price="${a.id}">${priceLabel(a)}</div>
       </button>`);
       if (isInstalled(a.id)) c.querySelector(".mss-card-price").classList.add("is-inst");
@@ -257,7 +307,7 @@
         const a = byId(s.id), inst = isInstalled(a.id);
         const sl = el(`<div class="mss-slide${i === 0 ? " on" : ""}" style="background:${s.g}">
           <div class="mss-slide-txt"><span class="mss-slide-tag">${esc(s.tag)}</span><h2>${esc(s.title)}</h2><p>${esc(s.sub)}</p>
-            <div class="mss-slide-cta"><button class="mss-btn-light">${inst ? "Open" : "Get"}</button><span>${esc(a.name)} · ${inst ? "Installed" : priceOf(a)}</span></div></div>
+            <div class="mss-slide-cta"><button class="mss-btn-light">${inst ? "Open" : "Get"}</button><span>${esc(a.name)} · ${inst ? "Installed" : priceOf(a) + (hasIap(a) ? " · Offers in-app purchases" : "")}</span></div></div>
           <div class="mss-slide-art"><div class="mss-slide-glow">${Icon.box(a.id, a.name, 150)}</div><div class="mss-slide-ic">${Icon.box(a.id, a.name, 128)}</div></div>
         </div>`);
         sl.onclick = () => go({ page: "detail", id: a.id });
@@ -306,6 +356,7 @@
       { id: "doom", tag: "Action", title: "Rip and tear", sub: "A fast raycasting shooter tribute to the 1993 classic.", g: "linear-gradient(120deg,#240404,#851212 55%,#de4f1b)" },
     ];
     const GAME_SLIDES = [
+      { id: "oddlyright", tag: "New on Windows 12", title: "The rarer the answer, the better", sub: "Type your own answers to prompts like “Name a fruit”. Rare right answers score big.", g: "linear-gradient(120deg,#1e1450,#5b3fd6 55%,#c06bf0)" },
       { id: "sims", tag: "Life simulation", title: "Create a Sim, build a life", sub: "Careers, skills, friends and a house to furnish — your story, your rules.", g: "linear-gradient(120deg,#0d3b2a,#1e8a5a 55%,#6fd39a)" },
       { id: "stardew", tag: "Top rated", title: "Grow your dream farm", sub: "Inherit your grandpa's farm and turn it into something special.", g: "linear-gradient(120deg,#4a2470,#b04c93 55%,#f39a66)" },
       { id: "doom", tag: "New on Windows 12", title: "Rip and tear", sub: "Two maps, imps, demons and a trusty shotgun.", g: "linear-gradient(120deg,#240404,#851212 55%,#de4f1b)" },
@@ -376,6 +427,9 @@
       p.appendChild(head("Gaming", "Play the best PC games on Windows 12"));
       p.appendChild(hero(GAME_SLIDES));
       p.appendChild(row("Top free games", byPop(games)));
+      // Curated so both are easy to find (each listing is added by its own script and may be absent).
+      const trivia = pick(["oddlyright", "krillion"]).concat(games.filter((a) => genreOf(a) === "quiz" && !["oddlyright", "krillion"].includes(a.id)));
+      if (trivia.length) p.appendChild(row("Trivia & quiz games", trivia));
       p.appendChild(row("Classic arcade", pick(["snake", "pong", "breakout", "whack", "simon", "app_20"])));
       p.appendChild(row("Puzzle & brain games", pick(["g2048", "memory", "minesweeper", "app_21", "tictactoe", "guess", "rps", "app_18", "app_19"])));
       p.appendChild(row("Minecraft & more", pick(["minecraft", "mclauncher", "curseforge", "xbox"])));
@@ -407,7 +461,8 @@
     function pSearch(v) {
       const q = v.q.trim().toLowerCase();
       const p = pageEl();
-      const hits = APPS.filter((a) => (a.name + " " + a.cat + " " + (a.desc || "") + " " + publisher(a)).toLowerCase().includes(q))
+      const hay = (a) => a.name + " " + a.cat + " " + (a.desc || "") + " " + publisher(a) + " " + searchWords(a);
+      const hits = APPS.filter((a) => hay(a).toLowerCase().includes(q))
         .sort((x, y) => (y.name.toLowerCase().startsWith(q) - x.name.toLowerCase().startsWith(q)) || x.name.localeCompare(y.name));
       const mv = [...MOVIES, ...SHOWS].filter((m) => (m[0] + " " + m[1]).toLowerCase().includes(q));
       p.appendChild(head(`Results for "${v.q}"`));
@@ -448,28 +503,27 @@
       const revs = [0, 1, 2].map((i) => { const x = REV[(h + i) % REV.length]; const nm = NAMES[(h + i * 3) % NAMES.length]; const d = new Date(2026, (h + i) % 11, 1 + ((h >>> i) % 27)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); return { s: x[0], t: x[1], b: x[2], nm, d, help: 3 + ((h >>> (i + 1)) % 60) }; });
       const stars = (val) => `<span class="mss-stars" style="--p:${(val / 5) * 100}%" aria-label="${val} out of 5 stars">★★★★★</span>`;
       const req = [["OS", "Windows 12 version 22H2 or higher"], ["Architecture", "x64, ARM64"], ["Memory", isGame(a) ? "8 GB" : "4 GB"], ["Storage", fmtSize(mb)], ...(isGame(a) ? [["Graphics", "DirectX 12 compatible"]] : []), ["Keyboard", "Integrated keyboard"], ["Mouse", "Integrated mouse"]];
-      const d = el(`<div class="mss-page mss-detail">
-        <section class="mss-dhero">
-          <div class="mss-dhero-bg" style="background:${g}"></div>
-          <div class="mss-dicon">${Icon.box(a.id, a.name, 112)}</div>
-          <div class="mss-dinfo">
-            <h1>${esc(a.name)}</h1>
-            <button class="mss-pub">${esc(publisher(a))}</button>
-            <div class="mss-dstats">
-              <div class="mss-stat"><b>${r} <span class="mss-star">★</span></b><span>${fmtK(n)} ratings</span></div>
-              <div class="mss-stat"><b><span class="mss-age">${ageC}</span></b><span>${ageT}</span></div>
-              <div class="mss-stat"><b>${esc(a.cat)}</b><span>${isGame(a) ? "Game" : "App"}</span></div>
-              <div class="mss-stat"><b>${fmtSize(mb)}</b><span>Size</span></div>
-            </div>
-            <div class="mss-act mss-act-big" data-mss-act="${a.id}"></div>
-            <div class="mss-dnote">${a.price ? priceOf(a) + " · " : "Free · "}${isGame(a) ? "Offers in-game achievements" : "Get this app on up to 10 Windows devices"}</div>
-          </div>
-        </section>
-        <section class="mss-sec"><h3>Screenshots</h3><div class="mss-shots">${shots}</div></section>
-        <section class="mss-sec"><h3>Description</h3>
-          <p>${esc(a.desc || a.name + " for Windows 12.")}</p>
-          <p>${esc(a.name)} is ${isGame(a) ? "a free game" : "a free app"} from ${esc(publisher(a))}. Install it from the Microsoft Store to keep it up to date automatically, pin it to Start, and launch it right from your desktop.</p>
-          <ul class="mss-feats">${feats.map((x) => `<li>${IC.check}<span>${x}</span></li>`).join("")}</ul></section>
+      const web = isWeb(a), host = web ? webHost(a) : "";
+      const note = web ? `Web game · Plays from ${esc(host)}`
+        : hasIap(a) ? `${priceOf(a)} · Offers in-app purchases`
+        : `${a.price ? priceOf(a) + " · " : "Free · "}${isGame(a) ? "Offers in-game achievements" : "Get this app on up to 10 Windows devices"}`;
+      const stats = web
+        ? `<div class="mss-stat"><b>${priceOf(a)}</b><span>Price</span></div>
+           <div class="mss-stat"><b>${esc(a.cat)}</b><span>Game</span></div>
+           <div class="mss-stat"><b class="mss-stat-web">${IC.globe}Web</b><span>Plays from ${esc(host)}</span></div>`
+        : `<div class="mss-stat"><b>${r} <span class="mss-star">★</span></b><span>${fmtK(n)} ratings</span></div>
+           <div class="mss-stat"><b><span class="mss-age">${ageC}</span></b><span>${ageT}</span></div>
+           <div class="mss-stat"><b>${esc(a.cat)}</b><span>${isGame(a) ? "Game" : "App"}</span></div>
+           <div class="mss-stat"><b>${fmtSize(mb)}</b><span>Size</span></div>`;
+      const featsW = web ? [`Free to play on ${host}`, "Opens in a locked window with just a Reload button", `Play it in your own browser on ${host} any time`, "Needs an internet connection"] : feats;
+      const about = web
+        ? `Getting ${esc(a.name)} adds it to Start. It opens in a locked Windows 12 window that loads ${esc(host)}, so nothing is downloaded. If the window stays blank, select “Open in a new tab” to play it in your browser.`
+        : `${esc(a.name)} is ${isGame(a) ? (hasIap(a) ? "a free game with in-app purchases" : "a free game") : "a free app"} from ${esc(publisher(a))}. Install it from the Microsoft Store to keep it up to date automatically, pin it to Start, and launch it right from your desktop.`;
+      // A web game is someone else's live site: no made-up screenshots, versions, reviews or requirements.
+      const media = web
+        ? `<section class="mss-sec"><h3>How it plays</h3><div class="mss-web"><span class="mss-web-ic">${IC.globe}</span><div class="mss-web-t"><b>Web game — plays from ${esc(host)} in a locked window</b><p>${esc(a.name)} loads from ${esc(host)}, a website outside this Store, so this Store doesn't show screenshots of it.${a.webCredit ? " " + esc(a.webCredit) : ""} Get it to add it to Start, or open the site in your browser now.</p><button class="mss-btn mss-btn-sub mss-web-open">Open ${esc(host)}${IC.ext}</button></div></div></section>`
+        : `<section class="mss-sec"><h3>Screenshots</h3><div class="mss-shots">${shots}</div></section>`;
+      const extra = web ? "" : `
         <section class="mss-sec"><h3>What's new in this version</h3><p class="mss-dim">Version ${ver}</p><ul class="mss-bul">${wn.map((x) => `<li>${x}</li>`).join("")}</ul></section>
         <section class="mss-sec"><h3>Ratings and reviews</h3>
           <div class="mss-rr">
@@ -481,17 +535,41 @@
         <section class="mss-sec"><h3>System requirements</h3>
           <div class="mss-req-ok">${IC.check}<span>This product should work on your device. Items with a check mark meet the developer's minimum requirements.</span></div>
           <div class="mss-req">${req.map((x) => `<div class="mss-req-row"><span class="mss-req-k">${x[0]}</span><span class="mss-req-v">${x[1]}</span><span class="mss-req-ck">${IC.check}</span></div>`).join("")}</div>
-        </section>
-        <section class="mss-sec"><h3>Additional information</h3>
-          <div class="mss-info">
-            <div><span>Published by</span><b>${esc(publisher(a))}</b></div><div><span>Release date</span><b>${rel}</b></div>
+        </section>`;
+      const info = web
+        ? `<div><span>Published by</span><b>${esc(publisher(a))}</b></div><div><span>Category</span><b>${esc(a.cat)}</b></div>
+            <div><span>Plays from</span><b>${esc(host)}</b></div><div><span>Price</span><b>${priceOf(a)}</b></div>
+            <div><span>Installation</span><b>Adds ${esc(a.name)} to Start. Nothing is downloaded; the game loads from ${esc(host)} each time you open it.</b></div><div><span>Needs</span><b>An internet connection</b></div>`
+        : `<div><span>Published by</span><b>${esc(publisher(a))}</b></div><div><span>Release date</span><b>${rel}</b></div>
             <div><span>Approximate size</span><b>${fmtSize(mb)}</b></div><div><span>Category</span><b>${esc(a.cat)}</b></div>
             <div><span>Age rating</span><b>${ageT}</b></div><div><span>Installation</span><b>Get this ${isGame(a) ? "game" : "app"} while signed in to your Microsoft account and install on up to ten Windows devices.</b></div>
-            <div><span>Languages supported</span><b>English (United States) and 24 more</b></div><div><span>Version</span><b>${ver}</b></div>
+            ${hasIap(a) ? `<div><span>In-app purchases</span><b>This ${isGame(a) ? "game" : "app"} offers optional in-app purchases.</b></div>` : ""}<div><span>Languages supported</span><b>English (United States) and 24 more</b></div><div><span>Version</span><b>${ver}</b></div>`;
+      const d = el(`<div class="mss-page mss-detail${web ? " mss-detail-web" : ""}">
+        <section class="mss-dhero">
+          <div class="mss-dhero-bg" style="background:${g}"></div>
+          <div class="mss-dicon">${Icon.box(a.id, a.name, 112)}</div>
+          <div class="mss-dinfo">
+            <h1>${esc(a.name)}</h1>
+            <button class="mss-pub">${esc(publisher(a))}</button>
+            <div class="mss-dstats">${stats}</div>
+            <div class="mss-act mss-act-big" data-mss-act="${a.id}"></div>
+            <div class="mss-dnote">${note}</div>
+          </div>
+        </section>
+        ${media}
+        <section class="mss-sec"><h3>Description</h3>
+          <p>${esc(a.desc || a.name + " for Windows 12.")}</p>
+          <p>${about}</p>
+          <ul class="mss-feats">${featsW.map((x) => `<li>${IC.check}<span>${esc(x)}</span></li>`).join("")}</ul></section>${extra}
+        <section class="mss-sec"><h3>Additional information</h3>
+          <div class="mss-info">
+            ${info}
           </div>
         </section>
         <section class="mss-sec mss-related"></section>
       </div>`);
+      const wo = d.querySelector(".mss-web-open");
+      if (wo) wo.onclick = () => { window.open(a.web, "_blank", "noopener"); };
       d.querySelector(".mss-pub").onclick = () => go({ page: "search", q: publisher(a), f: "all" });
       paintAct(d.querySelector(".mss-act"), a);
       const rel2 = APPS.filter((x) => x.cat === a.cat && x.id !== a.id);
@@ -505,7 +583,7 @@
       const j = JOBS[a.id];
       const mode = j ? "job" : isInstalled(a.id) ? "inst" : "get";
       if (mode === "job" && slot.dataset.mode === "job") {
-        slot.querySelector(".mss-prog-l").textContent = j.phase === "download" ? `Downloading… ${Math.floor(j.pct)}%` : "Installing…";
+        slot.querySelector(".mss-prog-l").textContent = j.phase === "download" ? `Downloading… ${Math.floor(j.pct)}%` : j.web ? "Adding to Start…" : "Installing…";
         slot.querySelector(".mss-prog-r").textContent = j.phase === "download" ? `${fmtSize(j.total * j.pct / 100)} of ${fmtSize(j.total)}` : "";
         slot.querySelector(".mss-bar").classList.toggle("ind", j.phase !== "download");
         slot.querySelector(".mss-bar i").style.width = (j.phase === "download" ? j.pct : 100) + "%";
@@ -542,7 +620,7 @@
       if (a.price && S().bank && S().bank.balance < a.price) { alert("Insufficient funds."); return; }
       const begin = () => {
         if (JOBS[a.id]) return;
-        const job = JOBS[a.id] = { phase: "download", pct: 0, total: sizeMB(a), ticks: 0 };
+        const job = JOBS[a.id] = isWeb(a) ? { phase: "install", pct: 100, total: 0, ticks: 3, web: true } : { phase: "download", pct: 0, total: sizeMB(a), ticks: 0 };
         refreshApp(a.id);
         const t = setInterval(() => {
           if (JOBS[a.id] !== job) { clearInterval(t); return; } // cancelled
@@ -561,7 +639,7 @@
           if (window.WM.refreshDesktopIcons) window.WM.refreshDesktopIcons();
           if (JOBS[a.id] === job) delete JOBS[a.id];
           refreshApp(a.id);
-          if (window.Notify) Notify.show({ icon: Icon.mini(a.id, a.name), title: "Installed", body: a.name + " is installed and ready to use.", onClick: () => window.WM.open(a.id) });
+          if (window.Notify) Notify.show({ icon: Icon.mini(a.id, a.name), title: isWeb(a) ? "Added to Start" : "Installed", body: isWeb(a) ? a.name + " is in Start. It plays from " + webHost(a) + "." : a.name + " is installed and ready to use.", onClick: () => window.WM.open(a.id) });
           if (!closed && cur().page === "library") render();
         };
         // Some apps run a fake installer (terminal -> installer) or a UAC prompt after downloading.
@@ -583,7 +661,7 @@
     function installedList() { return APPS.filter((a) => isInstalled(a.id) && !JOBS[a.id]).sort((x, y) => x.name.localeCompare(y.name)); }
     function libRow(a) {
       const r = el(`<div class="mss-lib-row"><button class="mss-lib-main">${Icon.box(a.id, a.name, 40)}<span><b>${esc(a.name)}</b><span class="mss-dim">${esc(a.cat)} · ${esc(publisher(a))}</span></span></button>
-        <span class="mss-lib-meta mss-dim">${fmtSize(sizeMB(a))}</span><div class="mss-act mss-act-sm" data-mss-act="${a.id}"></div></div>`);
+        <span class="mss-lib-meta mss-dim">${isWeb(a) ? "Web game" : fmtSize(sizeMB(a))}</span><div class="mss-act mss-act-sm" data-mss-act="${a.id}"></div></div>`);
       r.querySelector(".mss-lib-main").onclick = () => go({ page: "detail", id: a.id });
       paintAct(r.querySelector(".mss-act"), a);
       return r;
@@ -604,7 +682,7 @@
       if (UPD.phase === "check" || UPD.phase === "update") return;
       UPD = { phase: "check" }; paintUpd();
       setTimeout(() => {
-        const list = installedList().filter((a) => a.id !== "store__").sort((x, y) => hash(x.id + Date.now()) - hash(y.id + Date.now()));
+        const list = installedList().filter((a) => a.id !== "store__" && !isWeb(a)).sort((x, y) => hash(x.id + Date.now()) - hash(y.id + Date.now()));
         const items = list.slice(0, Math.min(list.length, 2 + Math.floor(Math.random() * 2))).map((a) => ({ a, pct: 0 }));
         UPD = { phase: "update", items, i: 0 }; paintUpd();
         const st = UPD;
@@ -652,8 +730,9 @@
         ["Where do I find the apps I installed?", "Select Library at the bottom of the left menu. Every app and game you own is listed there with an Open button."],
         ["How do I update my apps?", "Go to Library and select Get updates. The Store checks for new versions and installs them for you."],
         ["How do I uninstall an app?", "Open the app's page in the Store and select Uninstall, or right-click its desktop icon and choose Delete. Apps that come with Windows can't be uninstalled."],
-        ["Are the apps free?", "Yes. Every app and game in this Store is free to get."],
+        ["Are the apps free?", "Yes. Every app and game in this Store is free to get. A few offer optional extras inside the app, marked “Offers in-app purchases”."],
         ["A download is stuck. What can I do?", "Select the X next to the progress bar to cancel it, then select Get again."],
+        ["What is a web game?", "Some games, like Krillion, are played on a website. Getting one adds it to Start, and it opens in a locked window with just a Reload button. If the site doesn't load there, use the window's “Open in a new tab” button to play it in your browser."],
       ];
       const list = el(`<div class="mss-faq"></div>`);
       qa.forEach(([q, ans], i) => list.appendChild(el(`<details class="mss-faq-i"${i === 0 ? " open" : ""}><summary>${q}${IC.chevR}</summary><p>${ans}</p></details>`)));
