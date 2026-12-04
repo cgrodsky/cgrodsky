@@ -350,7 +350,7 @@ window.WhMacShell = window.WhMacShell || (function () {
     vscode: TH("vscode"), terminal: TH("terminal"), powershell: TH("terminal"),
   };
   function css(o) {
-    const MB = o.bar, M = o.style === "tahoe";
+    const MB = o.bar, M = o.style === "tahoe", SW = 190;
     return `
       body.whm-on .taskbar { background: transparent !important; box-shadow: none !important; border: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
       body.whm-on .taskbar :is(.tb-widgets, .tb-search, .tb-copilot, .tb-tray, .ap-showdesktop) { display: none !important; }
@@ -390,6 +390,24 @@ window.WhMacShell = window.WhMacShell || (function () {
         --fx-sel: ${M ? "#0088ff" : "#0064e1"}; --fx-sel-b: transparent; font: 13px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
       body.dark.whm-on .fx12 { --fx-bg: #1e1e1e; --fx-card: #1e1e1e; --fx-line: rgba(255,255,255,.08); --fx-text: rgba(255,255,255,.88); --fx-sub: rgba(255,255,255,.5); --fx-hover: rgba(255,255,255,.06); }
       body.whm-on .fx12-tabs:not(:has(.fx12-tab + .fx12-tab)) { display: none !important; }
+      /* one window: the sidebar runs the full height with the traffic lights in it; title, toolbar icons and search share one row */
+      body.whm-on .win:has(.fx12) > .win-titlebar { position: absolute !important; top: 0; left: 0; width: ${SW}px; height: 52px !important; min-height: 0 !important; z-index: 6;
+        background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 !important; ${M ? "margin: 8px 0 0 8px;" : ""} }
+      body.whm-on .win:has(.fx12) > .win-titlebar .title { visibility: hidden; }
+      body.whm-on .win:has(.fx12) > .win-body { border-radius: inherit; }
+      body.whm-on .fx12 { display: grid !important; position: relative; grid-template-columns: ${SW + (M ? 8 : 0)}px minmax(0, 1fr) auto; grid-template-rows: auto 52px minmax(0, 1fr) auto;
+        grid-template-areas: "side tabs tabs" "side nav tools" "side content content" "side status status"; }
+      body.whm-on .fx12-main, body.whm-on .fx12-pane { display: contents !important; }
+      body.whm-on .fx12-tabs { grid-area: tabs; }
+      body.whm-on .fx12-nav { grid-area: nav; }
+      body.whm-on .fx12-tools { grid-area: tools; height: 52px; box-sizing: border-box; align-self: stretch; padding: 0 8px !important; gap: 0 !important; border-bottom: .5px solid var(--fx-line); background: var(--fx-card); }
+      body.whm-on .fx-content { grid-area: content; min-height: 0; }
+      body.whm-on .fx12-status { grid-area: status; }
+      body.whm-on .fx12-ib[data-a=up], body.whm-on .fx12-ib[data-a=refresh] { display: none !important; }
+      body.whm-on .fx12-tools .fx12-tb { font-size: 0 !important; gap: 0 !important; padding: 0 7px !important; height: 30px; }
+      body.whm-on .fx12-tools .fx12-tb svg { width: 17px !important; height: 17px !important; }
+      body.whm-on .fx12-tools :is(.fx-caret, .fx12-div, .fx-grow) { display: none !important; }
+      body.whm-on .fx12-search { width: min(190px, 28%); }
       body.whm-on .fx12-nav { height: 52px; box-sizing: border-box; padding: 0 12px; gap: 2px; border-bottom: .5px solid var(--fx-line); background: var(--fx-card); }
       body.whm-on .fx12-ib { width: 28px; height: 28px; border-radius: 6px; color: rgba(0,0,0,.5); }
       body.dark.whm-on .fx12-ib { color: rgba(255,255,255,.55); }
@@ -400,10 +418,31 @@ window.WhMacShell = window.WhMacShell || (function () {
       body.dark.whm-on .fx12-search input { background: rgba(255,255,255,.08); }
       body.whm-on .fx12-search input:focus { box-shadow: 0 0 0 3.5px rgba(0,136,255,.45); }
       body.whm-on .fx12-main { padding: 0; gap: 0; }
-      body.whm-on .fx12-side { width: 190px; gap: 10px; padding: 10px 8px; background: ${M ? "rgba(242,242,246,.86)" : "rgba(236,236,238,.9)"}; border-right: .5px solid var(--fx-line); }
-      body.dark.whm-on .fx12-side { background: rgba(44,44,46,.9); }
-      body.whm-on .fx12-card { background: none; box-shadow: none; padding: 0; border-radius: 0; }
-      body.whm-on .fx12-card-h { padding: 4px 10px 3px; font-size: 11px; font-weight: 700; color: var(--fx-sub); }
+      body.whm-on .fx12-side { grid-area: side; width: auto !important; display: flex; flex-direction: column; gap: 1px !important; padding: 52px 10px 10px !important; overflow: auto;
+        ${M ? "margin: 8px 0 8px 8px; border-radius: 18px; background: rgba(236,236,240,.72); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 2px 10px rgba(0,0,0,.08);" : "background: rgba(236,236,238,.9); border-right: .5px solid var(--fx-line);"} }
+      body.dark.whm-on .fx12-side { background: ${M ? "rgba(58,58,62,.72)" : "rgba(44,44,46,.9)"}; }
+      body.whm-on .fx12-card { display: contents !important; }
+      body.whm-on .fx12-card-h { padding: 4px 10px 3px; margin-top: 12px; font-size: 11px; font-weight: 700; color: var(--fx-sub); }
+      body.whm-on .fx12-card-h[data-mh=fav] { order: 0; margin-top: 0; }
+      body.whm-on .fx12-card-h[data-mh=icloud] { order: 20; }
+      body.whm-on .fx12-card-h[data-mh=tags] { order: 40; }
+      body.whm-on .fx12-si { order: 9; }
+      body.whm-on .fx12-si[data-mk=recents] { order: 1; } body.whm-on .fx12-si[data-mk=photos] { order: 2; }
+      body.whm-on .fx12-si[data-mk=desktop] { order: 3; } body.whm-on .fx12-si[data-mk=documents] { order: 4; } body.whm-on .fx12-si[data-mk=downloads] { order: 5; }
+      body.whm-on .fx12-si[data-mk=pictures] { order: 6; } body.whm-on .fx12-si[data-mk=movies] { order: 7; } body.whm-on .fx12-si[data-mk=music] { order: 8; }
+      body.whm-on .fx12-si[data-mk=icloud] { order: 21; }
+      body.whm-on .fx12-si[data-mk=hd] { order: 30; margin-top: 30px; position: relative; overflow: visible; }
+      body.whm-on .fx12-si[data-mk=trash] { order: 31; }
+      body.whm-on .fx12-si[data-mk=tag] { order: 41; }
+      body.whm-on .whm-orig { display: none !important; }
+      body.whm-on .whm-sf { display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; color: ${M ? "#0088ff" : "#007aff"}; }
+      body.whm-on .whm-sf svg { width: 17px !important; height: 17px !important; }
+      body.whm-on [data-mac] { font-size: 0 !important; }
+      body.whm-on [data-mac]::after { content: attr(data-mac); font-size: 13px; }
+      body.whm-on .fx12-card-h [data-mac]::after { font-size: 11px; }
+      body.whm-on .fx12-row-h [data-mac]::after { font-size: 11px; }
+      /* blue Mac folders */
+      body.whm-on img.fx12-img[src^="assets/"][src*="folder"] { content: url("${TH("folder")}"); }
       body.whm-on .fx12-card-h b { font-weight: 700; }
       body.whm-on .fx12-card-h img, body.whm-on .fx12-card-h svg { display: none !important; }
       body.whm-on .fx12-si { padding: 4px 10px; gap: 7px; min-height: 26px; box-sizing: border-box; border-radius: 6px; font-size: 13px; }
@@ -411,6 +450,7 @@ window.WhMacShell = window.WhMacShell || (function () {
       body.whm-on .fx12-si.on { background: rgba(0,0,0,.09); }
       body.dark.whm-on .fx12-si.on { background: rgba(255,255,255,.12); }
       body.whm-on .fx12-si.on::before { display: none; }
+      body.whm-on .fx12-si[data-mk=hd]::before { content: "Locations"; display: block !important; position: absolute; left: 10px; top: -22px; width: auto; height: auto; background: none; border-radius: 0; transform: none; font-size: 11px; font-weight: 700; color: var(--fx-sub); }
       body.whm-on .fx12-pane { border-radius: 0; box-shadow: none; }
       body.whm-on .fx12-tools { padding: 4px 10px; border-bottom: .5px solid var(--fx-line); }
       body.whm-on .fx12-tb { height: 28px; padding: 0 8px; font-size: 12px; color: var(--fx-sub); }
@@ -441,6 +481,9 @@ window.WhMacShell = window.WhMacShell || (function () {
       body.whm-on .fx12-pop button { min-height: ${M ? 24 : 22}px; padding: 2px 10px !important; border-radius: ${M ? 6 : 4}px !important; font-size: 13px !important; }
       body.whm-on .fx12-pop button:hover:not(:disabled), body.whm-on .fx12-pop button.open { background: ${M ? "#0088ff" : "#007aff"} !important; color: #fff !important; }
       body.whm-on .fx12-pop button:hover svg { color: #fff !important; }
+      body.whm-on .fx12-pop .fx-pop-ic { display: none !important; }
+      body.whm-on .fx12-pop .fx-pop-t[data-mac]::after { font-size: 13px; }
+      body.whm-on .fx12-pop button > [data-mac]:not(.fx-pop-t)::after { font-size: 13px; opacity: .55; }
       body.whm-on .fx12-pop-sep { height: 1px !important; margin: 5px 10px !important; background: rgba(0,0,0,.12) !important; }
 
       /* ---------- Launchpad ---------- */
@@ -554,6 +597,80 @@ window.WhMacShell = window.WhMacShell || (function () {
         else WM.open("fileexplorer");
       } catch (err) {}
     });
+    // ---- Finder: Mac names and blue outline icons in File Explorer's sidebar, Finder column names ----
+    const SF = {
+      recents: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></svg>',
+      photos: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M2.5 13.5l4-4 3.5 3.5 2.5-2.5 5 4"/><circle cx="13" cy="7.8" r="1.2" fill="currentColor" stroke="none"/></svg>',
+      desktop: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="10" rx="1.8"/><path d="M7 17h6M10 13.5V17"/></svg>',
+      documents: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 2.5h6.5L15 6v11.5H5z"/><path d="M11.5 2.5V6H15M7.5 10h5M7.5 13h5"/></svg>',
+      downloads: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v7.5M6.8 10.5 10 13.7l3.2-3.2"/></svg>',
+      pictures: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M2.5 13.5l4-4 3.5 3.5 2.5-2.5 5 4"/></svg>',
+      movies: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M6 3.5v13M14 3.5v13M2.5 7.5H6M2.5 12.5H6M14 7.5h3.5M14 12.5h3.5"/></svg>',
+      music: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 15V4.5l8-1.8V13"/><circle cx="5.8" cy="15" r="2.2"/><circle cx="13.8" cy="13" r="2.2"/></svg>',
+      icloud: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 15.5h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 5.2 9 3.3 3.3 0 0 0 6 15.5z"/></svg>',
+      hd: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="6" width="15" height="8" rx="2"/><circle cx="14.2" cy="10" r=".9" fill="currentColor" stroke="none"/></svg>',
+      trash: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5h13M8 5.5V3.5h4v2M5.2 5.5l.9 11h7.8l.9-11M8.5 8.5v5.5M11.5 8.5v5.5"/></svg>',
+      folder: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3.8l1.7 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.7A1.5 1.5 0 0 1 16 16.5H4A1.5 1.5 0 0 1 2.5 15z"/></svg>',
+    };
+    const SIDE = { "quick access": ["recents", "Recents"], gallery: ["photos", "Photos"], onedrive: ["icloud", "iCloud Drive"], "this pc": ["hd", "Macintosh HD"],
+      desktop: ["desktop", "Desktop"], documents: ["documents", "Documents"], downloads: ["downloads", "Downloads"], pictures: ["pictures", "Pictures"], videos: ["movies", "Movies"], music: ["music", "Music"] };
+    const HEADS = { pinned: ["fav", "Favorites"], folders: ["icloud", "iCloud"], label: ["tags", "Tags"] };
+    const COLS = { "date modified": "Date Modified", type: "Kind" };
+    const MENU = { "open in new tab": "Open in New Tab", "open in new window": "Open in New Window", "compress to zip file": "Compress", "copy as path": "Copy as Pathname",
+      "rename with powerrename": "Rename…", "pin to quick access": "Add to Sidebar", "unpin from quick access": "Remove from Sidebar", "send to": "Share", label: "Tags…",
+      "download to this device": "Export…", "restore previous versions": "Revert To", properties: "Get Info", delete: "Move to Trash", "new folder": "New Folder",
+      "empty recycle bin": "Empty Trash", "open with": "Open With", "open file location": "Show in Enclosing Folder", "extract all": "Expand", "select all": "Select All", paste: "Paste", cut: "Cut", copy: "Copy" };
+    const setMac = (span, text) => { if (span && span.getAttribute("data-mac") !== text) span.setAttribute("data-mac", text); };
+    function decorateFinder(root) {
+      root.querySelectorAll(".fx12-card-h").forEach((h) => { const b = h.querySelector("b"); const k = b && HEADS[b.textContent.trim().toLowerCase()]; if (k) { h.dataset.mh = k[0]; setMac(b, k[1]); } });
+      root.querySelectorAll(".fx12-si").forEach((a) => {
+        const span = a.querySelector(":scope > span:last-child"); if (!span) return;
+        const raw = span.textContent.trim(), low = raw.toLowerCase();
+        let key, name;
+        if (/^recycle bin/.test(low)) { key = "trash"; name = "Trash"; }
+        else if (SIDE[low]) [key, name] = SIDE[low];
+        else if (a.querySelector(".fx12-dot")) key = "tag";
+        else key = "folder";
+        if (a.dataset.mk !== key) a.dataset.mk = key;
+        if (name) setMac(span, name);
+        if (key !== "tag" && !a.querySelector(":scope > .whm-sf")) {
+          const orig = a.firstElementChild; if (orig && orig !== span) orig.classList.add("whm-orig");
+          const sf = document.createElement("span"); sf.className = "whm-sf"; sf.innerHTML = SF[key] || SF.folder; a.insertBefore(sf, a.firstChild);
+        }
+      });
+      root.querySelectorAll(".fx12-row-h > span").forEach((sp) => { const t = COLS[sp.textContent.trim().toLowerCase()]; if (t) setMac(sp, t); });
+    }
+    const finderObs = new Map();
+    const KEYS = { "alt+enter": "⌘I", enter: "⌘O", delete: "⌘⌫", del: "⌘⌫", f2: "↩" };
+    const macKeys = (k) => KEYS[k.toLowerCase()] || k.replace(/Ctrl\+/gi, "⌘").replace(/Shift\+/gi, "⇧").replace(/Alt\+/gi, "⌥").replace(/\+/g, "");
+    const decorateMenus = () => document.querySelectorAll(".fx12-pop button[role=menuitem]").forEach((btn) => {
+      const t = btn.querySelector(".fx-pop-t");
+      if (t && !t.children.length) { const m = MENU[t.textContent.trim().toLowerCase()]; if (m) setMac(t, m); }
+      const k = btn.lastElementChild;
+      if (k && k !== t && !k.classList.contains("fx-pop-ic") && /^(ctrl|alt|shift|enter|del|delete|f\d+)\b/i.test(k.textContent.trim()) && !k.children.length) setMac(k, macKeys(k.textContent.trim()));
+    });
+    const scanFinders = () => {
+      decorateMenus();
+      document.querySelectorAll(".fx12").forEach((root) => {
+        if (finderObs.has(root)) return;
+        let q = 0;
+        const mo = new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; mo.disconnect(); decorateFinder(root); mo.observe(root, { childList: true, subtree: true }); }); });
+        decorateFinder(root); mo.observe(root, { childList: true, subtree: true }); finderObs.set(root, mo);
+      });
+      finderObs.forEach((mo, root) => { if (!root.isConnected) { mo.disconnect(); finderObs.delete(root); } });
+    };
+    let scanQ = 0;
+    const winObs = new MutationObserver(() => { if (!scanQ) scanQ = requestAnimationFrame(() => { scanQ = 0; scanFinders(); }); });
+    winObs.observe(document.getElementById("screen") || document.body, { childList: true, subtree: true });
+    scanFinders();
+    const undecorateFinders = () => {
+      winObs.disconnect(); finderObs.forEach((mo) => mo.disconnect()); finderObs.clear();
+      document.querySelectorAll(".whm-sf").forEach((n) => n.remove());
+      document.querySelectorAll(".whm-orig").forEach((n) => n.classList.remove("whm-orig"));
+      document.querySelectorAll(".fx12 [data-mac], .fx12-pop [data-mac]").forEach((n) => n.removeAttribute("data-mac"));
+      document.querySelectorAll(".fx12 [data-mk], .fx12 [data-mh]").forEach((n) => { delete n.dataset.mk; delete n.dataset.mh; });
+    };
+
     // ---- Launchpad: the Apps icon (Start) opens a Mac Launchpad over the blurred desktop ----
     let lp = null;
     const closeLp = () => { if (!lp) return; const l = lp; lp = null; l.classList.add("whm-lp-out"); setTimeout(() => l.remove(), 170); };
@@ -694,6 +811,7 @@ window.WhMacShell = window.WhMacShell || (function () {
       clearInterval(iv); closeMenu(); bar.remove(); dockEnd.remove(); document.body.classList.remove("whm-on"); style();
       document.removeEventListener("mouseover", onOver, true);
       document.removeEventListener("click", onStartClick, true);
+      undecorateFinders();
       if (lp) { lp.remove(); lp = null; }
       marked.forEach((n) => { try { n.style.removeProperty("cursor"); delete n.dataset.whmCur; } catch (err) {} }); marked.clear();
     };
