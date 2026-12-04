@@ -323,7 +323,55 @@
   }
 
   // =================== YOUTUBE ===================
-  function youtube(ctx) { ytHome(ctx); }
+  // Real channels: assets/yt/channels.json holds 176 real YouTube channels with their latest videos
+  // (title, views, date). Videos play through YouTube's own embedded player (youtube-nocookie.com).
+  let ytReal = null;
+  const ytFmt = (n) => n >= 1e9 ? (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B" : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n);
+  function ytAgo(d) {
+    const t = Date.parse(d); if (!t) return "";
+    const now = (window.State && State.now ? State.now() : new Date()).getTime();
+    const days = Math.max(0, Math.floor((now - t) / 864e5));
+    if (days < 1) return "today"; if (days < 7) return days + (days === 1 ? " day" : " days") + " ago";
+    if (days < 31) { const w = Math.floor(days / 7); return w + (w === 1 ? " week" : " weeks") + " ago"; }
+    if (days < 365) { const m = Math.floor(days / 30); return m + (m === 1 ? " month" : " months") + " ago"; }
+    const y = Math.floor(days / 365); return y + (y === 1 ? " year" : " years") + " ago";
+  }
+  const YT_COLORS = ["#ff0000", "#1da1f2", "#7289da", "#43b581", "#faa61a", "#9b59b6", "#e67e22", "#16a085"];
+  function ytLoad() {
+    if (!ytReal) ytReal = fetch("assets/yt/channels.json?v=1").then((r) => r.json()).then((list) => {
+      list.forEach((c, i) => {
+        let ch = Catalog.channels.find((x) => x.name.toLowerCase() === c.n.toLowerCase());
+        if (!ch) { ch = { id: "yt_" + c.h.toLowerCase(), name: c.n, subs: "", color: YT_COLORS[i % YT_COLORS.length] }; Catalog.channels.push(ch); }
+        ch.ytId = c.c; ch.handle = c.h; ch.cat = c.k; ch.subs = "";
+        ch.videos = c.v.map((x) => ({ id: "yt_" + x[0], yt: x[0], title: x[1], views: ytFmt(x[2]) + " views", n: x[2], date: x[3], length: "", short: !!x[4] }));
+      });
+      return true;
+    }).catch(() => { ytReal = null; return false; });
+    return ytReal;
+  }
+  function youtube(ctx) {
+    ctx.page.innerHTML = `<div class="yt"><div class="muted" style="padding:40px;text-align:center">Loading YouTube…</div></div>`;
+    ytLoad().then(() => ytHome(ctx));
+  }
+  const ytThumb = (v) => v.yt
+    ? `<div class="yt-thumb yt-thumb-real"><img src="https://i.ytimg.com/vi/${v.yt}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">${v.date ? `<span class="len">${ytAgo(v.date)}</span>` : ""}</div>`
+    : `<div class="yt-thumb" style="background:${v.channel.color}"><span style="font-size:2rem;font-weight:700">${escapeHtml(v.channel.name[0])}</span>${v.uploaded ? '<span class="len" style="left:6px;right:auto;background:#cc0000">NEW</span>' : ""}<span class="len">${v.length}</span></div>`;
+  function ytChannel(ctx, ch) {
+    ctx.page.innerHTML = "";
+    const yt = S().youtube;
+    const wrap = el(`<div class="yt"></div>`);
+    wrap.appendChild(ytHeader(ctx));
+    const subbed = yt.subscriptions.includes(ch.id);
+    const head = el(`<div class="yt-ch-head"><div class="yt-ch-av" style="background:${ch.color}">${escapeHtml(ch.name[0])}</div>
+      <div class="grow"><h2 style="margin:0">${escapeHtml(ch.name)}</h2><div class="muted">${ch.handle ? "@" + escapeHtml(ch.handle) + " · " : ""}${ch.videos.length} videos${ch.cat ? " · " + escapeHtml(ch.cat) : ""}</div></div>
+      <button class="pill-btn sub" style="background:${subbed ? "#888" : "#ff0000"}">${subbed ? "Subscribed" : "Subscribe"}</button></div>`);
+    head.querySelector(".sub").onclick = () => { const i = yt.subscriptions.indexOf(ch.id); if (i >= 0) yt.subscriptions.splice(i, 1); else yt.subscriptions.push(ch.id); State.save(); ytChannel(ctx, ch); };
+    wrap.appendChild(head);
+    const grid = el(`<div class="yt-grid"></div>`);
+    ch.videos.forEach((v) => grid.appendChild(ytCard(ctx, { ...v, channel: ch })));
+    wrap.appendChild(grid);
+    ctx.page.appendChild(wrap);
+  }
 
   function ytHeader(ctx, extra) {
     const yt = S().youtube;
@@ -371,6 +419,23 @@
     ctx.page.innerHTML = "";
     const wrap = el(`<div class="yt"></div>`);
     wrap.appendChild(ytHeader(ctx));
+    const yt0 = S().youtube;
+    // categories + newest video from each channel (subscriptions first)
+    const cats = ["All"].concat([...new Set(Catalog.channels.map((c) => c.cat).filter(Boolean))]);
+    const chips = el(`<div class="yt-chips">${cats.map((c) => `<button class="yt-chip ${c === (ctx.ytCat || "All") ? "on" : ""}" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}</div>`);
+    chips.onclick = (e) => { const b = e.target.closest(".yt-chip"); if (!b) return; ctx.ytCat = b.dataset.c; ytHome(ctx); };
+    wrap.appendChild(chips);
+    const real = Catalog.channels.filter((c) => c.ytId && (!ctx.ytCat || ctx.ytCat === "All" || c.cat === ctx.ytCat));
+    if (real.length) {
+      const grid = el(`<div class="yt-grid"></div>`);
+      const uploads = (yt0.uploads || []).length ? allVideos().filter((v) => v.uploaded) : [];
+      const feed = real.map((c) => { const v = c.videos.find((x) => !x.short) || c.videos[0]; return v ? { ...v, channel: c } : null; }).filter(Boolean)
+        .sort((a, b) => (yt0.subscriptions.includes(b.channel.id) - yt0.subscriptions.includes(a.channel.id)) || String(b.date).localeCompare(String(a.date)));
+      uploads.concat(feed).forEach((v) => grid.appendChild(ytCard(ctx, v)));
+      wrap.appendChild(grid);
+      ctx.page.appendChild(wrap);
+      return;
+    }
     const grid = el(`<div class="yt-grid"></div>`);
     allVideos().forEach((v) => {
       const card = el(`<div class="yt-card">
@@ -386,6 +451,13 @@
   }
 
   function ytCard(ctx, v) {
+    if (v.yt) {
+      const c = el(`<div class="yt-card">${ytThumb(v)}
+        <div class="yt-meta"><div class="yt-avatar"><span class="yt-av-l" style="background:${v.channel.color}">${escapeHtml(v.channel.name[0])}</span></div>
+        <div><div style="font-weight:600;font-size:.9rem">${escapeHtml(v.title)}</div><div class="muted" style="font-size:.8rem"><span class="yt-chlink">${escapeHtml(v.channel.name)}</span> • ${v.views}</div></div></div></div>`);
+      c.onclick = (e) => { if (e.target.closest(".yt-chlink, .yt-avatar")) ytChannel(ctx, v.channel); else ytWatch(ctx, v); };
+      return c;
+    }
     const card = el(`<div class="yt-card">
       <div class="yt-thumb" style="background:${v.channel.color}"><span style="font-size:2rem;font-weight:700">${v.channel.name[0]}</span>${v.uploaded ? '<span class="len" style="left:6px;right:auto;background:#cc0000">NEW</span>' : ""}<span class="len">${v.length}</span></div>
       <div class="yt-meta"><div class="yt-avatar">${Icon.box(v.channel.id, v.channel.name, 36)}</div>
@@ -399,15 +471,17 @@
     ctx.page.innerHTML = "";
     const wrap = el(`<div class="yt"></div>`);
     wrap.appendChild(ytHeader(ctx, q));
-    // Easter egg: searching "Mr Beast" or "Mark Rober" surfaces the Forge PR JotForm widget.
-    if (/mr\.?\s*beast|mark\s*rober/i.test(q)) {
-      const jf = el(`<div class="yt-jf"><div class="yt-jf-head">${/mark/i.test(q) ? "Mark Rober" : "MrBeast"}</div><div id="JFWebsiteWidget-01a0bbcb29a870008f378062e58b2157e835"></div></div>`);
-      wrap.appendChild(jf); ctx.page.appendChild(wrap);
-      const s = document.createElement("script"); s.src = "https://www.jotform.com/website-widgets/embed/01a0bbcb29a870008f378062e58b2157e835"; s.async = true; jf.appendChild(s);
-      return;
+    const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const ql = q.toLowerCase(), qn = norm(q);
+    // Channels first ("mrbeast", "Mr Beast" and "@MrBeast" all find MrBeast)
+    const chs = qn ? Catalog.channels.filter((c) => c.ytId && (norm(c.name).includes(qn) || norm(c.handle).includes(qn))).sort((a, b) => (norm(a.name) === qn ? -1 : 0) - (norm(b.name) === qn ? -1 : 0) || norm(a.name).length - norm(b.name).length).slice(0, 6) : [];
+    if (chs.length) {
+      const row = el(`<div class="yt-ch-results"></div>`);
+      chs.forEach((c) => { const r = el(`<button class="yt-ch-row"><span class="yt-ch-av" style="background:${c.color}">${escapeHtml(c.name[0])}</span><span class="grow" style="text-align:left"><b>${escapeHtml(c.name)}</b><br><span class="muted">@${escapeHtml(c.handle || "")} · ${c.videos.length} videos</span></span><span class="pill-btn" style="background:#ff0000">View channel</span></button>`); r.onclick = () => ytChannel(ctx, c); row.appendChild(r); });
+      wrap.appendChild(row);
     }
-    const ql = q.toLowerCase();
-    const res = allVideos().filter((v) => (v.title || "").toLowerCase().includes(ql) || (v.channel.name || "").toLowerCase().includes(ql));
+    const chIds = new Set(chs.map((c) => c.id));
+    const res = allVideos().filter((v) => chIds.has(v.channel.id) || (v.title || "").toLowerCase().includes(ql) || norm(v.channel.name).includes(qn));
     const head = el(`<div class="yt-results-head">Results for &ldquo;${q.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}&rdquo;</div>`);
     wrap.appendChild(head);
     const grid = el(`<div class="yt-grid"></div>`);
@@ -421,7 +495,8 @@
     ctx.page.innerHTML = "";
     const wrap = el(`<div class="yt"></div>`);
     wrap.appendChild(ytHeader(ctx));
-    const pool = allVideos();
+    const realShorts = allVideos().filter((v) => v.yt && v.short);
+    const pool = realShorts.length ? realShorts.sort(() => Math.random() - 0.5) : allVideos();
     let idx = 0;
     const stage = el(`<div class="yt-shorts"></div>`);
     function paint() {
@@ -431,13 +506,13 @@
       stage.innerHTML = `<button class="yt-sh-nav up" title="Previous">&#9650;</button>
         <div class="yt-short" style="background:linear-gradient(160deg, ${v.channel.color}, #0b0b0b)">
           <div class="yt-sh-badge"><img src="assets/shorts.png?v=1" alt="">Shorts</div>
-          <div class="yt-sh-center">${Icon.box(v.channel.id, v.channel.name, 72)}<div class="yt-sh-play">&#9658;</div></div>
+          ${v.yt ? `<iframe class="yt-sh-embed" src="https://www.youtube-nocookie.com/embed/${v.yt}?playsinline=1&rel=0&loop=1&playlist=${v.yt}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>` : `<div class="yt-sh-center">${Icon.box(v.channel.id, v.channel.name, 72)}<div class="yt-sh-play">&#9658;</div></div>`}
           <div class="yt-sh-actions">
             <button class="yt-sh-btn yt-sh-like ${liked ? "on" : ""}">&#128077;<span>${liked ? "Liked" : "Like"}</span></button>
             <button class="yt-sh-btn yt-sh-sub ${subbed ? "on" : ""}">${subbed ? "Subscribed" : "Subscribe"}</button>
             <button class="yt-sh-btn yt-sh-next">Next &#9662;</button>
           </div>
-          <div class="yt-sh-info"><b>@${v.channel.name.replace(/\s+/g, "")}</b><span>${v.title}</span></div>
+          <div class="yt-sh-info"><b>@${escapeHtml(v.channel.handle || v.channel.name.replace(/\s+/g, ""))}</b><span>${escapeHtml(v.title)}</span></div>
         </div>
         <button class="yt-sh-nav down" title="Next">&#9660;</button>`;
       const go = (d) => { idx += d; paint(); };
@@ -460,7 +535,7 @@
     const subbed = yt.subscriptions.includes(v.channel.id);
     const player = el(`<div class="yt-player">
       <div class="yt-video"></div>
-      <h2 style="margin:12px 0 4px">${v.title}</h2>
+      <h2 style="margin:12px 0 4px">${escapeHtml(v.title)}</h2>
       <div class="row">
         <div class="yt-avatar">${Icon.box(v.channel.id, v.channel.name, 36)}</div>
         <div class="grow"><b>${v.channel.name}</b><div class="muted">${v.channel.subs || ""} subscribers</div></div>
@@ -485,6 +560,21 @@
     };
 
     const videoEl = player.querySelector(".yt-video");
+    if (v.yt) {
+      const embed = () => { videoEl.innerHTML = `<iframe class="yt-embed" src="https://www.youtube-nocookie.com/embed/${v.yt}?playsinline=1&rel=0&modestbranding=1" title="${escapeHtml(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`; };
+      if (!yt.premium) playAd(videoEl, embed); else embed();
+      // more from this channel
+      const more = v.channel.videos ? v.channel.videos.filter((x) => x.yt !== v.yt) : [];
+      if (more.length) {
+        const sec = el(`<div><h3 style="margin:18px 0 8px">More from ${escapeHtml(v.channel.name)}</h3><div class="yt-grid"></div></div>`);
+        more.forEach((x) => sec.querySelector(".yt-grid").appendChild(ytCard(ctx, { ...x, channel: v.channel })));
+        player.appendChild(sec);
+      }
+      player.querySelector("h2").textContent = v.title;
+      const nm = player.querySelector(".row b"); if (nm) { nm.textContent = v.channel.name; nm.style.cursor = "pointer"; nm.onclick = () => ytChannel(ctx, v.channel); }
+      const sb = player.querySelector(".row .muted"); if (sb) sb.textContent = v.views + (v.date ? " · " + ytAgo(v.date) : "");
+      return;
+    }
     const vp = makeVideoPlayer(videoEl, v);
     if (!yt.premium) playAd(videoEl, () => vp.play());
     else vp.play();
