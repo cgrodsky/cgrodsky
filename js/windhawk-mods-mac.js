@@ -380,6 +380,93 @@ window.WhMacShell = window.WhMacShell || (function () {
       body.whm-on .cop-logo { background: url("${TH("siri")}") center / cover no-repeat !important; border-radius: 50% !important; box-shadow: none !important; }
       body.whm-on .cop-logo > * { display: none !important; }
       .whm-siri img { width: 17px; height: 17px; display: block; border-radius: 50%; }
+      /* the Mac default user picture (when no picture of your own is set) */
+      body.whm-on img.ico-img[src^="assets/user.png"] { content: url("assets/mac/user.png"); border-radius: 50%; }
+
+      /* ---------- Finder: File Explorer in the Mac look ---------- */
+      body.whm-on .fx12 { --fx-bg: #fff; --fx-card: #fff; --fx-line: rgba(0,0,0,.08); --fx-text: rgba(0,0,0,.85); --fx-sub: rgba(0,0,0,.5); --fx-hover: rgba(0,0,0,.05);
+        --fx-sel: ${M ? "#0088ff" : "#0064e1"}; --fx-sel-b: transparent; font: 13px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+      body.dark.whm-on .fx12 { --fx-bg: #1e1e1e; --fx-card: #1e1e1e; --fx-line: rgba(255,255,255,.08); --fx-text: rgba(255,255,255,.88); --fx-sub: rgba(255,255,255,.5); --fx-hover: rgba(255,255,255,.06); }
+      body.whm-on .fx12-tabs:not(:has(.fx12-tab + .fx12-tab)) { display: none !important; }
+      body.whm-on .fx12-nav { height: 52px; box-sizing: border-box; padding: 0 12px; gap: 2px; border-bottom: .5px solid var(--fx-line); background: var(--fx-card); }
+      body.whm-on .fx12-ib { width: 28px; height: 28px; border-radius: 6px; color: rgba(0,0,0,.5); }
+      body.dark.whm-on .fx12-ib { color: rgba(255,255,255,.55); }
+      body.whm-on .fx12-addr { background: none !important; padding: 0 6px; }
+      body.whm-on .fx12-addr-ic, body.whm-on .fx12-addr .fx12-sep, body.whm-on .fx12-addr .fx12-crumb:has(~ .fx12-crumb) { display: none !important; }
+      body.whm-on .fx12-addr .fx12-crumb { font-size: 15px; font-weight: 700; padding: 2px 4px; }
+      body.whm-on .fx12-search input { height: 28px; border-radius: 8px; border: 0; background: rgba(0,0,0,.05); box-shadow: none; font-size: 13px; }
+      body.dark.whm-on .fx12-search input { background: rgba(255,255,255,.08); }
+      body.whm-on .fx12-search input:focus { box-shadow: 0 0 0 3.5px rgba(0,136,255,.45); }
+      body.whm-on .fx12-main { padding: 0; gap: 0; }
+      body.whm-on .fx12-side { width: 190px; gap: 10px; padding: 10px 8px; background: ${M ? "rgba(242,242,246,.86)" : "rgba(236,236,238,.9)"}; border-right: .5px solid var(--fx-line); }
+      body.dark.whm-on .fx12-side { background: rgba(44,44,46,.9); }
+      body.whm-on .fx12-card { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+      body.whm-on .fx12-card-h { padding: 4px 10px 3px; font-size: 11px; font-weight: 700; color: var(--fx-sub); }
+      body.whm-on .fx12-card-h b { font-weight: 700; }
+      body.whm-on .fx12-card-h img, body.whm-on .fx12-card-h svg { display: none !important; }
+      body.whm-on .fx12-si { padding: 4px 10px; gap: 7px; min-height: 26px; box-sizing: border-box; border-radius: 6px; font-size: 13px; }
+      body.whm-on .fx12-si img, body.whm-on .fx12-si svg { width: 16px !important; height: 16px !important; }
+      body.whm-on .fx12-si.on { background: rgba(0,0,0,.09); }
+      body.dark.whm-on .fx12-si.on { background: rgba(255,255,255,.12); }
+      body.whm-on .fx12-si.on::before { display: none; }
+      body.whm-on .fx12-pane { border-radius: 0; box-shadow: none; }
+      body.whm-on .fx12-tools { padding: 4px 10px; border-bottom: .5px solid var(--fx-line); }
+      body.whm-on .fx12-tb { height: 28px; padding: 0 8px; font-size: 12px; color: var(--fx-sub); }
+      body.whm-on .fx12-tb svg { color: currentColor; }
+      body.whm-on .fx12-body { padding: 0 0 8px; }
+      body.whm-on .fx12-status { text-align: center; font-size: 11px; padding: 4px 12px; border-top: .5px solid var(--fx-line); }
+      /* list view: Finder columns, zebra rows, blue selection */
+      body.whm-on .fx12-row { border: 0; border-radius: 0; padding: 0 12px; min-height: 24px; font-size: 13px; gap: 8px; grid-template-columns: 20px minmax(0,1fr) 170px 130px 80px; }
+      body.whm-on .fx12-row-ic { width: 18px; height: 18px; } body.whm-on .fx12-row-ic img, body.whm-on .fx12-row-ic svg { width: 18px !important; height: 18px !important; }
+      body.whm-on .fx12-row-h { position: sticky; top: 0; z-index: 2; background: var(--fx-card); font-size: 11px; font-weight: 500; color: var(--fx-sub); min-height: 26px; margin: 0; border-bottom: .5px solid var(--fx-line); }
+      body.whm-on .fx12-row-h > span + span { border-left: .5px solid var(--fx-line); padding-left: 8px; }
+      body.whm-on .fx12-row:not(.fx12-row-h):nth-child(even) { background: ${M ? "rgba(0,0,0,.03)" : "#f4f5f5"}; }
+      body.dark.whm-on .fx12-row:not(.fx12-row-h):nth-child(even) { background: rgba(255,255,255,.04); }
+      body.whm-on .fx12-row:hover:not(.fx12-row-h) { background: var(--fx-hover); }
+      body.whm-on .fx12-row.sel, body.whm-on .fx12-row.sel:hover { background: var(--fx-sel) !important; color: #fff; border-radius: 5px; margin: 0 6px; padding: 0 6px; }
+      body.whm-on .fx12-row.sel .fx12-row-d, body.whm-on .fx12-row.sel .fx12-row-t, body.whm-on .fx12-row.sel .fx12-row-s { color: rgba(255,255,255,.85); }
+      body.whm-on .fx12-row-d, body.whm-on .fx12-row-t, body.whm-on .fx12-row-s { color: var(--fx-sub); }
+      /* icon view: grey rounded box behind the icon, blue pill behind the name */
+      body.whm-on .fx12-item { border: 0 !important; background: none !important; border-radius: 6px; }
+      body.whm-on .fx12-item.sel .fx12-item-ic { background: rgba(0,0,0,.1); border-radius: 6px; }
+      body.whm-on .fx12-item.sel .fx12-item-n { background: var(--fx-sel); color: #fff; border-radius: 4px; padding: 0 4px; }
+      body.whm-on .fx12-sec-h { font-size: 13px; font-weight: 700; margin: 12px 12px 8px; }
+      /* Finder menus */
+      body.whm-on .fx12-pop { border-radius: ${M ? 12 : 6}px !important; padding: 5px !important; border: 0 !important; min-width: 230px;
+        background: ${M ? "rgba(236,236,236,.78)" : "rgba(246,246,246,.86)"} !important; -webkit-backdrop-filter: blur(25px) saturate(1.8); backdrop-filter: blur(25px) saturate(1.8);
+        box-shadow: 0 0 0 .5px rgba(0,0,0,.15), 0 8px 40px rgba(0,0,0,.25) !important; color: rgba(0,0,0,.85) !important; font: 13px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+      body.dark.whm-on .fx12-pop { background: rgba(40,40,42,.82) !important; color: #fff !important; }
+      body.whm-on .fx12-pop button { min-height: ${M ? 24 : 22}px; padding: 2px 10px !important; border-radius: ${M ? 6 : 4}px !important; font-size: 13px !important; }
+      body.whm-on .fx12-pop button:hover:not(:disabled), body.whm-on .fx12-pop button.open { background: ${M ? "#0088ff" : "#007aff"} !important; color: #fff !important; }
+      body.whm-on .fx12-pop button:hover svg { color: #fff !important; }
+      body.whm-on .fx12-pop-sep { height: 1px !important; margin: 5px 10px !important; background: rgba(0,0,0,.12) !important; }
+
+      /* ---------- Launchpad ---------- */
+      .whm-lp { position: fixed; inset: 0; z-index: 9350; display: flex; flex-direction: column; align-items: center; color: #fff;
+        background: rgba(20,20,30,.18); -webkit-backdrop-filter: blur(40px) saturate(1.5) brightness(.95); backdrop-filter: blur(40px) saturate(1.5) brightness(.95);
+        font: 13px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; animation: whmLpIn .22s cubic-bezier(.2,.8,.2,1); -webkit-user-select: none; user-select: none; }
+      .whm-lp.whm-lp-out { animation: whmLpOut .16s ease forwards; }
+      @keyframes whmLpIn { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+      @keyframes whmLpOut { to { opacity: 0; transform: scale(1.06); } }
+      .whm-lp-search { margin-top: ${MB + 22}px; width: min(240px, 70vw); height: 26px; box-sizing: border-box; padding: 0 10px 0 28px; border-radius: 7px; border: .5px solid rgba(255,255,255,.3);
+        background: rgba(255,255,255,.16) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none' stroke='white' stroke-opacity='.8' stroke-width='1.8' stroke-linecap='round'><circle cx='6.8' cy='6.8' r='4.8'/><path d='M10.4 10.4 14 14'/></svg>") 9px 50% no-repeat;
+        color: #fff; font: inherit; outline: none; text-align: center; }
+      .whm-lp-search:focus { text-align: left; box-shadow: 0 0 0 3px rgba(0,136,255,.5); }
+      .whm-lp-search::placeholder { color: rgba(255,255,255,.65); }
+      .whm-lp-pages { flex: 1; width: 100%; overflow: hidden; position: relative; touch-action: pan-y; }
+      .whm-lp-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+      .whm-lp-page { flex: 0 0 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-auto-rows: var(--rowh); align-content: center;
+        padding: 10px max(4vw, calc((100% - 1100px) / 2)) 0; }
+      .whm-lp-app { all: unset; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; cursor: default; touch-action: manipulation; padding-top: 6px; }
+      .whm-lp-app .ico-wrap { width: var(--ic) !important; height: var(--ic) !important; box-shadow: none !important; transition: transform .12s; }
+      .whm-lp-app .ico-wrap > * { width: var(--ic) !important; height: var(--ic) !important; border-radius: 22%; }
+      .whm-lp-app:active .ico-wrap { transform: scale(.92); filter: brightness(.8); }
+      .whm-lp-app:focus-visible .ico-wrap { outline: 3px solid rgba(255,255,255,.7); outline-offset: 3px; border-radius: 22%; }
+      .whm-lp-app span.whm-lp-n { max-width: calc(var(--ic) + 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+      .whm-lp-dots { display: flex; gap: 9px; justify-content: center; padding: 10px 0 ${MB + 92}px; }
+      .whm-lp-dots button { all: unset; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.4); cursor: default; }
+      .whm-lp-dots button.on { background: #fff; }
+      .whm-lp-none { grid-column: 1 / -1; text-align: center; opacity: .8; font-size: 15px; }
       /* Start = Apps (Launchpad) */
       body.whm-on .taskbar .tb-apps > .tb-btn.start > .ico-wrap { background: url("${TH("apps")}") center / 100% no-repeat !important; box-shadow: none !important; padding: 0 !important; }
       body.whm-on .taskbar .tb-apps > .tb-btn.start > .ico-wrap > * { visibility: hidden !important; }
@@ -465,6 +552,66 @@ window.WhMacShell = window.WhMacShell || (function () {
         else WM.open("fileexplorer");
       } catch (err) {}
     });
+    // ---- Launchpad: the Apps icon (Start) opens a Mac Launchpad over the blurred desktop ----
+    let lp = null;
+    const closeLp = () => { if (!lp) return; const l = lp; lp = null; l.classList.add("whm-lp-out"); setTimeout(() => l.remove(), 170); };
+    const openLp = () => {
+      if (lp) return closeLp();
+      const apps = (window.WM && WM.installedApps ? WM.installedApps() : []).filter((a) => a && a.id);
+      lp = document.createElement("div"); lp.className = "whm-lp gbs-skip"; lp.setAttribute("role", "dialog"); lp.setAttribute("aria-label", "Launchpad");
+      lp.innerHTML = `<input class="whm-lp-search" type="search" placeholder="Search" aria-label="Search apps" autocomplete="off" spellcheck="false"><div class="whm-lp-pages"><div class="whm-lp-track"></div></div><div class="whm-lp-dots" role="tablist"></div>`;
+      (document.getElementById("screen") || document.body).appendChild(lp);
+      const track = lp.querySelector(".whm-lp-track"), dots = lp.querySelector(".whm-lp-dots"), search = lp.querySelector(".whm-lp-search");
+      let page = 0, pages = 1;
+      const layout = () => {
+        const w = innerWidth, h = innerHeight;
+        const cols = w < 520 ? 4 : w < 820 ? 5 : 7, rows = h < 560 ? 3 : h < 760 ? 4 : 5;
+        const ic = Math.max(52, Math.min(96, Math.floor(Math.min(w / cols * .58, (h - 260) / rows * .62))));
+        return { cols, rows, ic };
+      };
+      const render = () => {
+        const L = layout(), q = search.value.trim().toLowerCase();
+        const list = q ? apps.filter((a) => a.name.toLowerCase().includes(q)) : apps;
+        const per = L.cols * L.rows; pages = Math.max(1, Math.ceil(list.length / per)); page = Math.min(page, pages - 1);
+        lp.style.setProperty("--cols", L.cols); lp.style.setProperty("--ic", L.ic + "px"); lp.style.setProperty("--rowh", (L.ic + 44) + "px");
+        track.innerHTML = "";
+        for (let i = 0; i < pages; i++) {
+          const pg = document.createElement("div"); pg.className = "whm-lp-page";
+          const chunk = list.slice(i * per, (i + 1) * per);
+          pg.innerHTML = chunk.length ? chunk.map((a) => `<button class="whm-lp-app" data-id="${esc(a.id)}" title="${esc(a.name)}">${window.Icon ? Icon.box(a.id, a.name, L.ic) : ""}<span class="whm-lp-n">${esc(a.name)}</span></button>`).join("") : `<div class="whm-lp-none">No Results</div>`;
+          track.appendChild(pg);
+        }
+        dots.innerHTML = pages > 1 ? Array.from({ length: pages }, (_, i) => `<button aria-label="Page ${i + 1}" class="${i === page ? "on" : ""}" data-p="${i}"></button>`).join("") : "";
+        go(page);
+      };
+      const go = (i) => { page = Math.max(0, Math.min(pages - 1, i)); track.style.transform = `translateX(${-page * 100}%)`; dots.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === page)); };
+      render();
+      search.addEventListener("input", () => { page = 0; render(); });
+      search.addEventListener("keydown", (e) => { if (e.key === "Enter") { const f = lp.querySelector(".whm-lp-app"); if (f) f.click(); } });
+      dots.addEventListener("click", (e) => { const b = e.target.closest("button[data-p]"); if (b) { e.stopPropagation(); go(+b.dataset.p); } });
+      lp.addEventListener("click", (e) => {
+        const a = e.target.closest(".whm-lp-app");
+        if (a) { const id = a.dataset.id; closeLp(); if (window.WM) try { WM.open(id); } catch (err) {} return; }
+        if (!e.target.closest(".whm-lp-search, .whm-lp-dots")) closeLp();
+      });
+      let wheelAt = 0;
+      lp.addEventListener("wheel", (e) => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 12 || Date.now() - wheelAt < 450) return; wheelAt = Date.now(); go(page + (d > 0 ? 1 : -1)); }, { passive: true });
+      let sx = null;
+      lp.addEventListener("pointerdown", (e) => { sx = e.clientX; });
+      lp.addEventListener("pointerup", (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 60) { go(page + (dx < 0 ? 1 : -1)); lp && lp.addEventListener("click", (ev) => ev.stopPropagation(), { capture: true, once: true }); } });
+      lp.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLp(); if (e.target === search) return; if (e.key === "ArrowRight") go(page + 1); if (e.key === "ArrowLeft") go(page - 1); });
+      lp.__onResize = () => render(); addEventListener("resize", lp.__onResize);
+      const l0 = lp; const obs = new MutationObserver(() => { if (!l0.isConnected) { removeEventListener("resize", l0.__onResize); obs.disconnect(); } }); obs.observe(l0.parentNode, { childList: true });
+      if (matchMedia("(pointer: fine)").matches) setTimeout(() => search.focus(), 60);
+    };
+    const onStartClick = (e) => {
+      const b = e.target.closest && e.target.closest(".taskbar .tb-apps > .tb-btn.start");
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      const sm = document.querySelector(".start-menu.open"); if (sm) sm.classList.remove("open");
+      openLp();
+    };
+    document.addEventListener("click", onStartClick, true);
     const placeDockEnd = () => { const d = document.querySelector(".taskbar .tb-dock"); if (d && dockEnd.parentNode !== d) d.appendChild(dockEnd); };
     placeDockEnd();
     let menu = null, menuBtn = null;
@@ -529,7 +676,8 @@ window.WhMacShell = window.WhMacShell || (function () {
       if (!t) return "Desktop";
       const names = [...document.querySelectorAll(".taskbar .tb-apps > .tb-btn[data-app]")].map((b) => b.getAttribute("title") || "").filter(Boolean);
       const hit = names.filter((n) => t === n || t.endsWith(" - " + n) || t.startsWith(n + " - ") || t.includes(n)).sort((a, b) => b.length - a.length)[0];
-      return hit || (t.includes(" - ") ? t.split(" - ").pop() : t);
+      const n = hit || (t.includes(" - ") ? t.split(" - ").pop() : t);
+      return ({ "File Explorer": "Finder", "Copilot": "Siri" })[n] || n;
     };
     const tick = () => {
       placeDockEnd();
@@ -543,6 +691,8 @@ window.WhMacShell = window.WhMacShell || (function () {
     return function stop() {
       clearInterval(iv); closeMenu(); bar.remove(); dockEnd.remove(); document.body.classList.remove("whm-on"); style();
       document.removeEventListener("mouseover", onOver, true);
+      document.removeEventListener("click", onStartClick, true);
+      if (lp) { lp.remove(); lp = null; }
       marked.forEach((n) => { try { n.style.removeProperty("cursor"); delete n.dataset.whmCur; } catch (err) {} }); marked.clear();
     };
   }
@@ -569,6 +719,8 @@ Choose the theme to switch Windows 12 to ${o.look}:
 - every button in macOS style: main buttons get the glossy blue macOS button (from the macOS buttons mod), other buttons the white macOS push button
 - accent color ${o.accent}
 - a Mac dock in place of the taskbar, with macOS Tahoe app icons (Finder, Safari, Mail, Notes, Pages, Settings and more for the matching apps), Apps for Start, and a Downloads folder and Trash at the end; plus a Mac menu bar across the top with the app's name, app menus, Wi-Fi, battery, search and the clock
+- Launchpad: the Apps icon at the left of the dock opens a Mac Launchpad with all your apps (search, pages, swipe)
+- File Explorer in the Finder look (sidebar, bold folder title, list view with zebra rows and blue selection, Mac menus), and the Mac default user picture
 - Mac alerts (stacked pill buttons on glass), notification banners, text fields, menus (combo boxes), number steppers, progress bars and the Mac pointers (arrow, hand, text and the spinning wait wheel)
 - a matching wallpaper, and extra pictures in **Settings › Personalization › Background** while the kit is installed (original artwork made for this kit)
 
