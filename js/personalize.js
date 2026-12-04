@@ -59,7 +59,7 @@
   //  Pictures (all bundled locally in assets/pz; see header)
   // ===================================================================
   const P = (n) => "assets/pz/" + n + ".jpg", T = (n) => "assets/pz/" + n + "_t.jpg";
-  const thumbOf = (url) => { const m = /^assets\/pz\/([\w-]+)\.jpg$/.exec(url || ""); return m ? T(m[1]) : url; };
+  const thumbOf = (url) => { const m = /^assets\/pz\/([\w-]+)\.jpg$/.exec(url || ""); if (m) return T(m[1]); const k = /^(assets\/mac\/walls\/[\w-]+)\.jpg$/.exec(url || ""); return k ? k[1] + "_thumb.jpg" : url; };
   const SPOT = [
     { k: "spot_ridges", title: "Layered ridges", text: "Six mountain ridges drawn from smoothed random noise. Each ridge is lighter and pinker than the one in front of it — the same trick painters use to show haze making distant hills fade into the sky." },
     { k: "spot_alpine", title: "Alpine lake", text: "Snow-capped peaks above a forested shore. The lake is a mirrored copy of everything above the waterline, darkened and crossed with thin ripple lines." },
@@ -310,6 +310,17 @@
     if (!src) return;
     EXTRA.set(src, (Array.isArray(list) ? list : []).filter((t) => t && t.id && t.name).map((t) => Object.assign({}, t)));
     try { window.dispatchEvent(new CustomEvent("themes-changed", { detail: { source: src } })); } catch (_) {}
+  }
+  // Extra wallpaper sets (e.g. a Windhawk theme kit adds its pictures to Background while it's installed).
+  const WALLSETS = new Map();
+  function registerWallpapers(source, set) {
+    const src = String(source || ""); if (!src || !set || !Array.isArray(set.list)) return;
+    WALLSETS.set(src, { title: String(set.title || "More pictures"), list: set.list.filter((w) => w && w.url).map((w) => ({ url: w.url, thumb: w.thumb || w.url, name: w.name || "" })) });
+    try { window.dispatchEvent(new CustomEvent("wallpapers-changed", { detail: { source: src } })); } catch (_) {}
+  }
+  function unregisterWallpapers(source) {
+    if (!WALLSETS.delete(String(source || ""))) return;
+    try { window.dispatchEvent(new CustomEvent("wallpapers-changed", { detail: { source: String(source) } })); } catch (_) {}
   }
   function unregisterThemes(source) {
     if (!EXTRA.delete(String(source || ""))) return;
@@ -992,7 +1003,14 @@
       const grid = el(`<div class="pz-walls"></div>`);
       const pics = []; (b.recent || []).concat(["default", "assets/wall4.jpg", "assets/wall5.jpg", "assets/wall6.jpg", "assets/wall2.jpg", P("flow1"), P("glow1"), P("spot_alpine")]).forEach((x) => { if (!pics.includes(x) && isImg(x)) pics.push(x); });
       pics.slice(0, 10).forEach((x) => { const s = el(`<button type="button" class="pz-wall ${wpUrl(x) === wpUrl(wp) ? "sel" : ""}" aria-label="Use this picture"></button>`); s.style.backgroundImage = `url("${thumbOf(wpUrl(x))}")`; s.onclick = () => { setBg({ mode: "picture", wallpaper: x }); redraw(); }; grid.appendChild(s); });
-      c.appendChild(grid); h.appendChild(c);
+      c.appendChild(grid);
+      WALLSETS.forEach((set) => {
+        c.appendChild(el(`<div class="w12s-row-t" style="margin-top:14px">${esc(set.title)}</div>`));
+        const g = el(`<div class="pz-walls"></div>`);
+        set.list.forEach((w) => { const s = el(`<button type="button" class="pz-wall ${wpUrl(w.url) === wpUrl(wp) ? "sel" : ""}" aria-label="${esc(w.name || "Use this picture")}" title="${esc(w.name)}"></button>`); s.style.backgroundImage = `url("${w.thumb}")`; s.onclick = () => { setBg({ mode: "picture", wallpaper: w.url }); redraw(); }; g.appendChild(s); });
+        c.appendChild(g);
+      });
+      h.appendChild(c);
       const up = btn("Browse photos", () => {
         const inp = document.getElementById("globalFileInput") || Object.assign(document.createElement("input"), { type: "file" });
         inp.accept = "image/*"; inp.value = "";
@@ -1286,7 +1304,7 @@
     wallpaperCss, crossfade, setBackground: setBg, nextBackground: slideNext,
     spotlight: () => spotCurrent(), dynamicPhase: (d) => dynPhase(d), sunTimes,
     // themes
-    themes: allThemes, registerThemes, unregisterThemes, applyTheme: (idOrTheme) => applyTheme(typeof idOrTheme === "string" ? allThemes().find((t) => t.id === idOrTheme) : idOrTheme),
+    themes: allThemes, registerThemes, unregisterThemes, registerWallpapers, unregisterWallpapers, wallpaperSets: () => [...WALLSETS.values()], applyTheme: (idOrTheme) => applyTheme(typeof idOrTheme === "string" ? allThemes().find((t) => t.id === idOrTheme) : idOrTheme),
     currentTheme: currentThemeId, saveTheme, exportTheme, importTheme: importThemeText, snapshot,
     // night light / HDR
     nightTick: () => nightTick(true), nightStatus, setHdr: (v) => { pz().hdr = !!v; save(); applyHdr(); }, hdrSupported,

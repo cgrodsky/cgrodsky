@@ -154,6 +154,36 @@ window.WhMacLook = window.WhMacLook || {
         color: #fff !important; border: 0 !important; border-radius: ${V.btnR}px !important; box-shadow: 0 .5px .5px rgba(0,0,0,.1) !important; text-shadow: none !important;
       }
     `);
+    // Theme kits: the "macOS buttons" mod's Uiverse main button (gradient #4faefc -> #006bff, 7px radius,
+    // white text, deeper gradient + 3px #4faefc outline on focus), sized to fit each app.
+    const PRIMARY = `:is(.btn-primary, button.primary, .btn.primary, .mss-btn-primary, .fx-primary, .fam-btn-primary, .sh2-primary, .eg-primary, .vc-primary,
+          .su-btn-pri, .rl-primary, .rc-btn-primary, .ptz-primary, .pt-primary, .pr-primary, .cr-primary, .cn-primary, .or-primary,
+          .gmr-primary, .gmr-btn-pri, .fh-primary, .wh-primary, .w12s-btn-accent, .pill-btn, .wdlg-btns button.primary, .wdlg-btns button.default)`;
+    if (settings.uiverse) parts.push(`
+      ${PRIMARY} { background: linear-gradient(#4faefc, #006bff) !important; color: #fff !important; border: none !important; border-radius: 7px !important;
+        box-shadow: 0 .5px 1px rgba(0,0,0,.18) !important; text-shadow: none !important; }
+      ${PRIMARY} * { color: inherit !important; }
+      ${PRIMARY}:focus-visible { background: linear-gradient(#44aefc, #026bff) !important; outline: 3px solid #4faefc !important; outline-offset: 0; }
+      ${PRIMARY}:active { background: linear-gradient(#3d9cf0, #005ee6) !important; }
+      ${PRIMARY}:disabled, ${PRIMARY}[disabled] { opacity: .5; }
+    `);
+    // Every other text button in the system apps: the macOS push button (white, 0.5px rim, soft shadow,
+    // ${V.btnR}px radius, 13px label; dark mode: translucent grey). Game and pro-editor UIs keep their own.
+    if (settings.allButtons) {
+      const SEC = `:is(.w12s-btn, .cr-btn, .cn-btn, .wh-btn, .st-btn, .eg-btn, .fx-btn, .tx-btn, .fam-btn, .rc-btn, .pt-btn, .fh-btn, .rl-btn, .sv-btn,
+          .su-btn, .mss-btn, .ptz-btn, .cv-btn, .btn, .wdlg-btns button, .cop-topbar button, .bb-btn):not(${PRIMARY}):not(.w12s-btn-accent)`;
+      parts.push(`
+      .win-body ${SEC}, .wdlg ${SEC} {
+        background: #fff !important; color: rgba(0,0,0,.85) !important; border: 0 !important; border-radius: ${V.btnR}px !important; text-shadow: none !important;
+        box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 .5px 1.5px rgba(0,0,0,.14) !important; font-size: 13px !important; min-height: 22px;
+      }
+      .win-body ${SEC}:hover, .wdlg ${SEC}:hover { background: #fafafa !important; }
+      .win-body ${SEC}:active, .wdlg ${SEC}:active { background: #e6e6e6 !important; }
+      .win-body ${SEC}:focus-visible, .wdlg ${SEC}:focus-visible { outline: 3px solid rgba(0,122,255,.5) !important; outline-offset: 0; }
+      body.dark .win-body ${SEC}, body.dark .wdlg ${SEC} { background: rgba(255,255,255,.18) !important; color: #fff !important; box-shadow: inset 0 .5px 0 rgba(255,255,255,.12), 0 .5px 1px rgba(0,0,0,.4) !important; }
+      body.dark .win-body ${SEC}:hover, body.dark .wdlg ${SEC}:hover { background: rgba(255,255,255,.24) !important; }
+      `);
+    }
     if (settings.font) parts.push(`
       body, .win, .win-titlebar, .desk-ctx, .taskbar { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", system-ui, sans-serif; }
     `);
@@ -248,8 +278,17 @@ window.WhMacShell = window.WhMacShell || (function () {
   }
   const winTitle = (w) => { const t = w && w.querySelector(".win-titlebar .t-text"); return t ? t.textContent.trim() : ""; };
   const press = (sel) => { const e = document.querySelector(sel); if (e) e.click(); };
-  // Mac app icons the owner supplied, shown in the dock for the matching Windows 12 apps.
-  const MAC_ICONS = { fileexplorer: "assets/mac/finder.png", calculator: "assets/mac/calculator.png" };
+  // macOS Tahoe app icons from the owner's Figma dock (assets/mac/tahoe/), shown in the dock for the
+  // matching Windows 12 apps; Calculator is the icon the owner supplied (assets/mac/).
+  const TH = (n) => "assets/mac/tahoe/" + n + ".png";
+  const MAC_ICONS = {
+    fileexplorer: TH("finder"), files: TH("finder"), browser: TH("safari"), edge: TH("safari"), messenger: TH("messages"),
+    outlook: TH("mail"), mail: TH("mail"), gmail: TH("mail"), maps: TH("maps"), photos: TH("photos"), camera: TH("facetime"),
+    phonelink: TH("iphonemirroring"), calendar: TH("calendar"), onenote: TH("notes"), notepad: TH("notes"), stickynotes: TH("notes"),
+    moviestv: TH("appletv"), mediaplayer: TH("music"), itunes: TH("music"), powerpoint: TH("keynote"), word: TH("pages"),
+    excel: TH("numbers"), store: TH("appstore"), "store__": TH("appstore"), xbox: TH("games"), gamebar: TH("games"),
+    copilot: TH("siri"), settings: TH("settings"), recyclebin: TH("trash"), family: TH("contacts"), calculator: "assets/mac/calculator.png",
+  };
   function css(o) {
     const MB = o.bar, M = o.style === "tahoe";
     return `
@@ -274,8 +313,22 @@ window.WhMacShell = window.WhMacShell || (function () {
         box-shadow: ${M ? "inset 0 0 0 .5px rgba(255,255,255,.9), inset 0 -1px 1px rgba(0,0,0,.06), 0 1.5px 3px rgba(0,0,0,.22)" : "0 0 0 .5px rgba(0,0,0,.12), 0 1.5px 3px rgba(0,0,0,.25)"} !important;
         display: inline-flex !important; align-items: center; justify-content: center; }
       body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-img, body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-fallback { width: 34px !important; height: 34px !important; }
-      ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap { background: url("${url}") center / 116% no-repeat !important; box-shadow: none !important; }
+      ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap { background: url("${url}") center / ${/calculator/.test(url) ? 116 : 100}% no-repeat !important; box-shadow: none !important; padding: 0 !important; }
       body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap > * { visibility: hidden !important; }`).join("\n")}
+      /* Start = Apps (Launchpad) */
+      body.whm-on .taskbar .tb-apps > .tb-btn.start > .ico-wrap { background: url("${TH("apps")}") center / 100% no-repeat !important; box-shadow: none !important; padding: 0 !important; }
+      body.whm-on .taskbar .tb-apps > .tb-btn.start > .ico-wrap > * { visibility: hidden !important; }
+      /* separator, Downloads folder and Trash at the end of the dock, as in the Figma dock */
+      .whm-dock-end { display: flex; align-items: flex-end; gap: 6px; margin-left: 6px; }
+      .whm-dock-sep { align-self: center; width: 1px; height: 44px; margin: 0 5px; border-radius: 1px; background: ${M ? "rgba(0,0,0,.22)" : "rgba(0,0,0,.2)"}; }
+      body.dark .whm-dock-sep { background: rgba(255,255,255,.3); }
+      .whm-dock-end button { all: unset; width: 52px; height: 56px; display: flex; align-items: flex-start; justify-content: center; cursor: default; touch-action: manipulation;
+        transition: transform .16s cubic-bezier(.2,.8,.3,1.2); transform-origin: 50% 100%; }
+      .whm-dock-end button img { width: 48px; height: 48px; display: block; -webkit-user-drag: none; pointer-events: none; }
+      .whm-dock-end button:focus-visible { outline: 2px solid ${M ? "#0088ff" : "#007aff"}; outline-offset: 2px; border-radius: 12px; }
+      @media (hover: hover) and (pointer: fine) { .whm-dock-end button:hover { transform: scale(1.28) translateY(-6px); } }
+      .whm-dock-end button:active { filter: brightness(.82); }
+      body.whm-on .taskbar .tb-dock { display: flex !important; align-items: flex-end !important; }
       body.whm-on .taskbar .tb-apps > .tb-btn[data-app]::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(0,0,0,.55); }
       body.dark.whm-on .taskbar .tb-apps > .tb-btn[data-app]::after { background: rgba(255,255,255,.8); }
       @media (hover: hover) and (pointer: fine) { body.whm-on .taskbar .tb-apps > .tb-btn:hover { transform: scale(1.28) translateY(-6px); } }
@@ -332,6 +385,22 @@ window.WhMacShell = window.WhMacShell || (function () {
       <button data-m="cc" aria-label="Quick settings">${IC.cc}</button>
       <button data-m="clock" class="whm-clock" aria-label="Notifications and calendar"></button>`;
     (document.getElementById("screen") || document.body).appendChild(bar);
+    // Dock end: separator, Downloads folder, Trash
+    const dockEnd = document.createElement("div");
+    dockEnd.className = "whm-dock-end gbs-skip";
+    dockEnd.innerHTML = `<span class="whm-dock-sep" aria-hidden="true"></span>
+      <button data-d="folder" title="Downloads" aria-label="Downloads"><img src="${TH("folder")}" alt=""></button>
+      <button data-d="trash" title="Recycle Bin" aria-label="Recycle Bin"><img src="${TH("trash")}" alt=""></button>`;
+    dockEnd.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-d]"); if (!b || !window.WM) return;
+      try {
+        if (b.dataset.d === "trash") WM.open("recyclebin");
+        else if (window.FilesHelper && FilesHelper.open) FilesHelper.open(["Downloads"]);
+        else WM.open("fileexplorer");
+      } catch (err) {}
+    });
+    const placeDockEnd = () => { const d = document.querySelector(".taskbar .tb-dock"); if (d && dockEnd.parentNode !== d) d.appendChild(dockEnd); };
+    placeDockEnd();
     let menu = null, menuBtn = null;
     const closeMenu = () => { if (menu) { menu.remove(); menu = null; } if (menuBtn) { menuBtn.classList.remove("whm-open"); menuBtn = null; } };
     const winAct = (fn) => () => { const w = activeWin(); if (w) fn(w); };
@@ -377,6 +446,7 @@ window.WhMacShell = window.WhMacShell || (function () {
       return hit || (t.includes(" - ") ? t.split(" - ").pop() : t);
     };
     const tick = () => {
+      placeDockEnd();
       const n = appName();
       if (appBtn.textContent !== n) appBtn.textContent = n;
       const c = clockText(); if (clock.textContent !== c) clock.textContent = c;
@@ -384,7 +454,7 @@ window.WhMacShell = window.WhMacShell || (function () {
     };
     tick();
     const iv = setInterval(tick, 1000);
-    return function stop() { clearInterval(iv); closeMenu(); bar.remove(); document.body.classList.remove("whm-on"); style(); };
+    return function stop() { clearInterval(iv); closeMenu(); bar.remove(); dockEnd.remove(); document.body.classList.remove("whm-on"); style(); };
   }
   return { start, css };
 })();
@@ -406,9 +476,10 @@ Adds the **${o.theme}** theme to **Settings › Personalization › Themes**. Th
 Choose the theme to switch Windows 12 to ${o.look}:
 - traffic-light window buttons, ${o.winNote}
 - frosted macOS menus and blue switches, checkboxes and focus rings
-- macOS blue main buttons and accent color (${o.accent})
-- a Mac dock in place of the taskbar (your apps on Mac-style rounded-square tiles, a dot under open apps) and a Mac menu bar across the top with the app's name, app menus, Wi-Fi, battery, search and the clock
-- a matching wallpaper (original artwork made for this kit)
+- every button in macOS style: main buttons get the glossy blue macOS button (from the macOS buttons mod), other buttons the white macOS push button
+- accent color ${o.accent}
+- a Mac dock in place of the taskbar, with macOS Tahoe app icons (Finder, Safari, Mail, Notes, Pages, Settings and more for the matching apps), Apps for Start, and a Downloads folder and Trash at the end; plus a Mac menu bar across the top with the app's name, app menus, Wi-Fi, battery, search and the clock
+- a matching wallpaper, and extra pictures in **Settings › Personalization › Background** while the kit is installed (original artwork made for this kit)
 
 Pick any other theme to go back. Uninstalling the kit removes the theme too.
 
@@ -419,13 +490,14 @@ ${o.credits} No Apple images are included.`,
       apply(settings, ctx) {
         const P = window.Personalize;
         const SRC = "windhawk:" + o.id;
+        if (P && P.registerWallpapers) P.registerWallpapers(SRC, { title: o.theme + " pictures", list: o.walls.map((w) => ({ url: "assets/mac/walls/" + w[0] + ".jpg", thumb: "assets/mac/walls/" + w[0] + "_thumb.jpg", name: w[1] })).concat([{ url: o.wallpaper, thumb: o.thumb, name: o.theme }]) });
         if (P && P.registerThemes) P.registerThemes(SRC, [{ id: o.themeId, name: o.theme, sourceName: "Windhawk", mode: "light", accent: o.accent, cursor: "white", kit: o.kit, bg: { mode: "picture", wallpaper: o.wallpaper }, thumb: o.thumb }]);
         const look = ctx.css("");
         const active = () => !!(window.State && State.data && State.data.desktop && State.data.desktop.themeKit === o.kit);
         let shell = null;
         const sync = () => {
           const on = active();
-          look.update(on ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, font: false }) : "");
+          look.update(on ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, uiverse: true, allButtons: true, font: false }) : "");
           if (on && !shell && window.WhMacShell) shell = window.WhMacShell.start(ctx, { style: o.style, bar: o.style === "tahoe" ? 28 : 24 });
           else if (!on && shell) { shell(); shell = null; }
         };
@@ -435,6 +507,7 @@ ${o.credits} No Apple images are included.`,
           const wasActive = active();
           if (shell) { shell(); shell = null; }
           if (P && P.unregisterThemes) P.unregisterThemes(SRC);
+          if (P && P.unregisterWallpapers) P.unregisterWallpapers(SRC);
           if (wasActive && P && P.applyTheme) { try { P.applyTheme("win-light"); } catch (e) {} }
         };
       },
@@ -444,6 +517,7 @@ ${o.credits} No Apple images are included.`,
     id: "apple-theme-old", name: "Old Apple theme kit", theme: "Old Apple (Big Sur)", themeId: "apple-old", kit: "apple-old", style: "classic",
     look: "the classic Big Sur-era Mac look", winNote: "10 px rounded windows and the frosted title bar",
     accent: "#007aff", wallpaper: "assets/wall_apple_old.jpg", thumb: "assets/wall_apple_old_thumb.jpg",
+    walls: [["bigsur_coast", "Coast"], ["bigsur_teal", "Lagoon"], ["bigsur_dark", "Evening"]],
     description: "Adds an Old Apple (Big Sur) theme to Settings › Personalization › Themes.", installs: 71200, rating: 4.7,
     credits: "Measurements and colors from the macOS UI Library for Sketch (www.macosui.com).",
   });
@@ -451,6 +525,7 @@ ${o.credits} No Apple images are included.`,
     id: "apple-theme-new", name: "New Apple theme kit", theme: "New Apple (macOS 27)", themeId: "apple-new", kit: "apple-new", style: "tahoe",
     look: "the current Liquid Glass Mac look", winNote: "16 px rounded windows and the 14 px buttons of macOS 27",
     accent: "#0088ff", wallpaper: "assets/wall_apple_new.jpg", thumb: "assets/wall_apple_new_thumb.jpg",
+    walls: [["tahoe_day", "Day"], ["tahoe_glass", "Glass"], ["tahoe_dusk", "Dusk"], ["tahoe_night", "Night"]],
     description: "Adds a New Apple (macOS 27) theme to Settings › Personalization › Themes.", installs: 88900, rating: 4.8,
     credits: "Measurements and colors from Apple's macOS 27 design kit for Figma.",
   });
