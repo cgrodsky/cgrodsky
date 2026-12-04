@@ -374,6 +374,12 @@ window.WhMacShell = window.WhMacShell || (function () {
       body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-img, body.whm-on .taskbar .tb-apps > .tb-btn .ico-wrap > .ico-fallback { width: 34px !important; height: 34px !important; }
       ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap { background: url("${url}") center / ${/calculator/.test(url) ? 116 : 100}% no-repeat !important; box-shadow: none !important; padding: 0 !important; }
       body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap > * { visibility: hidden !important; }`).join("\n")}
+      /* the same Mac icons everywhere else too (Start, desktop, windows, search); Siri stands in for Copilot */
+      ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on img.ico-img[src^="assets/${id.toLowerCase()}.png"] { content: url("${url}"); border-radius: 0; }`).join("\n")}
+      body.whm-on img[src^="assets/copilot.png"] { content: url("${TH("siri")}"); }
+      body.whm-on .cop-logo { background: url("${TH("siri")}") center / cover no-repeat !important; border-radius: 50% !important; box-shadow: none !important; }
+      body.whm-on .cop-logo > * { display: none !important; }
+      .whm-siri img { width: 17px; height: 17px; display: block; border-radius: 50%; }
       /* Start = Apps (Launchpad) */
       body.whm-on .taskbar .tb-apps > .tb-btn.start > .ico-wrap { background: url("${TH("apps")}") center / 100% no-repeat !important; box-shadow: none !important; padding: 0 !important; }
       body.whm-on .taskbar .tb-apps > .tb-btn.start > .ico-wrap > * { visibility: hidden !important; }
@@ -441,6 +447,7 @@ window.WhMacShell = window.WhMacShell || (function () {
       <button data-m="battery" class="whm-bt" aria-label="Battery"></button>
       <button data-m="wifi" aria-label="Wi-Fi">${IC.wifi}</button>
       <button data-m="search" aria-label="Search">${IC.search}</button>
+      <button data-m="siri" class="whm-siri" aria-label="Siri (Copilot)" title="Siri"><img src="${TH("siri")}" alt=""></button>
       <button data-m="cc" aria-label="Quick settings">${IC.cc}</button>
       <button data-m="clock" class="whm-clock" aria-label="Notifications and calendar"></button>`;
     (document.getElementById("screen") || document.body).appendChild(bar);
@@ -490,12 +497,32 @@ window.WhMacShell = window.WhMacShell || (function () {
       closeMenu();
       if (m === "start") press(".taskbar .tb-btn.start");
       else if (m === "search") press(".taskbar .tb-search");
+      else if (m === "siri") { if (window.WM) try { WM.open("copilot"); } catch (err) {} }
       else if (m === "wifi" || m === "cc" || m === "battery") press(".taskbar .tb-qs");
       else if (m === "clock") press("#tbClock");
     });
     ctx.on(document, "pointerdown", (e) => { if (menu && !e.target.closest(".whm-menu, .whm-bar")) closeMenu(); }, true);
     ctx.on(document, "keydown", (e) => { if (e.key === "Escape") closeMenu(); });
     const appBtn = bar.querySelector(".whm-app"), clock = bar.querySelector(".whm-clock"), batt = bar.querySelector(".whm-bt");
+    // Apple pointers on everything: many clickable things in the sim are plain boxes with cursor:pointer,
+    // so map each element's own pointer (hand / text / busy) to the Mac one when the mouse reaches it.
+    // Skipped while Accessibility › Mouse pointer uses its own pointer.
+    const CURS = { pointer: 'url("assets/mac/cursors/hand.svg") 6 1, pointer', text: 'url("assets/mac/cursors/text.svg") 5 10, text',
+      wait: 'url("assets/mac/cursors/wait.svg") 12 12, wait', progress: 'url("assets/mac/cursors/wait.svg") 12 12, progress' };
+    const marked = new Set();
+    const onOver = (e) => {
+        const root = document.documentElement;
+        if (root.classList.contains("ax-ptr") || root.classList.contains("ax-ptr-drawn")) return;
+        let n = e.target, hops = 0;
+        while (n && n.nodeType === 1 && hops++ < 6) {
+          if (n.dataset && n.dataset.whmCur) return;
+          const c = getComputedStyle(n).cursor;
+          if (CURS[c]) { n.style.setProperty("cursor", CURS[c], "important"); n.dataset.whmCur = "1"; marked.add(n); return; }
+          if (c && c !== "auto" && c !== "default" && !/^url\(/.test(c)) return;
+          n = n.parentElement;
+        }
+    };
+    if (window.matchMedia && matchMedia("(pointer: fine)").matches) document.addEventListener("mouseover", onOver, true);
     // The app's own name, like the Mac menu bar: the focused taskbar button's label, else the window title.
     const appName = () => {
       const t = winTitle(activeWin());
@@ -513,7 +540,11 @@ window.WhMacShell = window.WhMacShell || (function () {
     };
     tick();
     const iv = setInterval(tick, 1000);
-    return function stop() { clearInterval(iv); closeMenu(); bar.remove(); dockEnd.remove(); document.body.classList.remove("whm-on"); style(); };
+    return function stop() {
+      clearInterval(iv); closeMenu(); bar.remove(); dockEnd.remove(); document.body.classList.remove("whm-on"); style();
+      document.removeEventListener("mouseover", onOver, true);
+      marked.forEach((n) => { try { n.style.removeProperty("cursor"); delete n.dataset.whmCur; } catch (err) {} }); marked.clear();
+    };
   }
   return { start, css };
 })();

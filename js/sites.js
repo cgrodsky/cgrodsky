@@ -338,7 +338,7 @@
   }
   const YT_COLORS = ["#ff0000", "#1da1f2", "#7289da", "#43b581", "#faa61a", "#9b59b6", "#e67e22", "#16a085"];
   function ytLoad() {
-    if (!ytReal) ytReal = fetch("assets/yt/channels.json?v=1").then((r) => r.json()).then((list) => {
+    if (!ytReal) ytReal = fetch("assets/yt/channels.json?v=2").then((r) => r.json()).then((list) => {
       list.forEach((c, i) => {
         let ch = Catalog.channels.find((x) => x.name.toLowerCase() === c.n.toLowerCase());
         if (!ch) { ch = { id: "yt_" + c.h.toLowerCase(), name: c.n, subs: "", color: YT_COLORS[i % YT_COLORS.length] }; Catalog.channels.push(ch); }
