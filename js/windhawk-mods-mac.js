@@ -344,7 +344,7 @@ window.WhMacShell = window.WhMacShell || (function () {
     fileexplorer: TH("finder"), files: TH("finder"), browser: TH("safari"), edge: TH("safari"), messenger: TH("messages"),
     outlook: TH("mail"), mail: TH("mail"), gmail: TH("mail"), maps: TH("maps"), photos: TH("photos"), camera: TH("facetime"),
     phonelink: TH("iphonemirroring"), calendar: TH("calendar"), onenote: TH("notes"), notepad: TH("notes"), stickynotes: TH("notes"),
-    moviestv: TH("appletv"), mediaplayer: TH("music"), itunes: TH("music"), powerpoint: TH("keynote"), word: TH("pages"),
+    moviestv: TH("appletv"), mediaplayer: TH("quicktime"), itunes: TH("music"), soundrec: TH("voicememos"), recorder: TH("voicememos"), powerpoint: TH("keynote"), word: TH("pages"),
     excel: TH("numbers"), store: TH("appstore"), "store__": TH("appstore"), xbox: TH("games"), gamebar: TH("games"),
     copilot: TH("siri"), settings: TH("settings"), recyclebin: TH("trash"), family: TH("contacts"), calculator: "assets/mac/calculator.png",
     vscode: TH("vscode"), terminal: TH("terminal"), powershell: TH("terminal"),
