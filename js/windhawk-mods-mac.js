@@ -375,7 +375,8 @@ window.WhMacShell = window.WhMacShell || (function () {
       ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap { background: url("${url}") center / ${/calculator/.test(url) ? 116 : 100}% no-repeat !important; box-shadow: none !important; padding: 0 !important; }
       body.whm-on .taskbar .tb-apps > .tb-btn:is([data-app="${id}"], [data-open="${id}"]) > .ico-wrap > * { visibility: hidden !important; }`).join("\n")}
       /* the same Mac icons everywhere else too (Start, desktop, windows, search); Siri stands in for Copilot */
-      ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on img.ico-img[src^="assets/${id.toLowerCase()}.png"] { content: url("${url}"); border-radius: 0; }`).join("\n")}
+      ${Object.entries(MAC_ICONS).map(([id, url]) => `body.whm-on img.ico-img[src^="assets/${id.toLowerCase()}.png"] { content: url("${url}"); border-radius: 0; display: block !important; }
+      body.whm-on img.ico-img[src^="assets/${id.toLowerCase()}.png"] + .ico-fallback { display: none !important; }`).join("\n")}
       body.whm-on img[src^="assets/copilot.png"] { content: url("${TH("siri")}"); }
       body.whm-on .cop-logo { background: url("${TH("siri")}") center / cover no-repeat !important; border-radius: 50% !important; box-shadow: none !important; }
       body.whm-on .cop-logo > * { display: none !important; }
@@ -722,7 +723,7 @@ Choose the theme to switch Windows 12 to ${o.look}:
 - Launchpad: the Apps icon at the left of the dock opens a Mac Launchpad with all your apps (search, pages, swipe)
 - File Explorer in the Finder look (sidebar, bold folder title, list view with zebra rows and blue selection, Mac menus), and the Mac default user picture
 - Mac alerts (stacked pill buttons on glass), notification banners, text fields, menus (combo boxes), number steppers, progress bars and the Mac pointers (arrow, hand, text and the spinning wait wheel)
-- a matching wallpaper, and extra pictures in **Settings › Personalization › Background** while the kit is installed (original artwork made for this kit)
+- a matching wallpaper (New Apple: light waves in light mode, dark waves in dark mode), and extra pictures in **Settings › Personalization › Background** while the kit is installed (original artwork made for this kit)
 
 Pick any other theme to go back. Uninstalling the kit removes the theme too.
 
@@ -744,9 +745,18 @@ ${o.credits} No Apple images are included.`,
           if (on && !shell && window.WhMacShell) shell = window.WhMacShell.start(ctx, { style: o.style, bar: o.style === "tahoe" ? 28 : 24 });
           else if (!on && shell) { shell(); shell = null; }
         };
-        sync();
-        ctx.on(window, "theme-change", sync);
+        // New Apple: the light Tahoe waves in light mode, the dark ones in dark mode (both from the owner's Figma)
+        const syncWall = () => {
+          if (!o.wallDark || !active() || !P || !P.setBackground) return;
+          const cur = State.data.desktop && State.data.desktop.wallpaper;
+          const want = document.body.classList.contains("dark") ? o.wallDark : o.wallpaper;
+          if ((cur === o.wallpaper || cur === o.wallDark) && cur !== want) { try { P.setBackground({ mode: "picture", wallpaper: want }); } catch (e) {} }
+        };
+        const mo = new MutationObserver(syncWall); mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        sync(); syncWall();
+        ctx.on(window, "theme-change", () => { sync(); syncWall(); });
         return function cleanup() {
+          mo.disconnect();
           const wasActive = active();
           if (shell) { shell(); shell = null; }
           if (P && P.unregisterThemes) P.unregisterThemes(SRC);
@@ -767,8 +777,9 @@ ${o.credits} No Apple images are included.`,
   themeKit({
     id: "apple-theme-new", name: "New Apple theme kit", theme: "New Apple (macOS 27)", themeId: "apple-new", kit: "apple-new", style: "tahoe",
     look: "the current Liquid Glass Mac look", winNote: "16 px rounded windows and the 14 px buttons of macOS 27",
-    accent: "#0088ff", wallpaper: "assets/mac/walls/tahoe_waves.jpg", thumb: "assets/mac/walls/tahoe_waves_thumb.jpg",
-    walls: [["assets/wall_apple_new", "Liquid"], ["tahoe_day", "Day"], ["tahoe_glass", "Glass"], ["tahoe_dusk", "Dusk"], ["tahoe_night", "Night"]],
+    accent: "#0088ff", wallpaper: "assets/mac/walls/tahoe_waves_light.jpg", thumb: "assets/mac/walls/tahoe_waves_light_thumb.jpg",
+    wallDark: "assets/mac/walls/tahoe_waves.jpg",
+    walls: [["tahoe_waves", "Tahoe Waves (dark)"], ["assets/wall_apple_new", "Liquid"], ["tahoe_day", "Day"], ["tahoe_glass", "Glass"], ["tahoe_dusk", "Dusk"], ["tahoe_night", "Night"]],
     description: "Adds a New Apple (macOS 27) theme to Settings › Personalization › Themes.", installs: 88900, rating: 4.8,
     credits: "Measurements and colors from Apple's macOS 27 design kit for Figma.",
   });
