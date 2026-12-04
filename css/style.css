@@ -6000,3 +6000,6 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .fm-inforow { display: grid; grid-template-columns: 1fr 1fr 110px 28px; gap: 6px; align-items: center; }
 .fm-inforow input, .fm-inforow select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; font-size: .85rem; min-width: 0; }
 @media (max-width: 520px) { .svl-field { grid-template-columns: 80px 1fr; gap: .6rem; } .fm-inforow { grid-template-columns: 1fr 1fr; } }
+.cop-m365 .cop-topbar .cop-claude { background: transparent; border: 1px solid #e2e2e2; color: #555; border-radius: 6px; padding: 5px 11px; font-size: .8rem; cursor: pointer; }
+.cop-m365 .cop-topbar .cop-claude:hover { background: #f2f2f2; }
+.cop-m365 .cop-topbar .cop-claude.on { border-color: #d97757; color: #b4532f; background: #fdf3ee; font-weight: 600; }

@@ -13,6 +13,12 @@
   const IMAGE_MODEL = "google/nano-banana-2";
   const activeKey = () => S().copilot.apiKey || window.AIML_KEY;
   const activeModel = () => DEFAULT_MODEL;
+  // Claude (via the site's Cloudflare Worker, which holds the key as a secret). The Worker only
+  // answers with the right passcode, which is typed once per device and kept in this browser.
+  const CLAUDE_URL = "https://claude-proxy.cgrodsky.workers.dev";
+  const PASS_KEY = "w12.claudePass";
+  const claudePass = () => { try { return localStorage.getItem(PASS_KEY) || ""; } catch (e) { return ""; } };
+  const setClaudePass = (v) => { try { v ? localStorage.setItem(PASS_KEY, v) : localStorage.removeItem(PASS_KEY); } catch (e) {} };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   const LOGO = (cls) => `<div class="${cls}"><div class="ring"></div><div class="dot"></div></div>`;
@@ -176,7 +182,7 @@
               <svg class="mute" xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" style="opacity:.35"></path><line x1="3" y1="21" x2="21" y2="3" stroke="currentColor" stroke-width="2"/></svg>
               <svg class="voice" xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"></path></svg>
             </label>
-            <button class="clear">Clear</button><button class="setkey">API key</button></div>
+            <button class="cop-claude ${claudePass() ? "on" : ""}" title="Use Claude for answers">${claudePass() ? "✓ Claude" : "Connect Claude"}</button><button class="clear">Clear</button><button class="setkey">API key</button></div>
           <div class="cop-msgs"></div>
           <div class="cop-prompt" data-empty="true">
             <div class="cop-files"></div>
@@ -224,7 +230,7 @@
     function updateUsage() {
       const p = planCfg(), u = usage();
       const left = p.msgs === Infinity ? "Unlimited" : Math.max(0, p.msgs - u.messages) + " left";
-      usageEl.textContent = p.name + " · " + left;
+      usageEl.textContent = p.name + " · " + left + (claudePass() ? " · Claude" : "");
     }
     renderConvos();
     const ta = body.querySelector("textarea");
@@ -233,6 +239,7 @@
     const speakToggle = body.querySelector(".spk input");
 
     body.querySelector(".setkey").onclick = () => renderKeyForm(body);
+    body.querySelector(".cop-claude").onclick = () => renderClaudeForm(body);
     body.querySelector(".clear").onclick = () => { activeConv().history = []; activeConv().title = "New chat"; State.save(); renderConvos(); paint(); };
 
     // ---- Voice mode (browser STT + AIML TTS) ----
@@ -420,7 +427,7 @@
       const wantsImage = /\b(draw|generate|create|make|design|paint)\b[\s\S]*\b(image|picture|photo|pic|wallpaper|logo|art|artwork|drawing|painting)\b/i.test(text);
       // answerAsync: coding skills first (run JS, write code, JSON, convert, explain errors), then the Q&A packs
       const local = (!images.length && !wantsImage && window.Brain && text) ? await (Brain.answerAsync ? Brain.answerAsync(text) : Brain.answer(text)) : null;
-      const free = !!(local && local.confident);
+      const free = !!(local && local.confident) && !claudePass();
       if (!free && u.messages >= p.msgs) {
         if (local) { /* out of online messages: still answer from the brain */ }
         else { showLimit(body, "You've used all " + p.msgs + " messages today on " + p.name + ". Upgrade for more."); return; }
@@ -555,7 +562,51 @@ If the user asks you to create, generate, draw, make, or design an image, pictur
 Write that description in English for best results. When the user sends you an image, look at it and answer their question about it normally.`;
   }
 
+  // Anthropic message format: text + base64 image blocks; must start with a user turn.
+  function claudeMessages(history) {
+    const out = [];
+    history.slice(-20).forEach((m) => {
+      if (m.role !== "user" && m.role !== "assistant") return;
+      if (m.role === "user" && m.images && m.images.length) {
+        const parts = [];
+        m.images.forEach((u) => {
+          const mm = /^data:(image\/(?:png|jpeg|gif|webp));base64,(.+)$/.exec(u || "");
+          if (mm) parts.push({ type: "image", source: { type: "base64", media_type: mm[1], data: mm[2] } });
+        });
+        parts.push({ type: "text", text: m.content || "What's in this image?" });
+        out.push({ role: "user", content: parts });
+      } else {
+        const t = String(m.content || (m.image ? "[generated an image]" : "")).trim();
+        if (t) out.push({ role: m.role, content: t });
+      }
+    });
+    while (out.length && out[0].role !== "user") out.shift();
+    return out;
+  }
+  async function callClaude(history) {
+    const res = await fetch(CLAUDE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-site-passcode": claudePass() },
+      body: JSON.stringify({ system: systemPrompt(), messages: claudeMessages(history), max_tokens: 1024 }),
+    });
+    if (!res.ok) {
+      let detail = "Claude: HTTP " + res.status;
+      try { const j = await res.json(); detail += " — " + ((j.error && (j.error.message || j.error)) || JSON.stringify(j)); } catch (e) {}
+      const err = new Error(detail); err.status = res.status; throw err;
+    }
+    const data = await res.json();
+    const t = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    return t || "(no response)";
+  }
+
   async function callApi(history) {
+    if (claudePass()) {
+      try { return await callClaude(history); }
+      catch (e) {
+        if (e.status === 401) { setClaudePass(""); throw new Error("The Claude passcode was wrong, so Claude was disconnected on this device. Tap Connect Claude to try again."); }
+        throw e;
+      }
+    }
     const model = activeModel();
     // phi-2 (and other base models) use /v1/completions with a flat prompt.
     // Chat-tuned models use /v1/chat/completions with a messages array.
@@ -617,6 +668,37 @@ Write that description in English for best results. When the user sends you an i
       S().copilot.apiKey = keyInput.value.trim();
       State.save();
       render(body);
+    };
+  }
+
+  function renderClaudeForm(body) {
+    const on = !!claudePass();
+    body.innerHTML = `<div class="cop"><div class="cop-keyform">
+      ${LOGO("cop-logo big-logo")}
+      <h2 style="margin:.4rem 0">${on ? "Claude is connected" : "Connect Claude"}</h2>
+      <p class="muted">Copilot answers with Claude (the fastest, lowest-cost model). Enter the site passcode once on this device. The Claude key itself stays secret on the server.</p>
+      ${on ? "" : `<input type="password" placeholder="Passcode" autocomplete="off" autocapitalize="off" spellcheck="false">`}
+      <button class="pill-btn cop-cl-go" style="width:100%">${on ? "Disconnect Claude on this device" : "Connect"}</button>
+      <button class="pill-btn cop-cl-back" style="width:100%;margin-top:8px;background:transparent;color:inherit;border:1px solid #ccc">Back to chat</button>
+      <p class="muted cop-cl-msg" style="font-size:.8rem;margin-top:12px;min-height:1.2em"></p>
+    </div></div>`;
+    const msg = body.querySelector(".cop-cl-msg"), go = body.querySelector(".cop-cl-go"), inp = body.querySelector("input");
+    body.querySelector(".cop-cl-back").onclick = () => render(body);
+    if (inp) { inp.focus(); inp.onkeydown = (e) => { if (e.key === "Enter") go.click(); }; }
+    go.onclick = async () => {
+      if (on) { setClaudePass(""); return render(body); }
+      const v = (inp.value || "").trim();
+      if (!v) { msg.textContent = "Type the passcode first."; return; }
+      go.disabled = true; msg.textContent = "Checking…";
+      try {
+        const r = await fetch(CLAUDE_URL, { method: "POST", headers: { "Content-Type": "application/json", "x-site-passcode": v },
+          body: JSON.stringify({ max_tokens: 16, messages: [{ role: "user", content: "Reply with: ok" }] }) });
+        if (r.status === 401) { msg.textContent = "That passcode isn't right."; go.disabled = false; return; }
+        if (!r.ok) { let d = "HTTP " + r.status; try { const j = await r.json(); d += " — " + ((j.error && (j.error.message || j.error)) || ""); } catch (e) {} msg.textContent = "Couldn't reach Claude (" + d + ")."; go.disabled = false; return; }
+        setClaudePass(v);
+        if (window.Notify) Notify.show({ icon: LOGO("cop-logo"), title: "Copilot", body: "Claude is connected on this device." });
+        render(body);
+      } catch (e) { msg.textContent = "Couldn't reach Claude. Check your internet connection."; go.disabled = false; }
     };
   }
 
