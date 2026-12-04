@@ -1,25 +1,52 @@
-/* Auto Clicker (OP). ac- prefix. */
-.ac-win { padding: 18px; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text, #1b1b1f); display: flex; flex-direction: column; gap: 12px; height: 100%; box-sizing: border-box; }
-.ac-title { font-size: 18px; font-weight: 700; }
-.ac-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; }
-.ac-row input {
-  width: 96px; height: 34px; border-radius: 7px; border: 1px solid var(--border, #d0d0d7);
-  background: var(--bg-elev, #fff); color: inherit; padding: 0 10px; font-size: 14px; text-align: right;
-}
-.ac-presets { display: flex; gap: 6px; flex-wrap: wrap; }
-.ac-presets button {
-  flex: 1 1 auto; min-width: 48px; height: 32px; border-radius: 7px; border: 1px solid var(--border, #d0d0d7);
-  background: var(--bg-elev, #f3f3f6); color: inherit; cursor: pointer; font-size: 13px; font-weight: 600;
-}
-.ac-presets button:hover { background: var(--window-bg, #e8e8ee); }
-.ac-start {
-  height: 46px; border: 0; border-radius: 9px; cursor: pointer; font-size: 16px; font-weight: 700; color: #fff;
-  background: linear-gradient(#2d8cff, #1f6feb); box-shadow: 0 3px 0 #1657c0; margin-top: 2px;
-}
-.ac-start:active { transform: translateY(2px); box-shadow: 0 1px 0 #1657c0; }
-.ac-start.ac-on { background: linear-gradient(#ff5a5a, #e23b3b); box-shadow: 0 3px 0 #b02626; }
-.ac-count { text-align: center; font-size: 13px; color: var(--text-dim, #6b6b76); }
-.ac-help { font-size: 12px; line-height: 1.5; color: var(--text-dim, #6b6b76); background: var(--bg-elev, #f5f5f8); border-radius: 8px; padding: 10px 12px; }
+/* Auto Clicker — the OP Auto Clicker 3.0 window: classic Windows form, group boxes, grey buttons. */
+.ac-win { --ac-bg: #f0f0f0; --ac-line: #dcdcdc; --ac-btn: #e1e1e1; --ac-btn-b: #adadad; --ac-text: #000; --ac-field: #fff;
+  box-sizing: border-box; min-height: 100%; padding: 10px 12px 12px; background: var(--ac-bg); color: var(--ac-text);
+  font: 13px/1.25 "Segoe UI", Tahoma, system-ui, sans-serif; display: flex; flex-direction: column; gap: 8px; }
+body.dark .ac-win { --ac-bg: #2b2b2b; --ac-line: #4a4a4a; --ac-btn: #3a3a3a; --ac-btn-b: #5c5c5c; --ac-text: #f0f0f0; --ac-field: #1f1f1f; }
+.ac-g { margin: 0; padding: 6px 10px 10px; border: 1px solid var(--ac-line); border-radius: 0; min-width: 0; }
+.ac-g legend { padding: 0 3px; font-size: 13px; }
+.ac-g:disabled { opacity: .75; }
+.ac-win input[type=number], .ac-win select { box-sizing: border-box; height: 24px; border: 1px solid #7a7a7a; border-radius: 0; background: var(--ac-field); color: var(--ac-text); font: inherit; padding: 0 4px; }
+.ac-win input[type=number] { text-align: right; -moz-appearance: textfield; }
+.ac-win input[type=number]::-webkit-inner-spin-button, .ac-win input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ac-win select { background: #e5e5e5; border-color: #acacac; min-width: 92px; }
+body.dark .ac-win select { background: #3a3a3a; }
+.ac-win input:focus-visible, .ac-win select:focus-visible, .ac-win button:focus-visible { outline: 1px dotted var(--ac-text); outline-offset: 1px; }
+.ac-iv { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ac-iv span { margin-right: 6px; }
+.ac-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ac-l { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.ac-l > span:first-child { min-width: 84px; }
+.ac-r { display: inline-flex; align-items: center; gap: 4px; cursor: default; margin-top: 6px; }
+.ac-r input, .ac-cp > input[type=radio] { margin: 0; accent-color: #333; }
+.ac-spin { display: inline-flex; align-items: stretch; }
+.ac-spin .ac-times { width: 52px; }
+.ac-spin-b { display: flex; flex-direction: column; }
+.ac-spin-b button { all: unset; width: 16px; height: 11px; font-size: 7px; line-height: 11px; text-align: center; border: 1px solid #acacac; border-left: 0; background: var(--ac-btn); color: var(--ac-text); cursor: default; }
+.ac-spin-b button:active { background: #cce4f7; }
+.ac-cp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.ac-cp .ac-r { margin-top: 0; }
+.ac-grow { flex: 1; }
+.ac-xy { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.ac-pick, .ac-bigbtn, .ac-smbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  background: var(--ac-btn); border: 1px solid var(--ac-btn-b); color: var(--ac-text); cursor: default; touch-action: manipulation; }
+.ac-pick { height: 30px; padding: 0 14px; }
+.ac-pick:hover, .ac-bigbtn:hover:not(:disabled), .ac-smbtn:hover:not(:disabled) { background: #e5f1fb; border-color: #0078d7; }
+body.dark .ac-pick:hover, body.dark .ac-bigbtn:hover:not(:disabled), body.dark .ac-smbtn:hover:not(:disabled) { background: #2a3f52; }
+.ac-pick:active, .ac-bigbtn:active:not(:disabled), .ac-smbtn:active:not(:disabled) { background: #cce4f7; border-color: #005499; }
+.ac-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 4px; }
+.ac-bigbtn { height: 44px; padding: 0 10px; font-size: 13px; }
+.ac-bigbtn:disabled, .ac-smbtn:disabled { color: #8d8d8d; background: #cccccc; border-color: #bfbfbf; }
+body.dark .ac-bigbtn:disabled, body.dark .ac-smbtn:disabled { background: #333; border-color: #444; color: #777; }
+.ac-sub { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--ac-line); }
+.ac-sub[hidden] { display: none; }
+.ac-sub .ac-l { margin: 0; }
+.ac-smbtn { height: 28px; padding: 0 12px; }
+.ac-smbtn.ac-recording { color: #c42b1c; border-color: #c42b1c; }
+.ac-rec-n { color: #666; font-size: 12px; } body.dark .ac-rec-n { color: #aaa; }
+.ac-status { font-size: 12px; color: #555; } body.dark .ac-status { color: #aaa; }
+@media (max-width: 460px) { .ac-two { grid-template-columns: 1fr; } }
+.ac-badge-ic { display: inline-flex; width: 16px; height: 16px; background: #fff; border-radius: 4px; padding: 1px; }
 
 .ac-badge {
   position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2147483400;
@@ -31,15 +58,6 @@
 .ac-badge b { color: #ffd34d; font-size: 14px; }
 @keyframes acPulse { 0%, 100% { box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 0 rgba(255, 90, 90, .5); } 50% { box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 6px rgba(255, 90, 90, 0); } }
 
-body.dark .ac-help, .dark .ac-help { background: rgba(255, 255, 255, .06); }
-
-/* fixed click point + targeting (added) */
-.ac-point { display: flex; align-items: center; gap: 12px; }
-.ac-setpoint { height: 36px; padding: 0 14px; border-radius: 7px; border: 1px solid var(--border, #d0d0d7); background: var(--bg-elev, #f3f3f6); color: inherit; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.ac-setpoint:hover:not(:disabled) { background: var(--window-bg, #e8e8ee); }
-.ac-setpoint:disabled { opacity: .5; cursor: not-allowed; }
-.ac-target { font-size: 12px; color: var(--text-dim, #6b6b76); }
-.ac-followrow { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 
 /* the inverted click-point cursor marker */
 .ac-marker { position: fixed; z-index: 2147483350; pointer-events: none; transform: translate(-3px, -2px); mix-blend-mode: difference; }
