@@ -3,6 +3,10 @@
  * The API key lives ONLY in Cloudflare as a secret named ANTHROPIC_API_KEY (Worker > Settings >
  * Variables and Secrets > Add > type "Secret"). It is never in this file, the website or GitHub.
  *
+ * Passcode: add a second secret named SITE_PASSCODE. The site sends it in the "x-site-passcode"
+ * header (typed once per device in the sim); requests without the right passcode are refused, so
+ * other visitors to the site can't use the key.
+ *
  * What it allows (everything else is refused or stripped):
  *   - POST only, JSON body up to 32 KB, from the site's own origin (browser CORS).
  *   - Model is always Claude Haiku 5.5 (claude-haiku-5-5), the cheapest model, whatever is asked.
@@ -21,10 +25,17 @@ function cors(origin) {
   return {
     "Access-Control-Allow-Origin": ok ? origin : ALLOWED_ORIGINS[0],
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "content-type",
+    "Access-Control-Allow-Headers": "content-type, x-site-passcode",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
+}
+// Compare without leaking how many characters matched.
+function safeEqual(a, b) {
+  const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b));
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0);
+  return diff === 0;
 }
 const json = (status, obj, origin) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", ...cors(origin) } });
@@ -36,6 +47,8 @@ export default {
     if (request.method !== "POST") return json(405, { error: "POST only" }, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json(403, { error: "Not allowed from this site" }, origin);
     if (!env.ANTHROPIC_API_KEY) return json(500, { error: "The ANTHROPIC_API_KEY secret is not set on this Worker" }, origin);
+    if (!env.SITE_PASSCODE) return json(500, { error: "The SITE_PASSCODE secret is not set on this Worker" }, origin);
+    if (!safeEqual(request.headers.get("x-site-passcode") || "", env.SITE_PASSCODE)) return json(401, { error: "Wrong passcode" }, origin);
 
     const raw = await request.text();
     if (raw.length > MAX_BODY) return json(413, { error: "Request too large" }, origin);
