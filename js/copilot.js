@@ -13,12 +13,10 @@
   const IMAGE_MODEL = "google/nano-banana-2";
   const activeKey = () => S().copilot.apiKey || window.AIML_KEY;
   const activeModel = () => DEFAULT_MODEL;
-  // Claude (via the site's Cloudflare Worker, which holds the key as a secret). The Worker only
-  // answers with the right passcode, which is typed once per device and kept in this browser.
+  // Claude is built in: Copilot calls the site's Cloudflare Worker, which holds the Claude key as a
+  // secret (the key is never in this code or the browser). Works on every device, nothing to set up.
   const CLAUDE_URL = "https://claude-proxy.cgrodsky.workers.dev";
-  const PASS_KEY = "w12.claudePass";
-  const claudePass = () => { try { return localStorage.getItem(PASS_KEY) || ""; } catch (e) { return ""; } };
-  const setClaudePass = (v) => { try { v ? localStorage.setItem(PASS_KEY, v) : localStorage.removeItem(PASS_KEY); } catch (e) {} };
+  try { localStorage.removeItem("w12.claudePass"); } catch (e) {}
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   const LOGO = (cls) => `<div class="${cls}"><div class="ring"></div><div class="dot"></div></div>`;
@@ -122,7 +120,7 @@
 
   // ---- Plans & usage limits (fake money) ----
   const PLANS = {
-    basic: { id: "basic", name: "Basic", price: 0, msgs: 15, attach: 1, images: 0, blurb: "Everyday help" },
+    basic: { id: "basic", name: "Basic", price: 0, msgs: 30, attach: 1, images: 5, blurb: "Everyday help" },
     plus: { id: "plus", name: "Copilot+", price: 4.99, msgs: 150, attach: 3, images: 3, blurb: "More of everything" },
     advanced: { id: "advanced", name: "Advanced", price: 9.99, msgs: Infinity, attach: Infinity, images: 5, blurb: "Unlimited chats" },
   };
@@ -182,7 +180,7 @@
               <svg class="mute" xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" style="opacity:.35"></path><line x1="3" y1="21" x2="21" y2="3" stroke="currentColor" stroke-width="2"/></svg>
               <svg class="voice" xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"></path></svg>
             </label>
-            <button class="cop-claude ${claudePass() ? "on" : ""}" title="Use Claude for answers">${claudePass() ? "✓ Claude" : "Connect Claude"}</button><button class="clear">Clear</button><button class="setkey">API key</button></div>
+            <button class="clear">Clear</button><button class="setkey">API key</button></div>
           <div class="cop-msgs"></div>
           <div class="cop-prompt" data-empty="true">
             <div class="cop-files"></div>
@@ -230,7 +228,7 @@
     function updateUsage() {
       const p = planCfg(), u = usage();
       const left = p.msgs === Infinity ? "Unlimited" : Math.max(0, p.msgs - u.messages) + " left";
-      usageEl.textContent = p.name + " · " + left + (claudePass() ? " · Claude" : "");
+      usageEl.textContent = p.name + " · " + left;
     }
     renderConvos();
     const ta = body.querySelector("textarea");
@@ -239,7 +237,6 @@
     const speakToggle = body.querySelector(".spk input");
 
     body.querySelector(".setkey").onclick = () => renderKeyForm(body);
-    body.querySelector(".cop-claude").onclick = () => renderClaudeForm(body);
     body.querySelector(".clear").onclick = () => { activeConv().history = []; activeConv().title = "New chat"; State.save(); renderConvos(); paint(); };
 
     // ---- Voice mode (browser STT + AIML TTS) ----
@@ -278,7 +275,10 @@
     }
 
     async function generateImage(prompt) {
+      const ctl = window.AbortController ? new AbortController() : null;
+      const t = ctl ? setTimeout(() => ctl.abort(), 25000) : 0;
       const r = await fetch(IMAGES_URL, {
+        signal: ctl ? ctl.signal : undefined,
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + activeKey() },
         body: JSON.stringify({ model: IMAGE_MODEL, prompt }),
@@ -287,6 +287,7 @@
       const j = await r.json();
       const url = j.images?.[0]?.url || j.data?.[0]?.url || j.image?.url || j.url ||
         (j.data?.[0]?.b64_json ? "data:image/png;base64," + j.data[0].b64_json : null);
+      clearTimeout(t);
       if (!url) throw new Error("No image in response.");
       return url;
     }
@@ -427,7 +428,7 @@
       const wantsImage = /\b(draw|generate|create|make|design|paint)\b[\s\S]*\b(image|picture|photo|pic|wallpaper|logo|art|artwork|drawing|painting)\b/i.test(text);
       // answerAsync: coding skills first (run JS, write code, JSON, convert, explain errors), then the Q&A packs
       const local = (!images.length && !wantsImage && window.Brain && text) ? await (Brain.answerAsync ? Brain.answerAsync(text) : Brain.answer(text)) : null;
-      const free = !!(local && local.confident) && !claudePass();
+      const free = false; // Claude answers everything; the built-in brain is the offline fallback
       if (!free && u.messages >= p.msgs) {
         if (local) { /* out of online messages: still answer from the brain */ }
         else { showLimit(body, "You've used all " + p.msgs + " messages today on " + p.name + ". Upgrade for more."); return; }
@@ -484,15 +485,18 @@
             try {
               let url;
               try { url = await generateImage(imgPrompt); }
-              catch (e) { if (window.AIArt) url = AIArt.generate(imgPrompt); else throw e; }
+              catch (e) {
+                try { url = await claudeDraw(imgPrompt); }
+                catch (e2) { if (window.AIArt) url = AIArt.generate(imgPrompt); else throw e2; }
+              }
               gen.remove();
               uu.images++; State.save(); updateUsage();
-              const am = { role: "assistant", content: caption || `Here's "${imgPrompt}".`, image: url };
+              const am = { role: "assistant", content: caption || "Here's your picture.", image: url };
               conv.history.push(am); State.save(); addBubble(am);
             } catch (e) {
               gen.remove();
               const am = window.AIArt
-                ? { role: "assistant", content: caption || `Here's "${imgPrompt}".`, image: AIArt.generate(imgPrompt) }
+                ? { role: "assistant", content: caption || "Here's your picture.", image: AIArt.generate(imgPrompt) }
                 : { role: "assistant", content: "I couldn't create that image.\n\n" + (e.message || e) };
               conv.history.push(am); State.save(); addBubble(am);
             }
@@ -559,7 +563,9 @@
 
 If the user asks you to create, generate, draw, make, or design an image, picture, photo, wallpaper, logo, or artwork, do NOT describe it in words. Instead reply with exactly one line in this format and nothing else:
 [[IMAGE: a vivid, detailed description of the image to generate]]
-Write that description in English for best results. When the user sends you an image, look at it and answer their question about it normally.`;
+Write that description in English for best results. When the user sends you an image, look at it and answer their question about it normally.
+
+When the user asks for code (a program, script, web page, game, function, fix or explanation), write complete, working code in fenced code blocks with the language name (for example \`\`\`html or \`\`\`python), then a short explanation of how to use it. Keep answers clear and well organised; use short paragraphs and bullet points.`;
   }
 
   // Anthropic message format: text + base64 image blocks; must start with a user turn.
@@ -583,12 +589,32 @@ Write that description in English for best results. When the user sends you an i
     while (out.length && out[0].role !== "user") out.shift();
     return out;
   }
-  async function callClaude(history) {
-    const res = await fetch(CLAUDE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-site-passcode": claudePass() },
-      body: JSON.stringify({ system: systemPrompt(), messages: claudeMessages(history), max_tokens: 1024 }),
+  async function claudeRequest(payload) {
+    let res, tries = 0;
+    for (;;) {
+      res = await fetch(CLAUDE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      // busy or rate-limited: wait a moment and try once more
+      if ((res.status === 429 || res.status === 529 || res.status >= 500) && tries++ < 1) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+      return res;
+    }
+  }
+  // Claude draws a picture as SVG (shown as an image, so nothing in it can run).
+  async function claudeDraw(prompt) {
+    const res = await claudeRequest({
+      system: "You are an illustrator. Draw the requested picture as one complete, self-contained SVG: viewBox=\"0 0 768 512\", a full background, gradients and layered shapes for depth, bold colours, no text unless asked, no external images or fonts, no scripts. Reply with only the SVG markup, starting with <svg and ending with </svg>.",
+      messages: [{ role: "user", content: "Draw: " + prompt }], max_tokens: 4096,
     });
+    if (!res.ok) throw new Error("Claude: HTTP " + res.status);
+    const data = await res.json();
+    const txt = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    const m = /<svg[\s\S]*<\/svg>/i.exec(txt);
+    if (!m) throw new Error("No picture came back.");
+    let svg = m[0].replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, "");
+    if (!/xmlns=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  async function callClaude(history) {
+    const res = await claudeRequest({ system: systemPrompt(), messages: claudeMessages(history), max_tokens: 4096 });
     if (!res.ok) {
       let detail = "Claude: HTTP " + res.status;
       try { const j = await res.json(); detail += " — " + ((j.error && (j.error.message || j.error)) || JSON.stringify(j)); } catch (e) {}
@@ -600,13 +626,11 @@ Write that description in English for best results. When the user sends you an i
   }
 
   async function callApi(history) {
-    if (claudePass()) {
-      try { return await callClaude(history); }
-      catch (e) {
-        if (e.status === 401) { setClaudePass(""); throw new Error("The Claude passcode was wrong, so Claude was disconnected on this device. Tap Connect Claude to try again."); }
-        throw e;
-      }
-    }
+    // Claude first; if it can't be reached, the older online model, then (in send) the built-in brain.
+    try { return await callClaude(history); }
+    catch (e) { try { return await callAiml(history); } catch (e2) { throw e; } }
+  }
+  async function callAiml(history) {
     const model = activeModel();
     // phi-2 (and other base models) use /v1/completions with a flat prompt.
     // Chat-tuned models use /v1/chat/completions with a messages array.
@@ -668,37 +692,6 @@ Write that description in English for best results. When the user sends you an i
       S().copilot.apiKey = keyInput.value.trim();
       State.save();
       render(body);
-    };
-  }
-
-  function renderClaudeForm(body) {
-    const on = !!claudePass();
-    body.innerHTML = `<div class="cop"><div class="cop-keyform">
-      ${LOGO("cop-logo big-logo")}
-      <h2 style="margin:.4rem 0">${on ? "Claude is connected" : "Connect Claude"}</h2>
-      <p class="muted">Copilot answers with Claude (the fastest, lowest-cost model). Enter the site passcode once on this device. The Claude key itself stays secret on the server.</p>
-      ${on ? "" : `<input type="password" placeholder="Passcode" autocomplete="off" autocapitalize="off" spellcheck="false">`}
-      <button class="pill-btn cop-cl-go" style="width:100%">${on ? "Disconnect Claude on this device" : "Connect"}</button>
-      <button class="pill-btn cop-cl-back" style="width:100%;margin-top:8px;background:transparent;color:inherit;border:1px solid #ccc">Back to chat</button>
-      <p class="muted cop-cl-msg" style="font-size:.8rem;margin-top:12px;min-height:1.2em"></p>
-    </div></div>`;
-    const msg = body.querySelector(".cop-cl-msg"), go = body.querySelector(".cop-cl-go"), inp = body.querySelector("input");
-    body.querySelector(".cop-cl-back").onclick = () => render(body);
-    if (inp) { inp.focus(); inp.onkeydown = (e) => { if (e.key === "Enter") go.click(); }; }
-    go.onclick = async () => {
-      if (on) { setClaudePass(""); return render(body); }
-      const v = (inp.value || "").trim();
-      if (!v) { msg.textContent = "Type the passcode first."; return; }
-      go.disabled = true; msg.textContent = "Checking…";
-      try {
-        const r = await fetch(CLAUDE_URL, { method: "POST", headers: { "Content-Type": "application/json", "x-site-passcode": v },
-          body: JSON.stringify({ max_tokens: 16, messages: [{ role: "user", content: "Reply with: ok" }] }) });
-        if (r.status === 401) { msg.textContent = "That passcode isn't right."; go.disabled = false; return; }
-        if (!r.ok) { let d = "HTTP " + r.status; try { const j = await r.json(); d += " — " + ((j.error && (j.error.message || j.error)) || ""); } catch (e) {} msg.textContent = "Couldn't reach Claude (" + d + ")."; go.disabled = false; return; }
-        setClaudePass(v);
-        if (window.Notify) Notify.show({ icon: LOGO("cop-logo"), title: "Copilot", body: "Claude is connected on this device." });
-        render(body);
-      } catch (e) { msg.textContent = "Couldn't reach Claude. Check your internet connection."; go.disabled = false; }
     };
   }
 
