@@ -171,8 +171,14 @@ window.WhMacLook = window.WhMacLook || {
     // ${V.btnR}px radius, 13px label; dark mode: translucent grey). Game and pro-editor UIs keep their own.
     if (settings.allButtons) {
       const SEC = `:is(.w12s-btn, .cr-btn, .cn-btn, .wh-btn, .st-btn, .eg-btn, .fx-btn, .tx-btn, .fam-btn, .rc-btn, .pt-btn, .fh-btn, .rl-btn, .sv-btn,
-          .su-btn, .mss-btn, .ptz-btn, .cv-btn, .btn, .wdlg-btns button, .cop-topbar button, .bb-btn):not(${PRIMARY}):not(.w12s-btn-accent)`;
-      parts.push(`
+          .su-btn, .mss-btn, .ptz-btn, .cv-btn, .btn, .cop-topbar button, .bb-btn):not(${PRIMARY}):not(.w12s-btn-accent)`;
+      parts.push(T ? `
+      .win-body ${SEC}, .wdlg ${SEC} {
+        background: rgba(0,0,0,.08) !important; color: rgba(0,0,0,.85) !important; border: 0 !important; border-radius: 6px !important; text-shadow: none !important;
+        box-shadow: none !important; font-size: 13px !important; font-weight: 510 !important; min-height: 24px; padding-left: 16px !important; padding-right: 16px !important;
+      }
+      .win-body ${SEC}:hover, .wdlg ${SEC}:hover { background: rgba(0,0,0,.11) !important; }
+      .win-body ${SEC}:active, .wdlg ${SEC}:active { background: rgba(0,0,0,.16) !important; }` : `
       .win-body ${SEC}, .wdlg ${SEC} {
         background: #fff !important; color: rgba(0,0,0,.85) !important; border: 0 !important; border-radius: ${V.btnR}px !important; text-shadow: none !important;
         box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 .5px 1.5px rgba(0,0,0,.14) !important; font-size: 13px !important; min-height: 22px;
@@ -182,6 +188,59 @@ window.WhMacLook = window.WhMacLook || {
       .win-body ${SEC}:focus-visible, .wdlg ${SEC}:focus-visible { outline: 3px solid rgba(0,122,255,.5) !important; outline-offset: 0; }
       body.dark .win-body ${SEC}, body.dark .wdlg ${SEC} { background: rgba(255,255,255,.18) !important; color: #fff !important; box-shadow: inset 0 .5px 0 rgba(255,255,255,.12), 0 .5px 1px rgba(0,0,0,.4) !important; }
       body.dark .win-body ${SEC}:hover, body.dark .wdlg ${SEC}:hover { background: rgba(255,255,255,.24) !important; }
+      `);
+    }
+    // Theme kits: alerts, notifications, fields, progress bars and pointers from the owner's Figma
+    // (macOS 27 kit: Alert, Notification, Combo Box, Stepper, Linear progress, Pointers).
+    if (settings.kitExtras) {
+      const GLASS = T ? "rgba(246,246,246,.72)" : "rgba(246,246,246,.86)", GLASS_D = "rgba(40,40,42,.72)";
+      const RIM = "1.25px 0 0 -.75px #dbdbdb, -1.25px 0 0 -.75px #dbdbdb, 0 0 0 .5px #dbdbdb";
+      const CUR = (n, x, y, f) => `url("assets/mac/cursors/${n}.svg") ${x} ${y}, ${f}`;
+      parts.push(`
+      /* Alert: ${T ? "34px glass card, 13px bold title, 11px message, stacked 28px pill buttons" : "classic 10px sheet"} */
+      .wdlg { width: min(${T ? 260 : 300}px, 100%) !important; padding: 20px 16px 16px !important; border: 0 !important; border-radius: ${T ? 34 : 10}px !important; text-align: center;
+        background: ${GLASS} !important; -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
+        box-shadow: ${RIM}, 0 18px 48px rgba(0,0,0,.25) !important; color: rgba(0,0,0,.85) !important;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+      body.dark .wdlg { background: ${GLASS_D} !important; color: rgba(255,255,255,.88) !important; box-shadow: 0 0 0 .5px rgba(255,255,255,.16), 0 18px 48px rgba(0,0,0,.5) !important; }
+      .wdlg-ov { background: rgba(0,0,0,.18) !important; }
+      .wdlg-title { font-size: 13px !important; line-height: 16px; font-weight: 700 !important; margin: 0 6px 10px !important; }
+      .wdlg-msg { font-size: 11px !important; line-height: 14px; color: inherit !important; opacity: .85; margin: 0 6px 14px !important; }
+      .wdlg-in { height: 24px; padding: 0 8px !important; border: 0 !important; border-radius: 6px !important; font-size: 13px !important; background: #fff !important; box-shadow: 0 0 0 1px rgba(0,0,0,.08) !important; }
+      .wdlg-btns { ${T ? "flex-direction: column-reverse !important; gap: 6px !important;" : "gap: 8px !important; justify-content: flex-end;"} margin-top: 14px !important; }
+      .wdlg-btns button { ${T ? "width: 100%; height: 28px; border-radius: 100px !important; min-width: 0 !important;" : "height: 22px; border-radius: 5px !important;"} padding: 0 8px !important; font-size: 13px !important; font-weight: 510 !important; }
+      .wdlg-btns button.wdlg-ok { background: ${BLUE} !important; color: #fff !important; box-shadow: none !important; outline-offset: 2px; }
+      .wdlg-btns button.wdlg-cancel { background: ${T ? "#e6e6e6" : "#fff"} !important; color: rgba(0,0,0,.85) !important; ${T ? "box-shadow: none !important;" : "box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 .5px 1.5px rgba(0,0,0,.14) !important;"} }
+      body.dark .wdlg-btns button.wdlg-cancel { background: rgba(255,255,255,.16) !important; color: #fff !important; }
+      /* Notification banner: ${T ? 20 : 12}px glass, 32px app icon, 13px bold title + 13px message */
+      .notif { border-radius: ${T ? 20 : 12}px !important; padding: 12px 14px 12px 10px !important; gap: 8px !important; border: 0 !important; width: min(344px, calc(100vw - 24px)) !important; box-sizing: border-box;
+        background: ${GLASS} !important; -webkit-backdrop-filter: blur(30px) saturate(1.8) !important; backdrop-filter: blur(30px) saturate(1.8) !important;
+        box-shadow: ${RIM}, 0 8px 48px rgba(0,0,0,.25) !important; color: #1a1a1a !important; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+      body.whm-on #notifications { top: 36px !important; bottom: auto !important; right: 10px !important; }
+      body.dark .notif { background: ${GLASS_D} !important; color: #f2f2f2 !important; box-shadow: 0 0 0 .5px rgba(255,255,255,.16), 0 8px 48px rgba(0,0,0,.45) !important; }
+      .notif .nic { width: 32px !important; height: 32px !important; padding: 0 4px; flex: 0 0 auto; }
+      .notif .nic .ico-wrap, .notif .nic img, .notif .nic svg { width: 32px !important; height: 32px !important; }
+      .notif .ntitle { font-size: 13px !important; line-height: 16px; font-weight: 700 !important; letter-spacing: -.02em; }
+      .notif .nbody { font-size: 13px !important; line-height: 16px; opacity: 1 !important; color: inherit !important; letter-spacing: -.008em; }
+      /* Fields, combo boxes, steppers: 24px, 6px radius, white with a 1px rgba(0,0,0,.08) ring; focus ring 3.5px blue at 50% */
+      .win-body :is(input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=url], input:not([type]), select):not([class*=pz-]):not(.cop-ta) {
+        min-height: 24px; border: 0 !important; border-radius: 6px !important; background-color: #fff !important; color: rgba(0,0,0,.85) !important;
+        box-shadow: 0 0 0 1px rgba(0,0,0,.08) !important; font-size: 13px; }
+      .win-body :is(input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=url], input:not([type]), select):focus-visible {
+        outline: none !important; box-shadow: 0 0 0 1px ${BLUE}, 0 0 0 3.5px rgba(0,136,255,.5) !important; caret-color: ${BLUE}; }
+      body.dark .win-body :is(input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=url], input:not([type]), select) { background-color: rgba(255,255,255,.08) !important; color: #fff !important; box-shadow: 0 0 0 1px rgba(255,255,255,.12) !important; }
+      /* Progress bar: 10px pill, track 10% label colour with a .5px stroke, ${BLUE} fill */
+      .win-body progress { -webkit-appearance: none; appearance: none; height: 10px; border: .5px solid rgba(0,0,0,.07); border-radius: 100px; background: rgba(0,0,0,.085); overflow: hidden; }
+      .win-body progress::-webkit-progress-bar { background: rgba(0,0,0,.085); border-radius: 100px; }
+      .win-body progress::-webkit-progress-value { background: ${BLUE}; border-radius: 100px; }
+      .win-body progress::-moz-progress-bar { background: ${BLUE}; border-radius: 100px; }
+      /* Pointers (mouse and trackpad only) */
+      @media (pointer: fine) {
+        html, body, #screen, .desktop, .win, .taskbar { cursor: ${CUR("arrow", 2, 1, "default")} !important; }
+        a, button, [role=button], .tb-btn, .desk-icon, label, summary, select, .whm-bar button, .whm-dock-end button { cursor: ${CUR("hand", 6, 1, "pointer")} !important; }
+        input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, [contenteditable=""], [contenteditable=true] { cursor: ${CUR("text", 5, 10, "text")} !important; }
+        body.busy, .busy, [aria-busy=true] { cursor: ${CUR("wait", 12, 12, "progress")} !important; }
+      }
       `);
     }
     if (settings.font) parts.push(`
@@ -479,6 +538,7 @@ Choose the theme to switch Windows 12 to ${o.look}:
 - every button in macOS style: main buttons get the glossy blue macOS button (from the macOS buttons mod), other buttons the white macOS push button
 - accent color ${o.accent}
 - a Mac dock in place of the taskbar, with macOS Tahoe app icons (Finder, Safari, Mail, Notes, Pages, Settings and more for the matching apps), Apps for Start, and a Downloads folder and Trash at the end; plus a Mac menu bar across the top with the app's name, app menus, Wi-Fi, battery, search and the clock
+- Mac alerts (stacked pill buttons on glass), notification banners, text fields, menus (combo boxes), number steppers, progress bars and the Mac pointers (arrow, hand, text and the spinning wait wheel)
 - a matching wallpaper, and extra pictures in **Settings › Personalization › Background** while the kit is installed (original artwork made for this kit)
 
 Pick any other theme to go back. Uninstalling the kit removes the theme too.
@@ -490,14 +550,14 @@ ${o.credits} No Apple images are included.`,
       apply(settings, ctx) {
         const P = window.Personalize;
         const SRC = "windhawk:" + o.id;
-        if (P && P.registerWallpapers) P.registerWallpapers(SRC, { title: o.theme + " pictures", list: o.walls.map((w) => ({ url: "assets/mac/walls/" + w[0] + ".jpg", thumb: "assets/mac/walls/" + w[0] + "_thumb.jpg", name: w[1] })).concat([{ url: o.wallpaper, thumb: o.thumb, name: o.theme }]) });
+        if (P && P.registerWallpapers) P.registerWallpapers(SRC, { title: o.theme + " pictures", list: [{ url: o.wallpaper, thumb: o.thumb, name: o.theme }].concat(o.walls.map((w) => { const base = w[0].includes("/") ? w[0] : "assets/mac/walls/" + w[0]; return { url: base + ".jpg", thumb: base + "_thumb.jpg", name: w[1] }; })) });
         if (P && P.registerThemes) P.registerThemes(SRC, [{ id: o.themeId, name: o.theme, sourceName: "Windhawk", mode: "light", accent: o.accent, cursor: "white", kit: o.kit, bg: { mode: "picture", wallpaper: o.wallpaper }, thumb: o.thumb }]);
         const look = ctx.css("");
         const active = () => !!(window.State && State.data && State.data.desktop && State.data.desktop.themeKit === o.kit);
         let shell = null;
         const sync = () => {
           const on = active();
-          look.update(on ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, uiverse: true, allButtons: true, font: false }) : "");
+          look.update(on ? window.WhMacLook.css({ style: o.style, traffic: true, windows: true, menus: true, controls: true, buttons: true, uiverse: true, allButtons: true, kitExtras: true, font: false }) : "");
           if (on && !shell && window.WhMacShell) shell = window.WhMacShell.start(ctx, { style: o.style, bar: o.style === "tahoe" ? 28 : 24 });
           else if (!on && shell) { shell(); shell = null; }
         };
@@ -524,8 +584,8 @@ ${o.credits} No Apple images are included.`,
   themeKit({
     id: "apple-theme-new", name: "New Apple theme kit", theme: "New Apple (macOS 27)", themeId: "apple-new", kit: "apple-new", style: "tahoe",
     look: "the current Liquid Glass Mac look", winNote: "16 px rounded windows and the 14 px buttons of macOS 27",
-    accent: "#0088ff", wallpaper: "assets/wall_apple_new.jpg", thumb: "assets/wall_apple_new_thumb.jpg",
-    walls: [["tahoe_day", "Day"], ["tahoe_glass", "Glass"], ["tahoe_dusk", "Dusk"], ["tahoe_night", "Night"]],
+    accent: "#0088ff", wallpaper: "assets/mac/walls/tahoe_waves.jpg", thumb: "assets/mac/walls/tahoe_waves_thumb.jpg",
+    walls: [["assets/wall_apple_new", "Liquid"], ["tahoe_day", "Day"], ["tahoe_glass", "Glass"], ["tahoe_dusk", "Dusk"], ["tahoe_night", "Night"]],
     description: "Adds a New Apple (macOS 27) theme to Settings › Personalization › Themes.", installs: 88900, rating: 4.8,
     credits: "Measurements and colors from Apple's macOS 27 design kit for Figma.",
   });
