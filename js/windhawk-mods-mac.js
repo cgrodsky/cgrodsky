@@ -347,6 +347,7 @@ window.WhMacShell = window.WhMacShell || (function () {
     moviestv: TH("appletv"), mediaplayer: TH("music"), itunes: TH("music"), powerpoint: TH("keynote"), word: TH("pages"),
     excel: TH("numbers"), store: TH("appstore"), "store__": TH("appstore"), xbox: TH("games"), gamebar: TH("games"),
     copilot: TH("siri"), settings: TH("settings"), recyclebin: TH("trash"), family: TH("contacts"), calculator: "assets/mac/calculator.png",
+    vscode: TH("vscode"), terminal: TH("terminal"), powershell: TH("terminal"),
   };
   function css(o) {
     const MB = o.bar, M = o.style === "tahoe";
