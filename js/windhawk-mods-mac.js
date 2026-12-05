@@ -486,6 +486,61 @@ window.WhMacShell = window.WhMacShell || (function () {
       body.whm-on .fx12-pop button > [data-mac]:not(.fx-pop-t)::after { font-size: 13px; opacity: .55; }
       body.whm-on .fx12-pop-sep { height: 1px !important; margin: 5px 10px !important; background: rgba(0,0,0,.12) !important; }
 
+      /* ---------- App Store: the Microsoft Store in the Mac App Store layout ---------- */
+      body.whm-on .win:has(.mss) > .win-titlebar { position: absolute !important; top: 0; left: 0; width: 210px; height: 52px !important; min-height: 0 !important; z-index: 6;
+        background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 !important; }
+      body.whm-on .win:has(.mss) > .win-titlebar .title { visibility: hidden; }
+      body.whm-on .mss-main, body.whm-on .mss-page { background: var(--mss-layer) !important; }
+      body.whm-on .mss { --mss-bg: #fff !important; --mss-layer: #fff !important; --mss-card: #fff !important; --mss-card-h: #fafafa !important; --mss-accent: ${M ? "#0088ff" : "#007aff"}; --mss-accent-h: ${M ? "#2a98ff" : "#1a87ff"};
+        --mss-shadow: none; --mss-shadow-h: none; --mss-stroke: rgba(0,0,0,.08);
+        display: grid !important; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: 52px auto minmax(0, 1fr) auto;
+        grid-template-areas: "lights head" "search main" "rail main" "avatar main"; position: relative;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+      body.dark.whm-on .mss { --mss-bg: #1e1e1e !important; --mss-layer: #1e1e1e !important; --mss-card: #2a2a2c !important; --mss-card-h: #303032 !important; --mss-stroke: rgba(255,255,255,.08); }
+      body.whm-on .mss::before { content: ""; grid-area: 1 / 1 / 5 / 2; background: ${M ? "rgba(236,236,240,.8)" : "rgba(236,236,238,.92)"}; border-right: .5px solid var(--mss-stroke);
+        ${M ? "margin: 8px 0 8px 8px; border-radius: 18px; border-right: 0; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 2px 10px rgba(0,0,0,.08);" : ""} }
+      body.dark.whm-on .mss::before { background: ${M ? "rgba(58,58,62,.75)" : "rgba(44,44,46,.92)"}; }
+      body.whm-on .mss-top, body.whm-on .mss-shell { display: contents !important; }
+      body.whm-on .mss-back { grid-area: head; justify-self: start; align-self: center; margin-left: 10px; z-index: 1; }
+      body.whm-on .mss-brand { grid-area: head; justify-self: center; align-self: center; font-size: 13px; font-weight: 700; z-index: 1; }
+      body.whm-on .mss-brand .ico-wrap { display: none !important; }
+      body.whm-on .mss-search { grid-area: search; margin: 0 ${M ? 18 : 12}px 10px ${M ? 22 : 12}px; height: 28px; width: auto !important; max-width: none !important; border-radius: 8px !important; border: 0 !important;
+        background: rgba(0,0,0,.06) !important; box-shadow: none !important; z-index: 1; font-size: 13px; }
+      body.dark.whm-on .mss-search { background: rgba(255,255,255,.1) !important; }
+      body.whm-on .mss-search input { font-size: 13px !important; }
+      body.whm-on .mss-rail { grid-area: rail; width: auto !important; align-items: stretch !important; padding: 0 ${M ? 18 : 10}px 0 ${M ? 18 : 10}px !important; gap: 1px !important; z-index: 1; overflow-y: auto; }
+      body.whm-on .mss-nav { width: auto !important; min-height: 32px !important; flex-direction: row !important; justify-content: flex-start !important; gap: 8px !important; padding: 0 10px !important; border-radius: 7px !important; box-shadow: none !important; }
+      body.whm-on .mss-nav span { font-size: 13px !important; color: var(--mss-text) !important; font-weight: 400 !important; text-align: left; }
+      body.whm-on .mss-nav span[data-mac] { font-size: 0 !important; }
+      body.whm-on .mss-nav svg { width: 17px !important; height: 17px !important; color: var(--mss-accent) !important; flex: none; }
+      body.whm-on .mss-nav.on { background: rgba(0,0,0,.09) !important; } body.dark.whm-on .mss-nav.on { background: rgba(255,255,255,.12) !important; }
+      body.whm-on .mss-nav.on::before { display: none !important; }
+      body.whm-on .mss-nav:hover:not(.on) { background: rgba(0,0,0,.045) !important; }
+      body.whm-on .mss-rail-gap { flex: 1; }
+      body.whm-on .mss-avatar { grid-area: avatar; justify-self: stretch; display: flex !important; align-items: center; gap: 9px; width: auto !important; height: auto !important; margin: 8px ${M ? 18 : 10}px ${M ? 18 : 12}px; padding: 6px 8px !important;
+        border: 0 !important; border-radius: 8px !important; background: none !important; z-index: 1; text-align: left; color: var(--mss-text); font: inherit; }
+      body.whm-on .mss-avatar:hover { background: rgba(0,0,0,.05) !important; }
+      body.whm-on .mss-avatar > :first-child { width: 28px !important; height: 28px !important; flex: none; }
+      body.whm-on .mss-avatar .whm-acct { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+      body.whm-on .mss-avatar .whm-acct b { font-size: 12px; font-weight: 600; }
+      body.whm-on .mss-avatar .whm-acct span { font-size: 11px; color: var(--mss-dim); }
+      .whm-acct { display: none; } body.whm-on .whm-acct { display: flex; }
+      body.whm-on .mss-main { grid-area: main; grid-row: 2 / 5; border: 0 !important; border-radius: 0 !important; border-top: .5px solid var(--mss-stroke) !important; }
+      body.whm-on .mss-page { padding: 18px 34px 36px; }
+      /* cards: flat, hairline separators; buttons: grey pills with blue caps text (GET / price / OPEN) */
+      body.whm-on .mss-card { box-shadow: none !important; border: 0 !important; border-radius: 12px !important; background: transparent !important; }
+      body.whm-on .mss-card:hover { background: rgba(0,0,0,.04) !important; transform: none !important; }
+      body.whm-on .mss-promo, body.whm-on .mss-hero, body.whm-on .mss-slide { border-radius: 14px !important; }
+      body.whm-on .mss-btn { height: 28px !important; min-width: 64px !important; padding: 0 14px !important; border-radius: 100px !important; border: 0 !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: .02em; text-transform: uppercase; }
+      body.whm-on .mss-btn-primary, body.whm-on .mss-btn-sub, body.whm-on .mss-btn-light { background: ${M ? "rgba(0,0,0,.06)" : "#ececf1"} !important; color: var(--mss-accent) !important; }
+      body.dark.whm-on .mss-btn-primary, body.dark.whm-on .mss-btn-sub, body.dark.whm-on .mss-btn-light { background: rgba(255,255,255,.12) !important; }
+      body.whm-on .mss-btn-primary:hover:not(:disabled), body.whm-on .mss-btn-sub:hover, body.whm-on .mss-btn-light:hover { background: ${M ? "rgba(0,0,0,.1)" : "#e2e2e8"} !important; }
+      body.whm-on .mss-act-big .mss-btn { min-width: 90px !important; height: 30px !important; }
+      body.whm-on .mss-btn-danger { background: rgba(255,59,48,.12) !important; color: #ff3b30 !important; }
+      body.whm-on .mss-card-price { color: var(--mss-accent); font-weight: 700; text-transform: uppercase; font-size: 11px; }
+      body.whm-on :is(.mss-sec, .mss-row-h) h2, body.whm-on .mss-row-h { font-weight: 700; }
+      body.whm-on .mss-see { color: var(--mss-accent) !important; }
+
       /* ---------- Launchpad ---------- */
       .whm-lp { position: fixed; inset: 0; z-index: 9350; display: flex; flex-direction: column; align-items: center; color: #fff;
         background: rgba(20,20,30,.18); -webkit-backdrop-filter: blur(40px) saturate(1.5) brightness(.95); backdrop-filter: blur(40px) saturate(1.5) brightness(.95);
@@ -649,8 +704,24 @@ window.WhMacShell = window.WhMacShell || (function () {
       const k = btn.lastElementChild;
       if (k && k !== t && !k.classList.contains("fx-pop-ic") && /^(ctrl|alt|shift|enter|del|delete|f\d+)\b/i.test(k.textContent.trim()) && !k.children.length) setMac(k, macKeys(k.textContent.trim()));
     });
+    const STORE_NAV = { home: "Discover", apps: "Apps", gaming: "Arcade", "movies & tv": "TV", library: "Updates", help: "Help" };
+    const decorateStores = () => document.querySelectorAll(".mss").forEach((root) => {
+      root.querySelectorAll(".mss-nav > span").forEach((sp) => { if (sp.hasAttribute("data-mac")) return; const t = STORE_NAV[sp.textContent.trim().toLowerCase()]; if (t) setMac(sp, t); });
+      const on = root.querySelector(".mss-nav.on > span"), brand = root.querySelector(".mss-brand > span:last-child");
+      if (brand) setMac(brand, on ? (on.getAttribute("data-mac") || on.textContent.trim()) : "App Store");
+      const si = root.querySelector(".mss-search input");
+      if (si && si.placeholder !== "Search") { si.dataset.whmPh = si.placeholder; si.placeholder = "Search"; }
+      const av = root.querySelector(".mss-avatar");
+      if (av) {
+        let acct = av.querySelector(".whm-acct");
+        if (!acct) { acct = document.createElement("span"); acct.className = "whm-acct"; acct.innerHTML = "<b></b><span></span>"; av.appendChild(acct); }
+        const D = window.State && State.data || {}, nm = (D.profile && D.profile.username) || "User", bal = D.bank && typeof D.bank.balance === "number" ? "$" + D.bank.balance.toFixed(2) : "";
+        if (acct.firstChild.textContent !== nm) acct.firstChild.textContent = nm;
+        if (acct.lastChild.textContent !== bal) acct.lastChild.textContent = bal;
+      }
+    });
     const scanFinders = () => {
-      decorateMenus();
+      decorateMenus(); decorateStores();
       document.querySelectorAll(".fx12").forEach((root) => {
         if (finderObs.has(root)) return;
         let q = 0;
@@ -667,7 +738,9 @@ window.WhMacShell = window.WhMacShell || (function () {
       winObs.disconnect(); finderObs.forEach((mo) => mo.disconnect()); finderObs.clear();
       document.querySelectorAll(".whm-sf").forEach((n) => n.remove());
       document.querySelectorAll(".whm-orig").forEach((n) => n.classList.remove("whm-orig"));
-      document.querySelectorAll(".fx12 [data-mac], .fx12-pop [data-mac]").forEach((n) => n.removeAttribute("data-mac"));
+      document.querySelectorAll(".fx12 [data-mac], .fx12-pop [data-mac], .mss [data-mac]").forEach((n) => n.removeAttribute("data-mac"));
+      document.querySelectorAll(".whm-acct").forEach((n) => n.remove());
+      document.querySelectorAll(".mss-search input[data-whm-ph]").forEach((n) => { n.placeholder = n.dataset.whmPh; delete n.dataset.whmPh; });
       document.querySelectorAll(".fx12 [data-mk], .fx12 [data-mh]").forEach((n) => { delete n.dataset.mk; delete n.dataset.mh; });
     };
 
@@ -796,7 +869,7 @@ window.WhMacShell = window.WhMacShell || (function () {
       const names = [...document.querySelectorAll(".taskbar .tb-apps > .tb-btn[data-app]")].map((b) => b.getAttribute("title") || "").filter(Boolean);
       const hit = names.filter((n) => t === n || t.endsWith(" - " + n) || t.startsWith(n + " - ") || t.includes(n)).sort((a, b) => b.length - a.length)[0];
       const n = hit || (t.includes(" - ") ? t.split(" - ").pop() : t);
-      return ({ "File Explorer": "Finder", "Copilot": "Siri" })[n] || n;
+      return ({ "File Explorer": "Finder", "Copilot": "Siri", "Microsoft Store": "App Store", "Store": "App Store" })[n] || n;
     };
     const tick = () => {
       placeDockEnd();
