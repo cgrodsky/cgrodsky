@@ -8,14 +8,11 @@
   const CHAT_URL = window.AIML_BASE + "/chat/completions";
   const COMPLETIONS_URL = window.AIML_BASE + "/completions";
   const TTS_URL = window.AIML_BASE + "/tts";
-  const IMAGES_URL = window.AIML_BASE + "/images/generations";
   const DEFAULT_MODEL = "openai/gpt-4o-mini";
-  const IMAGE_MODEL = "google/nano-banana-2";
   const activeKey = () => S().copilot.apiKey || window.AIML_KEY;
   const activeModel = () => DEFAULT_MODEL;
-  // Claude is built in: Copilot calls the site's Cloudflare Worker, which holds the Claude key as a
-  // secret (the key is never in this code or the browser). Works on every device, nothing to set up.
-  const CLAUDE_URL = "https://claude-proxy.cgrodsky.workers.dev";
+  // Claude is built in (ClaudeAI in aiml.js): the site's own servers hold the key, so it is never
+  // in this code or the browser. Works on every device, nothing to set up.
   try { localStorage.removeItem("w12.claudePass"); } catch (e) {}
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -274,23 +271,7 @@
       } catch (e) {}
     }
 
-    async function generateImage(prompt) {
-      const ctl = window.AbortController ? new AbortController() : null;
-      const t = ctl ? setTimeout(() => ctl.abort(), 25000) : 0;
-      const r = await fetch(IMAGES_URL, {
-        signal: ctl ? ctl.signal : undefined,
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + activeKey() },
-        body: JSON.stringify({ model: IMAGE_MODEL, prompt }),
-      });
-      if (!r.ok) { let d = "HTTP " + r.status; try { const j = await r.json(); d += " — " + (j.error?.message || j.message || JSON.stringify(j)); } catch (_) {} throw new Error(d); }
-      const j = await r.json();
-      const url = j.images?.[0]?.url || j.data?.[0]?.url || j.image?.url || j.url ||
-        (j.data?.[0]?.b64_json ? "data:image/png;base64," + j.data[0].b64_json : null);
-      clearTimeout(t);
-      if (!url) throw new Error("No image in response.");
-      return url;
-    }
+    const generateImage = (prompt) => ClaudeAI.draw(prompt);
 
     // ---- file attachments ----
     const promptEl = body.querySelector(".cop-prompt");
@@ -331,7 +312,7 @@
         pendingFiles.push(entry);
         if (f.type.startsWith("image/")) {
           const r = new FileReader();
-          r.onload = (ev) => { entry.dataUrl = ev.target.result; renderFiles(); };
+          r.onload = (ev) => { ClaudeAI.shrinkImage(ev.target.result).then((u) => { entry.dataUrl = u; renderFiles(); refreshPromptState(); }); };
           r.readAsDataURL(f);
         }
       }
@@ -485,10 +466,7 @@
             try {
               let url;
               try { url = await generateImage(imgPrompt); }
-              catch (e) {
-                try { url = await claudeDraw(imgPrompt); }
-                catch (e2) { if (window.AIArt) url = AIArt.generate(imgPrompt); else throw e2; }
-              }
+              catch (e) { if (window.AIArt) url = AIArt.generate(imgPrompt); else throw e; }
               gen.remove();
               uu.images++; State.save(); updateUsage();
               const am = { role: "assistant", content: caption || "Here's your picture.", image: url };
@@ -508,8 +486,7 @@
         }
       } catch (err) {
         typing.remove();
-        addBubble({ role: "assistant", content: "Couldn't reach the AI service.\n\n" + (err && err.message ? err.message : err) +
-          "\n\nIf this is a CORS or network error, the API likely needs to be called from a small backend rather than directly from the browser." });
+        addBubble({ role: "assistant", content: "Couldn't reach the AI.\n\n" + (err && err.message ? err.message : err) });
       } finally {
         sendBtn.disabled = false;
       }
@@ -589,47 +566,13 @@ When the user asks for code (a program, script, web page, game, function, fix or
     while (out.length && out[0].role !== "user") out.shift();
     return out;
   }
-  async function claudeRequest(payload) {
-    let res, tries = 0;
-    for (;;) {
-      res = await fetch(CLAUDE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      // busy or rate-limited: wait a moment and try once more
-      if ((res.status === 429 || res.status === 529 || res.status >= 500) && tries++ < 1) { await new Promise((r) => setTimeout(r, 1500)); continue; }
-      return res;
-    }
-  }
-  // Claude draws a picture as SVG (shown as an image, so nothing in it can run).
-  async function claudeDraw(prompt) {
-    const res = await claudeRequest({
-      system: "You are an illustrator. Draw the requested picture as one complete, self-contained SVG: viewBox=\"0 0 768 512\", a full background, gradients and layered shapes for depth, bold colours, no text unless asked, no external images or fonts, no scripts. Reply with only the SVG markup, starting with <svg and ending with </svg>.",
-      messages: [{ role: "user", content: "Draw: " + prompt }], max_tokens: 4096,
-    });
-    if (!res.ok) throw new Error("Claude: HTTP " + res.status);
-    const data = await res.json();
-    const txt = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
-    const m = /<svg[\s\S]*<\/svg>/i.exec(txt);
-    if (!m) throw new Error("No picture came back.");
-    let svg = m[0].replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, "");
-    if (!/xmlns=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  }
+  // Claude through the site's own servers (see ClaudeAI in aiml.js): works on any device and
+  // falls back to the second server when a school or work filter blocks the first.
   async function callClaude(history) {
-    const res = await claudeRequest({ system: systemPrompt(), messages: claudeMessages(history), max_tokens: 4096 });
-    if (!res.ok) {
-      let detail = "Claude: HTTP " + res.status;
-      try { const j = await res.json(); detail += " — " + ((j.error && (j.error.message || j.error)) || JSON.stringify(j)); } catch (e) {}
-      const err = new Error(detail); err.status = res.status; throw err;
-    }
-    const data = await res.json();
-    const t = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    const t = await ClaudeAI.chat(systemPrompt(), claudeMessages(history), 4096);
     return t || "(no response)";
   }
-
-  async function callApi(history) {
-    // Claude first; if it can't be reached, the older online model, then (in send) the built-in brain.
-    try { return await callClaude(history); }
-    catch (e) { try { return await callAiml(history); } catch (e2) { throw e; } }
-  }
+  const callApi = callClaude;
   async function callAiml(history) {
     const model = activeModel();
     // phi-2 (and other base models) use /v1/completions with a flat prompt.

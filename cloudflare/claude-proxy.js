@@ -7,16 +7,17 @@
  * the iPad app (which loads the site from its own files, so its Origin is "null").
  *
  * What it allows (everything else is refused or stripped):
- *   - POST only, JSON body up to 64 KB, from the site's origins (browser CORS).
+ *   - POST only, JSON body up to 6 MB (photos), from the site's origins (browser CORS).
  *   - Model is always Claude Haiku 5.5 (claude-haiku-5-5), the cheapest model, whatever is asked.
  *   - max_tokens is capped at MAX_OUT; effort is "low" (cheapest thinking).
  *   - Only `system`, `messages`, `max_tokens` and `stream` are passed through.
- *   - Optional per-visitor rate limit when a RATE_LIMITER binding is attached.
+ *   - Optional per-network rate limit when a RATE_LIMITER binding is attached (set generously:
+ *     a school or home Wi-Fi shares one address across every device on it).
  * A Worker URL is public, so keep a monthly spend limit on the key in the Claude Console.
  */
 const MODEL = "claude-haiku-5-5";
 const MAX_OUT = 4096;
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 6 * 1024 * 1024; // room for photos attached from phones and tablets
 const ALLOWED_ORIGINS = ["https://cgrodsky.github.io", "null"];
 
 function cors(origin) {

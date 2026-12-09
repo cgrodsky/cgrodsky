@@ -89,3 +89,185 @@ window.AIText = {
     });
   },
 };
+
+/* Built-in AI (Claude) for every app, on every device.
+   The site calls its own Cloudflare servers, which hold the key, so there is nothing to set up.
+   There are two copies of the server on different addresses: school and office web filters often
+   block one (workers.dev) but not the other (pages.dev). Each request tries them in turn and
+   remembers the one that answered, so the next request goes straight there. */
+window.ClaudeAI = (function () {
+  "use strict";
+  const ENDPOINTS = ["https://claude-proxy.cgrodsky.workers.dev", "https://cgrodsky-ai.pages.dev"];
+  const PREF = "w12.aiEndpoint";
+  let preferred = 0;
+  try { const i = Number(localStorage.getItem(PREF)); if (i > 0 && i < ENDPOINTS.length) preferred = i; } catch (e) {}
+  const order = () => [preferred].concat(ENDPOINTS.map((_, i) => i).filter((i) => i !== preferred));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function post(url, body, ms) {
+    const ctl = window.AbortController ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), ms) : 0;
+    try {
+      return await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ctl ? ctl.signal : undefined });
+    } finally { clearTimeout(t); }
+  }
+  function blockedError() {
+    const e = new Error("This network is blocking the AI (a school or work web filter, or no internet). Try again on another Wi-Fi, or ask the network admin to allow cgrodsky-ai.pages.dev.");
+    e.blocked = true; return e;
+  }
+
+  // payload: { system, messages, max_tokens } in the Claude format. Resolves to the parsed reply.
+  async function request(payload) {
+    const body = JSON.stringify(payload);
+    let lastErr = null;
+    for (const i of order()) {
+      for (let tries = 0; tries < 2; tries++) {
+        let res;
+        try { res = await post(ENDPOINTS[i], body, 90000); }
+        catch (e) { lastErr = e; break; }                         // blocked, offline or timed out: try the next server
+        const type = res.headers.get("content-type") || "";
+        if (!/json/i.test(type)) { lastErr = new Error("HTTP " + res.status); break; } // a filter's block page
+        if ((res.status === 429 || res.status === 529 || res.status >= 500) && tries === 0) { await wait(1500); continue; }
+        let data = null;
+        try { data = await res.json(); } catch (e) { lastErr = e; break; }
+        if (!res.ok) {
+          const msg = (data && data.error && (data.error.message || data.error)) || ("HTTP " + res.status);
+          if (res.status === 403 && /not allowed/i.test(String(msg)) && i !== order()[order().length - 1]) { lastErr = new Error(msg); break; }
+          const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg)); err.status = res.status; throw err;
+        }
+        if (i !== preferred) { preferred = i; try { localStorage.setItem(PREF, String(i)); } catch (e) {} }
+        return data;
+      }
+    }
+    if (navigator.onLine === false) throw new Error("You're offline. Connect to the internet and try again.");
+    const e = blockedError(); e.cause = lastErr; throw e;
+  }
+  const textOf = (data) => ((data && data.content) || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+
+  // Claude needs: first turn from the user, roles alternating, no empty turns, no trailing assistant turn.
+  function tidy(messages) {
+    const out = [];
+    messages.forEach((m) => {
+      if (!m || (m.role !== "user" && m.role !== "assistant")) return;
+      let c = m.content;
+      if (typeof c === "string") { c = c.trim(); if (!c) return; }
+      else if (!Array.isArray(c) || !c.length) return;
+      const prev = out[out.length - 1];
+      if (prev && prev.role === m.role) {
+        const a = typeof prev.content === "string" ? [{ type: "text", text: prev.content }] : prev.content;
+        const b = typeof c === "string" ? [{ type: "text", text: c }] : c;
+        prev.content = a.concat(b);
+      } else out.push({ role: m.role, content: c });
+    });
+    while (out.length && out[0].role !== "user") out.shift();
+    while (out.length && out[out.length - 1].role !== "user") out.pop();
+    return out;
+  }
+
+  async function chat(system, messages, maxTokens) {
+    const msgs = tidy(messages);
+    if (!msgs.length) throw new Error("Nothing to answer.");
+    const p = { messages: msgs, max_tokens: maxTokens || 1024 };
+    if (system) p.system = system;
+    const t = textOf(await request(p));
+    if (!t) throw new Error("No answer came back.");
+    return t;
+  }
+  async function ask(prompt, opts) {
+    opts = opts || {};
+    return chat(opts.system, [{ role: "user", content: prompt }], opts.max || 1024);
+  }
+
+  // Claude draws a picture as SVG (shown as an <img>, so nothing in it can run).
+  async function draw(prompt) {
+    const data = await request({
+      system: "You are an illustrator. Draw the requested picture as one complete, self-contained SVG: viewBox=\"0 0 768 512\", a full background, gradients and layered shapes for depth, bold colours, no text unless asked, no external images or fonts, no scripts. Reply with only the SVG markup, starting with <svg and ending with </svg>.",
+      messages: [{ role: "user", content: "Draw: " + prompt }], max_tokens: 4096,
+    });
+    const m = /<svg[\s\S]*<\/svg>/i.exec(textOf(data));
+    if (!m) throw new Error("No picture came back.");
+    let svg = m[0].replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, "");
+    if (!/xmlns=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  // Shrink a photo (data: URL) so it uploads quickly from a phone or tablet. Resolves to a JPEG data URL.
+  function shrinkImage(dataUrl, maxSide) {
+    maxSide = maxSide || 1280;
+    return new Promise((resolve) => {
+      if (!/^data:image\//.test(dataUrl || "") || /^data:image\/(gif|svg)/.test(dataUrl)) return resolve(dataUrl);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const s = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          if (s === 1 && dataUrl.length < 900000) return resolve(dataUrl);
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL("image/jpeg", 0.85));
+        } catch (e) { resolve(dataUrl); }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  return { endpoints: ENDPOINTS, request, chat, ask, draw, tidy, textOf, shrinkImage };
+})();
+
+/* The older AI service (api.aimlapi.com) no longer accepts the site's key, so every app that still
+   calls it is answered by Claude instead: chat and text completions become Claude messages, and
+   image generation becomes a Claude drawing. Apps keep their own code and offline fallbacks. */
+(function () {
+  "use strict";
+  if (!window.fetch || window.fetch.__claudeShim) return;
+  const realFetch = window.fetch.bind(window);
+  const AIML = /^https:\/\/api\.aimlapi\.com\/v1\/(chat\/completions|completions|images\/generations)\b/;
+  const reply = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
+  const fail = (e) => reply({ error: { message: (e && e.message) || String(e) } }, (e && e.status) || 502);
+
+  function toClaude(messages) {
+    let system = "";
+    const out = [];
+    (messages || []).forEach((m) => {
+      if (!m) return;
+      if (m.role === "system") { system += (system ? "\n\n" : "") + (typeof m.content === "string" ? m.content : ""); return; }
+      if (Array.isArray(m.content)) {
+        const parts = [];
+        m.content.forEach((p) => {
+          if (p.type === "text" && p.text) parts.push({ type: "text", text: p.text });
+          const u = p.type === "image_url" && (p.image_url && (p.image_url.url || p.image_url));
+          const mm = typeof u === "string" && /^data:(image\/(?:png|jpeg|gif|webp));base64,(.+)$/.exec(u);
+          if (mm) parts.push({ type: "image", source: { type: "base64", media_type: mm[1], data: mm[2] } });
+        });
+        out.push({ role: m.role, content: parts });
+      } else out.push({ role: m.role, content: String(m.content == null ? "" : m.content) });
+    });
+    return { system, messages: out };
+  }
+
+  async function handle(kind, body) {
+    if (kind === "images/generations") {
+      const url = await ClaudeAI.draw(String(body.prompt || ""));
+      return { data: [{ url }], images: [{ url }] };
+    }
+    if (kind === "completions") {
+      const text = await ClaudeAI.chat("Continue the text naturally. Reply with only the continuation.", [{ role: "user", content: String(body.prompt || "") }], Math.min(Number(body.max_tokens) || 600, 2048));
+      return { choices: [{ text, index: 0, finish_reason: "stop" }] };
+    }
+    const c = toClaude(body.messages);
+    const text = await ClaudeAI.chat(c.system, c.messages, Math.min(Number(body.max_tokens) || 1024, 4096));
+    return { choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }] };
+  }
+
+  const shim = function (input, init) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const m = AIML.exec(url);
+    if (!m || !init || typeof init.body !== "string") return realFetch(input, init);
+    let body;
+    try { body = JSON.parse(init.body); } catch (e) { return realFetch(input, init); }
+    return handle(m[1], body).then((o) => reply(o), fail);
+  };
+  shim.__claudeShim = true;
+  window.fetch = shim;
+})();
