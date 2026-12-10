@@ -6224,3 +6224,22 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gta-wasted.busted { background: rgba(0,18,60,.55); }
 .gta-wasted.busted .gta-wasted-t { color: #4f8cff; }
 .gta-wasted-sub { color: #fff; font: 700 15px system-ui; letter-spacing: .04em; text-shadow: 0 2px 8px rgba(0,0,0,.7); margin-top: -10px; }
+/* GTA driving: dashboard, drift counter, pedal buttons */
+.gta.driving .gta-b.foot, .gta:not(.driving) .gta-b.drv, .gta:not(.driving) .gta-help-drv { display: none; }
+.gta-b { touch-action: none; -webkit-user-select: none; user-select: none; }
+.gta-b.pedal { padding: 16px 16px; min-width: 76px; font-size: 14px; }
+.gta-b.gas { background: rgba(22,101,52,.8); border-color: #4ade80; }
+.gta-b.brake { background: rgba(127,29,29,.8); border-color: #f87171; }
+.gta-b.boost { background: rgba(30,64,175,.78); border-color: #60a5fa; }
+.gta-b.held { filter: brightness(1.5); transform: scale(.95); }
+.gta-dash { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.gta-dash[hidden] { display: none; }
+.gta-dash canvas { width: 124px; height: 124px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
+.gta-dash-bars { width: 132px; display: flex; flex-direction: column; gap: 3px; }
+.gdb { display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,.8); font: 800 9px/1 system-ui; letter-spacing: .08em; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.gdb span { width: 38px; text-align: right; }
+.gdb b { flex: 1; height: 5px; border-radius: 3px; background: rgba(0,0,0,.5); overflow: hidden; }
+.gdb i { display: block; height: 100%; width: 100%; background: #38bdf8; transition: width .15s; }
+.gta-drift { position: absolute; top: 24%; left: 50%; transform: translateX(-50%) scale(.9); z-index: 4; color: #ffd23f; font: 800 28px Impact, system-ui; letter-spacing: 2px; text-shadow: 0 3px 10px rgba(0,0,0,.7); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; }
+.gta-drift.on { opacity: 1; transform: translateX(-50%) scale(1); }
+@media (max-height: 520px) { .gta-dash canvas { width: 92px; height: 92px; } .gta-dash-bars { width: 100px; } }

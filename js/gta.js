@@ -116,7 +116,7 @@
       <div class="gta-action" id="gta-action"></div>
       <div class="gta-vig" id="gta-vig"></div>
       <div class="gta-tl">
-        <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · C cam</div>
+        <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · C cam · E car<span class="gta-help-drv"> — Driving: W gas · S brake/reverse · Space handbrake · Shift boost · H horn</span></div>
         <button class="gta-qbtn" id="gta-qbtn" title="Graphics quality">${UE_MARK}<span id="gta-qlbl">UE5</span></button>
         <canvas class="gta-radar" id="gta-radar" width="150" height="150"></canvas>
         <div class="gta-qmenu" id="gta-qmenu" hidden>
@@ -130,14 +130,22 @@
       <div class="gta-stick" id="gta-stick"><div class="gta-nub" id="gta-nub"></div></div>
       <div class="gta-carhint" id="gta-carhint"></div>
       <div class="gta-speed" id="gta-speed"></div>
+      <div class="gta-drift" id="gta-drift"></div>
+      <div class="gta-dash" id="gta-dash" hidden><canvas id="gta-dial" width="168" height="168"></canvas>
+        <div class="gta-dash-bars"><div class="gdb"><span>BOOST</span><b><i id="gta-boost"></i></b></div><div class="gdb"><span>CAR</span><b><i id="gta-dmg"></i></b></div></div></div>
       <div class="gta-btns">
         <button class="gta-b" data-k="car">ENTER</button>
-        <button class="gta-b fire" data-k="fire">FIRE</button>
-        <button class="gta-b" data-k="reload">RELOAD</button>
-        <button class="gta-b" data-k="throw">GRENADE</button>
-        <button class="gta-b" data-k="kick">KICK</button>
+        <button class="gta-b fire foot" data-k="fire">FIRE</button>
+        <button class="gta-b drv" data-k="horn">HORN</button>
+        <button class="gta-b foot" data-k="reload">RELOAD</button>
+        <button class="gta-b foot" data-k="throw">GRENADE</button>
+        <button class="gta-b drv boost" data-k="boost">BOOST</button>
+        <button class="gta-b drv" data-k="hb">DRIFT</button>
+        <button class="gta-b drv pedal brake" data-k="brake">BRAKE</button>
+        <button class="gta-b drv pedal gas" data-k="gas">GAS</button>
+        <button class="gta-b foot" data-k="kick">KICK</button>
         <button class="gta-b" data-k="phone">PHONE</button>
-        <button class="gta-b" data-k="run">RUN</button>
+        <button class="gta-b foot" data-k="run">RUN</button>
         <button class="gta-b" data-k="cam">CAM</button>
       </div>
       <div class="gta-phone" id="gta-phone">
@@ -520,7 +528,7 @@
       dead = false; wastedEl.hidden = true; wanted = 0; wantedT = 0; updateStars(); setHealth(100); heat.seen = false; starsEl.classList.remove("search");
       vehicles.filter((v) => v.ai && v.ai.kind === "police" && v.ai.mode !== "patrol").forEach(removeAI);
       cops.forEach((c) => scene.remove(c.grp)); cops.length = 0;
-      inCar = null; if (char) char.visible = true;
+      inCar = null; setDriving(false); if (char) char.visible = true;
       player.pos.set(0, 0, 8); player.yaw = Math.PI;
     }
     host.querySelector(".gta-respawn").onclick = respawn;
@@ -630,7 +638,7 @@
       smoke.position.copy(pos); scene.add(smoke); explosions.push({ mesh: smoke, t: -0.1, blast: true, smoke: true });
       let hit = false; npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(pos) < 13) { killNPC(n); hit = true; } });
       cops.forEach((c) => { if (!c.dead && c.grp.position.distanceTo(pos) < 13) { killCop(c); hit = true; } });
-      vehicles.forEach((v) => { if (v.ai && v.pos.distanceTo(pos) < 9) { v.ai.bump = 4; v.speed = 0; } });
+      vehicles.forEach((v) => { if (v.wreck) return; const d = v.pos.distanceTo(pos); if (v.ai && d < 9) { v.ai.bump = 4; v.speed = 0; } else if (!v.ai && d < 8) { carVel(v); v.hp = Math.max(0, v.hp - 70); } });
       if (hit) addWanted(2); else crime(1, "An explosion was reported.");
     }
     function updateEffects(dt) {
@@ -662,7 +670,7 @@
       addCarLights(scaler, ((alongX ? s.z : s.x) / 2) * 0.92, ((alongX ? s.x : s.z) / 2) * 0.985, 0, alongX);
       scaler.children.forEach((c) => { if (c !== inner && c.isMesh) { c.scale.setScalar(1 / scale); c.position.y = -s.y * 0.12; } });
       const g = new T.Group(); g.add(scaler); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
-      const v = { g, name: desc.name, pos: new T.Vector3(x, 0, z), yaw, speed: 0, maxSpeed: desc.maxSpeed, accel: desc.accel, turn: desc.turn };
+      const v = { g, name: desc.name, pos: new T.Vector3(x, 0, z), yaw, speed: 0, maxSpeed: desc.maxSpeed, accel: desc.accel, turn: desc.turn, len: desc.len, home: { x, z, yaw } };
       vehicles.push(v); return v;
     }
     // Phong/Lambert (FBX) -> physically based car paint & glass for the UE5 presets
@@ -682,13 +690,15 @@
       loadFBX(CARS.alfa.url).then((m) => placeVehicle(m, CARS.alfa, 12, 2, -Math.PI / 2)).catch((e) => console.warn("[GTA] alfa", e));
       loadFBX(CARS.mclaren.url).then((m) => placeVehicle(m, CARS.mclaren, -12, 2, Math.PI / 2)).catch((e) => console.warn("[GTA] mclaren", e));
     }
-    function nearestVehicle() { let best = null, bd = 1e9; vehicles.forEach((v) => { const d = (v.pos.x - player.pos.x) ** 2 + (v.pos.z - player.pos.z) ** 2; if (d < bd) { bd = d; best = v; } }); return bd < 28 ? best : null; }
+    function nearestVehicle() { let best = null, bd = 1e9; vehicles.forEach((v) => { if (v.wreck) return; const d = (v.pos.x - player.pos.x) ** 2 + (v.pos.z - player.pos.z) ** 2; if (d < bd) { bd = d; best = v; } }); return bd < 28 ? best : null; }
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inCar) {
-        const v = inCar; inCar = null; if (char) char.visible = true;
+        const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true;
         player.pos.set(v.pos.x + Math.cos(v.yaw) * 3.2, 0, v.pos.z - Math.sin(v.yaw) * 3.2); player.yaw = v.yaw;
-        speedEl.textContent = ""; carHintEl.textContent = "";
+        if (nearestBlocked(player.pos.x, player.pos.z)) player.pos.set(v.pos.x - Math.cos(v.yaw) * 3.2, 0, v.pos.z + Math.sin(v.yaw) * 3.2);
+        speedEl.textContent = ""; carHintEl.textContent = ""; setDriving(false); placeCar(v, 0, 0, 0);
+        if (fast > 12) { setHealth(health - Math.min(30, fast * 0.6)); shake = Math.max(shake, 0.5); actionEl.textContent = "BAILED OUT"; setTimeout(() => { if (actionEl.textContent === "BAILED OUT") actionEl.textContent = ""; }, 1200); }
       } else {
         const v = nearestVehicle(); if (!v) return;
         if (v.ai) {                                      // carjacking: the driver gets out and runs
@@ -697,30 +707,265 @@
           npcs.push({ grp: d, dir: Math.atan2(d.position.z - player.pos.z, d.position.x - player.pos.x), spd: 5, phase: 0, alive: true, deadT: 0 });
           crime(pol ? 2 : 1, pol ? "You stole a police car." : "Carjacking reported.");
         } else carStolen(v);
-        inCar = v; stats.car = true; v.speed = 0; if (char) char.visible = false; carHintEl.textContent = "";
+        inCar = v; stats.car = true; carVel(v); v.speed = 0; v.vx = v.vz = 0; v._spd = 0; ownTail(v); if (char) char.visible = false; carHintEl.textContent = ""; setDriving(true);
       }
     }
+    // ======== driving: automatic gears, grip & drifting, handbrake, boost, damage, skid marks, engine sound ========
+    const pedal = { gas: false, brake: false, hb: false, boost: false, horn: false };
+    const DRV = { gear: 1, rpm: 900, steer: 0, shiftT: 0, boost: 1, slip: 0, thr: 0, braking: false, drift: 0, driftT: 0, driftIdle: 0, fov: 60, roll: 0, pitch: 0, lastFwd: 0 };
+    const GEAR_TOP = [0.24, 0.42, 0.6, 0.8, 1.0];
+    function carVel(v) { if (v.vx == null) { v.vx = Math.sin(v.yaw) * v.speed; v.vz = Math.cos(v.yaw) * v.speed; v._spd = v.speed; } if (v.hp == null) v.hp = 100; }
+    function syncExternal(v) {   // other code (police rams, teleports, entering) changes v.speed directly: scale the velocity to match
+      if (v._spd != null && Math.abs(v.speed - v._spd) > 0.01) { const k = Math.abs(v._spd) > 0.1 ? v.speed / v._spd : 0; v.vx *= k; v.vz *= k; }
+    }
+    function hitWall(v, impact) {
+      if (impact < 6) return;
+      v.hp = Math.max(0, v.hp - (impact - 6) * 1.5); shake = Math.max(shake, Math.min(0.9, impact / 30));
+      if (v === inCar && impact > 18) setHealth(health - (impact - 18) * 0.7);
+      crashSound(Math.min(1, impact / 30));
+    }
+    function moveCar(v, dt) {     // integrate position with building collisions (separate axes so cars slide along walls)
+      const px0 = v.pos.x, pz0 = v.pos.z, nx = v.pos.x + v.vx * dt, nz = v.pos.z + v.vz * dt;
+      if (nearestBlocked(nx, v.pos.z) || Math.abs(nx) > 150) { hitWall(v, Math.abs(v.vx)); v.vx *= -0.3; v.vz *= 0.85; } else v.pos.x = nx;
+      if (nearestBlocked(v.pos.x, nz) || Math.abs(nz) > 150) { hitWall(v, Math.abs(v.vz)); v.vz *= -0.3; v.vx *= 0.85; } else v.pos.z = nz;
+      return [px0, pz0];
+    }
     function driveCar(dt) {
-      const v = inCar; let thr = 0, steer = 0;
+      const v = inCar; carVel(v); syncExternal(v);
+      let thr = 0, brk = 0, steerIn = 0;
+      const hb = !cine.active && (keys[" "] || pedal.hb);
       if (!cine.active) {
-        if (keys.w) thr += 1; if (keys.s) thr -= 1; if (keys.a) steer += 1; if (keys.d) steer -= 1;
-        if (sMag > 0.2) { thr += -Math.sin(sAng) * sMag; steer += -Math.cos(sAng) * sMag; }
+        if (keys.w || keys.ArrowUp || pedal.gas) thr = 1;
+        if (keys.s || keys.ArrowDown || pedal.brake) brk = 1;
+        if (keys.a || keys.ArrowLeft) steerIn += 1; if (keys.d || keys.ArrowRight) steerIn -= 1;
+        if (sMag > 0.2) { const f = -Math.sin(sAng) * sMag; if (f > 0.25) thr = Math.max(thr, f); else if (f < -0.25) brk = Math.max(brk, -f); steerIn += -Math.cos(sAng) * sMag; }
       }
-      v.speed += thr * v.accel * dt; v.speed *= (1 - dt * 0.7);
-      v.speed = clamp(v.speed, -v.maxSpeed * 0.4, v.maxSpeed);
-      const frac = clamp(Math.abs(v.speed) / v.maxSpeed, 0, 1);
-      v.yaw += steer * v.turn * dt * frac * Math.sign(v.speed || 1);
-      const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
-      const nx = v.pos.x + fx * v.speed * dt, nz = v.pos.z + fz * v.speed * dt, px0 = v.pos.x, pz0 = v.pos.z;
-      if (nearestBlocked(nx, v.pos.z)) v.speed *= -0.25; else v.pos.x = clamp(nx, -150, 150);
-      if (nearestBlocked(v.pos.x, nz)) v.speed *= -0.25; else v.pos.z = clamp(nz, -150, 150);
+      steerIn = clamp(steerIn, -1, 1);
+      const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+      let fwd = v.vx * fx + v.vz * fz, lat = v.vx * rx + v.vz * rz;
+      const dmgK = v.hp < 35 ? 0.6 + v.hp / 35 * 0.4 : 1;
+      const boosting = (keys.Shift || pedal.boost) && DRV.boost > 0.02 && thr > 0 && fwd > 2;
+      const top = v.maxSpeed * dmgK * (boosting ? 1.3 : 1);
+      // engine (less push near top speed, a short torque cut while shifting)
+      if (thr > 0) {
+        if (fwd < -0.5) fwd += v.accel * 2.2 * thr * dt;
+        else { const k = 1 - Math.pow(clamp(fwd / top, 0, 1), 2); fwd += v.accel * thr * (0.3 + 0.7 * k) * (boosting ? 1.7 : 1) * (DRV.shiftT > 0 ? 0.3 : 1) * dmgK * dt; }
+      }
+      // S brakes while rolling forward, then reverses
+      DRV.braking = false;
+      if (brk > 0) {
+        if (fwd > 0.6) { fwd -= v.accel * 2.6 * brk * dt; DRV.braking = true; if (fwd < 0) fwd = 0; }
+        else fwd = Math.max(-Math.min(11, v.maxSpeed * 0.32), fwd - v.accel * 0.7 * brk * dt);
+      }
+      // rolling resistance + air drag, and the handbrake
+      const drag = (thr || brk ? 1.2 : 4) + 0.006 * fwd * fwd;
+      fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), drag * dt);
+      if (hb) { fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 9 * dt); DRV.braking = true; }
+      if (fwd > top) fwd -= (fwd - top) * Math.min(1, dt * 1.5);
+      // boost meter
+      DRV.boosting = boosting; DRV.boost = clamp(DRV.boost + (boosting ? -0.32 : 0.07) * dt, 0, 1);
+      // steering (bicycle model): less lock at speed, the handbrake swings the rear out
+      const maxSteer = 0.6 - 0.42 * clamp(Math.abs(fwd) / 42, 0, 1);
+      DRV.steer += clamp(steerIn * maxSteer - DRV.steer, -dt * 3.2, dt * 3.2);
+      const wb = (v.len || 4.4) * 0.62;
+      let yawRate = fwd * Math.tan(DRV.steer) / wb * (v.turn / 1.8);
+      if (hb && Math.abs(fwd) > 5) yawRate *= 1.6;
+      // tyre grip pulls sideways sliding back in line (low grip on the handbrake = drift)
+      const grip = hb ? 1.4 : Math.abs(lat) > 7 ? 3.2 : 9;
+      lat *= Math.exp(-grip * dt);
+      v.vx = fx * fwd + rx * lat; v.vz = fz * fwd + rz * lat;
+      v.yaw += yawRate * dt;
+      const [px0, pz0] = moveCar(v, dt);
       carCollisions(v, px0, pz0);
-      v.g.position.set(v.pos.x, 0, v.pos.z); v.g.rotation.y = v.yaw;
+      // compatibility: v.speed is the forward speed
+      const nfx = Math.sin(v.yaw), nfz = Math.cos(v.yaw);
+      fwd = v.vx * nfx + v.vz * nfz; v.speed = v._spd = fwd;
+      DRV.slip = Math.abs(v.vx * Math.cos(v.yaw) - v.vz * Math.sin(v.yaw)); DRV.thr = thr;
+      // automatic gearbox
+      const sp = Math.abs(fwd);
+      if (fwd < -0.5) { DRV.gear = -1; DRV.rpm = 900 + clamp(sp / 11, 0, 1) * 4800; }
+      else {
+        if (DRV.gear < 1) DRV.gear = 1;
+        if (DRV.gear < 5 && sp > GEAR_TOP[DRV.gear - 1] * v.maxSpeed * 0.96) { DRV.gear++; DRV.shiftT = 0.2; }
+        else if (DRV.gear > 1 && sp < GEAR_TOP[DRV.gear - 2] * v.maxSpeed * 0.62) DRV.gear--;
+        const lo = DRV.gear > 1 ? GEAR_TOP[DRV.gear - 2] * v.maxSpeed * 0.55 : 0, hi = GEAR_TOP[DRV.gear - 1] * v.maxSpeed;
+        const r = clamp((sp - lo) / (hi - lo), 0, 1.05);
+        DRV.rpm += ((900 + r * 6100 + (thr && sp < 3 ? 1800 : 0)) - DRV.rpm) * Math.min(1, dt * 10);
+      }
+      DRV.shiftT = Math.max(0, DRV.shiftT - dt);
+      // body lean: squat under power, dive under braking, roll in corners
+      const accLong = (fwd - DRV.lastFwd) / Math.max(dt, 1e-3); DRV.lastFwd = fwd;
+      DRV.pitch += (clamp(-accLong * 0.0016, -0.045, 0.045) - DRV.pitch) * Math.min(1, dt * 6);
+      DRV.roll += (clamp(yawRate * fwd * 0.0022, -0.075, 0.075) - DRV.roll) * Math.min(1, dt * 5);
+      placeCar(v, DRV.pitch, DRV.roll, DRV.steer);
+      // drifting: marks, smoke and a combo that pays out
+      const skidding = (DRV.slip > 4.5 && sp > 6) || (DRV.braking && sp > 14 && brk) || (hb && sp > 8);
+      if (skidding) tyreMarks(v, true, dt); else tyreMarks(v, false, dt);
+      const hyp = Math.hypot(v.vx, v.vz); if (DRV.slip > 5 && hyp > 10) { DRV.drift += DRV.slip * hyp * dt * 0.5; DRV.driftIdle = 0; }
+      else if (DRV.drift > 0) { DRV.driftIdle += dt; if (DRV.driftIdle > 1.1) endDrift(); }
+      if (DRV.drift > 0) { driftEl.textContent = "DRIFT  " + Math.round(DRV.drift).toLocaleString("en-US"); driftEl.classList.add("on"); }
       player.pos.set(v.pos.x, 0, v.pos.z); player.yaw = v.yaw;
-      camYaw = lerpAngle(camYaw, v.yaw, clamp(dt * 3, 0, 1));
-      speedEl.textContent = Math.round(Math.abs(v.speed) * 2.2) + " MPH";
+      // camera follows the direction of travel (unless you're dragging to look around)
+      const velYaw = sp > 4 ? Math.atan2(v.vx, v.vz) : v.yaw, lookYaw = fwd < -2 ? v.yaw : lerpAngle(v.yaw, velYaw, 0.5);
+      if (!drag) camYaw = lerpAngle(camYaw, lookYaw, clamp(dt * (sp > 3 ? 3 : 1.2), 0, 1));
+      speedEl.textContent = ""; carHintEl.textContent = "";
+      updateEngine(dt, thr, sp, hb || DRV.slip > 5);
       // run over pedestrians
-      if (Math.abs(v.speed) > 6) npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(v.pos) < 2.6) { killNPC(n); addWanted(1); } });
+      if (sp > 6) npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(v.pos) < 2.6) { killNPC(n); addWanted(1); } });
+    }
+    function endDrift() {
+      if (DRV.drift > 150) { const pay = Math.round(DRV.drift / 10); setCash(ps.cash + pay, "Drift bonus"); driftEl.textContent = "DRIFT BONUS  +" + money(pay); setTimeout(() => { if (!DRV.drift) driftEl.classList.remove("on"); }, 1400); }
+      else driftEl.classList.remove("on");
+      DRV.drift = 0; DRV.driftIdle = 0;
+    }
+    function placeCar(v, pitch, roll, steer) {
+      v.g.rotation.order = "YXZ"; v.g.position.set(v.pos.x, 0, v.pos.z); v.g.rotation.set(pitch, v.yaw, roll);
+      if (v.wheelsF) v.wheelsF.forEach((w) => { w.rotation.y = steer; });
+      if (v.tailM) { const want = DRV.braking && v === inCar ? 16 : 5; if (v._brk !== want) { v._brk = want; v.tailM.color.copy(glowColor(0xff2a18, want)); } }
+    }
+    function ownTail(v) {   // give a car its own tail-light material so its brake lights can glow
+      if (v.tailM) return; v.tailM = tailMat.clone();
+      v.g.traverse((o) => { if (o.isMesh && o.material === tailMat) o.material = v.tailM; });
+    }
+    // unoccupied cars keep rolling (jumping out at speed) and come to a stop; damaged cars smoke, burn and explode
+    function updateLooseCars(dt) {
+      for (const v of vehicles) {
+        if (v.ai || v === inCar || v.vx == null) continue;
+        syncExternal(v);
+        const sp = Math.hypot(v.vx, v.vz);
+        if (sp > 0.05) {
+          const k = Math.max(0, sp - 7 * dt) / sp; v.vx *= k; v.vz *= k;
+          const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), fwd = v.vx * fx + v.vz * fz; v.yaw += fwd * 0.004 * dt;
+          moveCar(v, dt); carCollisions(v, v.pos.x, v.pos.z, true);
+          v.speed = v._spd = v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw); placeCar(v, 0, 0, 0);
+        } else if (v.speed) { v.vx = v.vz = 0; v.speed = v._spd = 0; }
+      }
+      for (const v of vehicles) {
+        if (v.ai || v.hp == null) continue;
+        if (v.wreck) { v.wreckT += dt; if (v.wreckT > 25 && v !== inCar && v.pos.distanceTo(player.pos) > 40) restoreCar(v); continue; }
+        if (v.hp < 45 && Math.random() < dt * (v.hp < 20 ? 14 : 6)) puff(v, v.hp <= 0 ? 0xff7a1a : v.hp < 20 ? 0x222222 : 0x9a9a9a, v.hp <= 0, 0.4);
+        if (v.hp <= 0) {
+          v.burnT = (v.burnT || 0) + dt;
+          if (v === inCar && v.burnT > 0.2 && !v.warned) { v.warned = true; actionEl.textContent = "GET OUT — IT'S GOING TO BLOW!"; setTimeout(() => { if (actionEl.textContent.startsWith("GET OUT")) actionEl.textContent = ""; }, 2500); }
+          if (v.burnT > 4.5) blowUp(v);
+        }
+      }
+    }
+    const charMat = new T.MeshStandardMaterial({ color: 0x1b1a19, roughness: 1, metalness: 0 });
+    function blowUp(v) {
+      const inside = v === inCar;
+      v.wreck = true; explode(v.pos.clone().setY(1.5));
+       v.wreckT = 0; v.vx = v.vz = 0; v.speed = v._spd = 0; v.burnT = 0; v.warned = false;
+      v._mats = []; v.g.traverse((o) => { if (o.isMesh) { v._mats.push([o, o.material]); o.material = charMat; } });
+      if (v.lights) v.lights.r.visible = v.lights.b.visible = false;
+      if (inside) { toggleCar(); setHealth(0); }
+    }
+    function restoreCar(v) {
+      if (v._mats) v._mats.forEach(([o, m]) => { o.material = m; }); v._mats = null;
+      v.wreck = false; v.hp = 100;
+      if (v.home) { v.pos.set(v.home.x, 0, v.home.z); v.yaw = v.home.yaw; }
+      placeCar(v, 0, 0, 0);
+    }
+    // smoke / fire puffs (pooled)
+    const puffGeo = new T.IcosahedronGeometry(0.6, 0), puffs = [];
+    function puff(v, col, fire, up) {
+      let p = puffs.find((q) => !q.live);
+      if (!p) { if (puffs.length >= 70) return; p = { m: new T.Mesh(puffGeo, new T.MeshBasicMaterial({ transparent: true, depthWrite: false })), live: false }; scene.add(p.m); puffs.push(p); }
+      const fwdOff = fire || up > 0.3 ? (v.len || 4.4) * 0.32 : 0;
+      p.m.material.color.copy(fire ? glowColor(col, 3) : new T.Color(col)); p.m.material.opacity = fire ? 0.9 : 0.5;
+      p.m.position.set(v.pos.x + Math.sin(v.yaw) * fwdOff + (Math.random() - 0.5), 1.6 + Math.random() * 0.4, v.pos.z + Math.cos(v.yaw) * fwdOff + (Math.random() - 0.5));
+      p.m.scale.setScalar(0.6); p.m.visible = true; p.live = true; p.t = 0; p.life = fire ? 0.7 : 1.6; p.up = fire ? 4 : 1.8 + up * 2; p.fire = fire;
+    }
+    function tyreSmoke(x, z) {
+      let p = puffs.find((q) => !q.live); if (!p) { if (puffs.length >= 70) return; p = { m: new T.Mesh(puffGeo, new T.MeshBasicMaterial({ transparent: true, depthWrite: false })), live: false }; scene.add(p.m); puffs.push(p); }
+      p.m.material.color.setHex(0xe6e6e6); p.m.material.opacity = 0.3; p.m.position.set(x, 0.5, z); p.m.scale.setScalar(0.5); p.m.visible = true; p.live = true; p.t = 0; p.life = 1.1; p.up = 1.2; p.fire = false;
+    }
+    function updatePuffs(dt) {
+      for (const p of puffs) { if (!p.live) continue; p.t += dt; const k = p.t / p.life; if (k >= 1) { p.live = false; p.m.visible = false; continue; }
+        p.m.position.y += p.up * dt; p.m.scale.setScalar(0.6 + k * (p.fire ? 1.2 : p.up < 1.5 ? 1.5 : 2.6)); p.m.material.opacity = (p.fire ? 0.9 : p.up < 1.5 ? 0.3 : 0.45) * (1 - k); }
+    }
+    // tyre marks: a ring buffer of flat dark strips laid behind the rear wheels
+    const SKID_N = 360, skidIM = new T.InstancedMesh(new T.PlaneGeometry(0.42, 1), new T.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), SKID_N);
+    skidIM.frustumCulled = false; { const z = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < SKID_N; i++) skidIM.setMatrixAt(i, z); } scene.add(skidIM);
+    let skidI = 0; const skidLast = [null, null], skM = new T.Matrix4(), skQ = new T.Quaternion(), skE = new T.Euler();
+    function tyreMarks(v, on, dt) {
+      if (!on) { skidLast[0] = skidLast[1] = null; return; }
+      const half = (v.len || 4.4) * 0.32, rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), bx = v.pos.x - Math.sin(v.yaw) * half, bz = v.pos.z - Math.cos(v.yaw) * half;
+      [-0.95, 0.95].forEach((side, w) => {
+        const x = bx + rx * side, z = bz + rz * side, L = skidLast[w];
+        if (!L) { skidLast[w] = { x, z }; return; }
+        const dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz); if (d < 0.7) return;
+        if (d < 6) {
+          skE.set(-Math.PI / 2, Math.atan2(dx, dz), 0, "YXZ"); skQ.setFromEuler(skE);
+          skM.compose(new T.Vector3((x + L.x) / 2, 0.07, (z + L.z) / 2), skQ, new T.Vector3(1, d + 0.05, 1)); skidIM.setMatrixAt(skidI, skM); skidI = (skidI + 1) % SKID_N; skidIM.instanceMatrix.needsUpdate = true;
+          if (Math.random() < 0.3) tyreSmoke(x, z);
+        }
+        skidLast[w] = { x, z };
+      });
+    }
+    // engine, tyre squeal, horn and crash sounds (Web Audio)
+    let eng = null;
+    function updateEngine(dt, thr, sp, squeal) {
+      if (!actx || !pset.sound || dead) { stopEngine(); return; }
+      if (!eng) {
+        try {
+          const o1 = actx.createOscillator(), o2 = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain();
+          o1.type = "sawtooth"; o2.type = "square"; f.type = "lowpass"; f.frequency.value = 700; g.gain.value = 0;
+          o1.connect(f); o2.connect(f); f.connect(g).connect(actx.destination); o1.start(); o2.start();
+          const len = actx.sampleRate, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          const n = actx.createBufferSource(), nf = actx.createBiquadFilter(), ng = actx.createGain(); n.buffer = buf; n.loop = true; nf.type = "bandpass"; nf.frequency.value = 2200; nf.Q.value = 4; ng.gain.value = 0;
+          n.connect(nf).connect(ng).connect(actx.destination); n.start();
+          eng = { o1, o2, f, g, n, ng, horn: null };
+        } catch (_) { return; }
+      }
+      const t = actx.currentTime, hz = DRV.rpm / 60 * 2;
+      eng.o1.frequency.setTargetAtTime(hz, t, 0.04); eng.o2.frequency.setTargetAtTime(hz / 2, t, 0.04);
+      eng.f.frequency.setTargetAtTime(500 + thr * 1400 + DRV.rpm * 0.12, t, 0.05);
+      eng.g.gain.setTargetAtTime((0.022 + thr * 0.03) * (DRV.shiftT > 0.1 ? 0.4 : 1), t, 0.05);
+      eng.ng.gain.setTargetAtTime(squeal && sp > 6 ? 0.05 : 0, t, 0.06);
+      const hornOn = keys.h || pedal.horn;
+      if (hornOn && !eng.horn) { try { const a = actx.createOscillator(), b = actx.createOscillator(), hg = actx.createGain(); a.type = b.type = "square"; a.frequency.value = 392; b.frequency.value = 494; hg.gain.value = 0.045; a.connect(hg); b.connect(hg); hg.connect(actx.destination); a.start(); b.start(); eng.horn = { a, b }; } catch (_) {} }
+      if (!hornOn && eng.horn) { try { eng.horn.a.stop(); eng.horn.b.stop(); } catch (_) {} eng.horn = null; }
+      if (hornOn) npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(player.pos) < 14) n.spd = 5; });
+    }
+    function stopEngine() {
+      if (!eng) return; try { eng.o1.stop(); eng.o2.stop(); eng.n.stop(); if (eng.horn) { eng.horn.a.stop(); eng.horn.b.stop(); } } catch (_) {} eng = null;
+    }
+    function crashSound(k) {
+      if (!actx || !pset.sound) return;
+      try {
+        const t = actx.currentTime, len = Math.floor(actx.sampleRate * 0.35), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        const n = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); n.buffer = buf; f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0.25 * k;
+        n.connect(f).connect(g).connect(actx.destination); n.start(t);
+      } catch (_) {}
+    }
+    // dashboard: rev counter, speed, gear, boost and damage
+    const dashEl = host.querySelector("#gta-dash"), dial = host.querySelector("#gta-dial"), dg = dial.getContext("2d"), boostFill = host.querySelector("#gta-boost"), dmgFill = host.querySelector("#gta-dmg"), driftEl = host.querySelector("#gta-drift");
+    let dashTick = 0;
+    function drawDash() {
+      if (!inCar) { if (!dashEl.hidden) dashEl.hidden = true; return; }
+      if (dashEl.hidden) dashEl.hidden = false;
+      if (dashTick++ % 2) return;
+      const v = inCar, W = dial.width, R = W / 2, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5, rk = clamp((DRV.rpm - 600) / 6600, 0, 1);
+      dg.clearRect(0, 0, W, W);
+      dg.fillStyle = "rgba(8,11,16,.72)"; dg.beginPath(); dg.arc(R, R, R - 3, 0, 7); dg.fill();
+      dg.lineWidth = 9; dg.lineCap = "round"; dg.strokeStyle = "rgba(255,255,255,.14)"; dg.beginPath(); dg.arc(R, R, R - 16, a0, a0 + sweep); dg.stroke();
+      dg.strokeStyle = rk > 0.86 ? "#ff4d4d" : rk > 0.7 ? "#ffb84d" : "#e9eef5"; dg.beginPath(); dg.arc(R, R, R - 16, a0, a0 + sweep * Math.max(0.01, rk)); dg.stroke();
+      dg.strokeStyle = "rgba(255,77,77,.8)"; dg.lineWidth = 3; dg.beginPath(); dg.arc(R, R, R - 27, a0 + sweep * 0.86, a0 + sweep); dg.stroke();
+      dg.fillStyle = "rgba(255,255,255,.55)"; dg.font = "700 11px system-ui"; dg.textAlign = "center"; dg.textBaseline = "middle";
+      for (let i = 0; i <= 7; i++) { const a = a0 + sweep * i / 7; dg.fillText(String(i), R + Math.cos(a) * (R - 36), R + Math.sin(a) * (R - 36)); }
+      dg.fillStyle = "#fff"; dg.font = "800 40px system-ui"; dg.fillText(String(Math.round(Math.abs(v.speed) * 2.2)), R, R - 2);
+      dg.fillStyle = "rgba(255,255,255,.6)"; dg.font = "700 11px system-ui"; dg.fillText("MPH", R, R + 22);
+      dg.fillStyle = DRV.gear < 0 ? "#ffb84d" : "#7bffb0"; dg.font = "800 17px system-ui"; dg.fillText(DRV.gear < 0 ? "R" : Math.abs(v.speed) < 0.3 && !DRV.thr ? "N" : String(DRV.gear), R, R + 44);
+      boostFill.style.width = Math.round(DRV.boost * 100) + "%";
+      dmgFill.style.width = Math.round(v.hp) + "%"; dmgFill.style.background = v.hp < 25 ? "#ef4444" : v.hp < 55 ? "#f59e0b" : "#22c55e";
+    }
+    function setDriving(on) {
+      host.classList.toggle("driving", on);
+      const b = host.querySelector('.gta-b[data-k="car"]'); if (b) b.textContent = on ? "EXIT" : "ENTER";
+      if (!on) { Object.keys(pedal).forEach((k) => { pedal[k] = false; }); host.querySelectorAll(".gta-b.held").forEach((x) => x.classList.remove("held")); if (DRV.drift) endDrift(); tyreMarks(null, false); if (camMode === 2) camMode = 0; if (eng) { eng.g.gain.value = 0; } stopEngine(); camera.fov = 60; camera.updateProjectionMatrix(); }
+      else { DRV.gear = 1; DRV.rpm = 900; DRV.steer = 0; DRV.lastFwd = 0; }
     }
 
     // ======== traffic: AI drivers that keep to their lane, stop at signals and yield ========
@@ -729,7 +974,7 @@
     const yawOf = (axis, s) => (axis === "z" ? (s > 0 ? 0 : Math.PI) : (s > 0 ? Math.PI / 2 : -Math.PI / 2));
     // signals: each intersection runs N-S green → yellow → all red → E-W green → yellow → all red
     const SIG_G = 7, SIG_Y = 1.6, SIG_R = 1.2, SIG_HALF = SIG_G + SIG_Y + SIG_R, SIG_T = 2 * SIG_HALF;
-    let simT = 0;
+    let simT = 0, noAI = false;
     const sigOff = (X, Z) => ((STREETS.indexOf(X) * 3 + STREETS.indexOf(Z) * 5) % 7) / 7 * SIG_T;
     function signal(X, Z, axis) {                    // axis "z" = traffic moving along z (the N-S street at x = X)
       let k = (simT + sigOff(X, Z)) % SIG_T; const mine = axis === "z" ? k < SIG_HALF : k >= SIG_HALF;
@@ -781,7 +1026,8 @@
       const body = new T.Mesh(van ? GEO.van : GEO.sedan, kind === "police" ? paint(0xf4f5f7) : paint(color)); body.position.y = 0.55 + (van ? 1.0 : 0.62); g.add(body);
       const cab = new T.Mesh(van ? GEO.vanCab : GEO.sedanCab, glassMat); cab.position.set(0, van ? 1.75 : 1.65, van ? 1.7 : -0.2); g.add(cab);
       if (kind === "police") { const hood = new T.Mesh(GEO.sedanCab, paint(0x15181f)); hood.scale.set(1.12, 0.5, 0.9); hood.position.set(0, 1.0, 0); g.add(hood); }
-      [[1.0, 1.45], [-1.0, 1.45], [1.0, -1.45], [-1.0, -1.45]].forEach(([x, z]) => { const w = new T.Mesh(GEO.wheel, wheelMat); w.rotation.z = Math.PI / 2; w.position.set(x * 1.03, 0.5, z * (van ? 1.15 : 1)); g.add(w); });
+      const front = [];
+      [[1.0, 1.45], [-1.0, 1.45], [1.0, -1.45], [-1.0, -1.45]].forEach(([x, z]) => { const w = new T.Mesh(GEO.wheel, wheelMat); w.rotation.z = Math.PI / 2; w.position.set(x * 1.03, 0.5, z * (van ? 1.15 : 1)); g.add(w); if (z > 0) front.push(w); });
       let lights = null;
       if (kind === "police") {
         const bar = new T.Mesh(GEO.bar, paint(0x111111)); bar.position.set(0, 2.24, -0.2); g.add(bar);
@@ -790,13 +1036,13 @@
       if (kind === "taxi") { const sg = new T.Mesh(GEO.sign, taxiSign); sg.position.set(0, 2.3, -0.2); g.add(sg); }
       addCarLights(g, 1.1, L / 2, 1.0, false);
       shadowify(g, true, false);
-      return { g, L, lights };
+      return { g, L, lights, front };
     }
     const CAR_NAMES = { sedan: ["Sedan", "Coupe", "Hatchback", "Compact"], van: ["Box Van", "Minivan"], taxi: ["Taxi"], police: ["Police Cruiser"] };
     function makeAI(kind, axis, S, s, p) {
       const color = kind === "taxi" ? 0xf2c230 : TCOLS[Math.floor(Math.random() * TCOLS.length)], built = buildCar(kind, color);
       const v = { g: built.g, name: CAR_NAMES[kind][Math.floor(Math.random() * CAR_NAMES[kind].length)], pos: new T.Vector3(), yaw: yawOf(axis, s), speed: 0,
-        maxSpeed: kind === "police" ? 46 : kind === "van" ? 30 : 38, accel: kind === "police" ? 24 : 16, turn: 1.8, len: built.L, lights: built.lights,
+        maxSpeed: kind === "police" ? 46 : kind === "van" ? 30 : 38, accel: kind === "police" ? 24 : 16, turn: 1.8, len: built.L, lights: built.lights, wheelsF: built.front,
         ai: { kind, axis, S, s, p, plan: null, vmax: kind === "police" ? 11 : 8 + Math.random() * 4, stuck: 0, ghost: 0, honk: 0, vy: yawOf(axis, s), mode: "patrol", bump: 0 } };
       aiPlace(v); v.g.rotation.y = v.ai.vy; scene.add(v.g); vehicles.push(v); return v;
     }
@@ -893,7 +1139,7 @@
       simT += dt; paintSignals();
       let n = 0;
       for (let i = vehicles.length - 1; i >= 0; i--) { const v = vehicles[i]; if (!v.ai || v.ai.kind === "police") continue; n++; stepLane(v, dt, false); }
-      if (n < TRAFFIC_N && Math.random() < 0.05) spawnTraffic(55);
+      if (n < TRAFFIC_N && !noAI && Math.random() < 0.05) spawnTraffic(55);
     }
 
     // ======== wanted system: police that see you, chase you on the roads, search, and arrest ========
@@ -950,7 +1196,7 @@
     function updatePolice(dt) {
       const cars = policeCars(), want = POLICE_FOR[wanted] || 4;
       polSpawnT -= dt;
-      if (cars.length < want && polSpawnT <= 0) { polSpawnT = wanted ? 1.5 : 8; const sp = freeSpot(wanted ? 70 : 60, wanted ? 140 : 220); if (sp) makeAI("police", sp.axis, sp.S, sp.s, sp.p); }
+      if (cars.length < want && polSpawnT <= 0 && !noAI) { polSpawnT = wanted ? 1.5 : 8; const sp = freeSpot(wanted ? 70 : 60, wanted ? 140 : 220); if (sp) makeAI("police", sp.axis, sp.S, sp.s, sp.p); }
       if (cars.length > want) { const far = cars.filter((v) => v !== inCar && v.pos.distanceTo(player.pos) > 70); if (far.length) removeAI(far[0]); }
       const target = heat.seen || !wanted ? player.pos : heat.last;
       const flash = Math.floor(simT * 6) % 2 === 0;
@@ -1055,12 +1301,22 @@
       if (signal(X, Z, axis) === "r" && wanted === 0 && policeSees(inCar.pos)) { addWanted(1); actionEl.textContent = "RAN A RED LIGHT"; setTimeout(() => { if (actionEl.textContent === "RAN A RED LIGHT") actionEl.textContent = ""; }, 1500); }
     }
     // the player's car hitting other cars
-    function carCollisions(v, px, pz) {
+    function carCollisions(v, px, pz, loose) {
       for (const o of vehicles) {
         if (o === v) continue; const d = Math.hypot(o.pos.x - v.pos.x, o.pos.z - v.pos.z); if (d > 3.3) continue;
-        const spd = Math.abs(v.speed); v.pos.x = px; v.pos.z = pz; v.speed *= -0.25;
+        const spd = v.vx != null ? Math.hypot(v.vx, v.vz) : Math.abs(v.speed);
+        if (!loose) { v.pos.x = px; v.pos.z = pz; }
+        else { const nx = (v.pos.x - o.pos.x) / (d || 1), nz = (v.pos.z - o.pos.z) / (d || 1); v.pos.x = o.pos.x + nx * 3.31; v.pos.z = o.pos.z + nz * 3.31; }
         if (o.ai) { o.ai.bump = 2.5; o.speed = 0; }
-        if (spd > 8) { shake = Math.max(shake, Math.min(0.8, spd / 40)); setHealth(health - spd * 0.25); if (o.ai && o.ai.kind === "police") crime(1, "You hit a police car."); else if (spd > 14) crime(1, "Hit and run."); }
+        else if (o.vx != null || !o.ai) { carVel(o); syncExternal(o); o.vx += (v.vx || 0) * 0.55; o.vz += (v.vz || 0) * 0.55; o.speed = o._spd = o.vx * Math.sin(o.yaw) + o.vz * Math.cos(o.yaw); }
+        if (v.vx != null) { v.vx *= -0.25; v.vz *= -0.25; } v.speed *= -0.25;
+        if (spd > 8) {
+          if (v.hp != null) v.hp = Math.max(0, v.hp - (spd - 8) * 1.6); if (!o.ai) { carVel(o); o.hp = Math.max(0, o.hp - (spd - 8) * 1.2); }
+          if (v === inCar) {
+            crashSound(Math.min(1, spd / 30)); shake = Math.max(shake, Math.min(0.8, spd / 40)); setHealth(health - spd * 0.25);
+            if (o.ai && o.ai.kind === "police") crime(1, "You hit a police car."); else if (o.ai && spd > 14) crime(1, "Hit and run.");
+          }
+        }
         return true;
       }
       return false;
@@ -1272,8 +1528,11 @@
 
     // ---- contacts & calls (services cost in-game cash) ----
     const CONTACTS = [
-      { name: "Dex", role: "Mechanic", col: "#f59e0b", svc: "Bring my car", price: () => 250, run() {
-        if (inCar) return { fail: "You're already driving, genius." };
+      { name: "Dex", role: "Mechanic", col: "#f59e0b", svc: "Bring or fix my car", price: () => (inCar ? 150 : 250), run() {
+        if (inCar) {
+          if (inCar.hp == null || inCar.hp >= 99) return { fail: "Your ride's fine. Quit calling me." };
+          inCar.hp = 100; inCar.burnT = 0; inCar.warned = false; return { say: "Remote tune-up… done. Don't ask how.", text: "Fixed your " + inCar.name + ". That's $150." };
+        }
         const mine = vehicles.filter((v) => !v.ai); if (!mine.length) return { fail: "No cars around yet. Give me a minute." };
         let best = mine[0], bd = 1e9; mine.forEach((v) => { const d = v.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = v; } });
         const side = player.yaw + Math.PI / 2; let x = player.pos.x + Math.sin(side) * 4.5, z = player.pos.z + Math.cos(side) * 4.5;
@@ -1696,14 +1955,14 @@
         if (k === "r") startReload();
         if (k === "t") togglePhone();
         if (k === "g") throwGrenade();
-        if (k === " ") oneShot("kick");
+        if (k === " " && !inCar) oneShot("kick");
         if (k === "e") toggleCar();                // enter / exit vehicle
         if (k === "q") oneShot("nod");
-        if (k === "c") camMode = (camMode + 1) % 2;
+        if (k === "c") camMode = (camMode + 1) % (inCar ? 3 : 2);
         if (k === "shift") running = true;
       }
       if (e.type === "keyup" && k === "shift") running = false;
-      if ([" ", "w", "a", "s", "d", "e", "q", "c", "f", "g", "r", "t", "Shift"].includes(k)) e.preventDefault();
+      if ([" ", "w", "a", "s", "d", "e", "q", "c", "f", "g", "h", "r", "t", "Shift", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
     };
     dom.addEventListener("keydown", kh); dom.addEventListener("keyup", kh);
 
@@ -1729,7 +1988,11 @@
     host.querySelectorAll(".gta-b").forEach((b) => {
       const k = b.dataset.k;
       if (k === "run") { b.onpointerdown = () => { running = !running; b.classList.toggle("on", running); }; return; }
-      if (k === "cam") { b.onpointerdown = () => { camMode = (camMode + 1) % 2; }; return; }
+      if (k === "cam") { b.onpointerdown = () => { camMode = (camMode + 1) % (inCar ? 3 : 2); }; return; }
+      if (k in pedal) {                             // driving pedals: held down, not tapped
+        const on = (e) => { pedal[k] = true; b.classList.add("held"); try { b.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); }, off = () => { pedal[k] = false; b.classList.remove("held"); };
+        b.onpointerdown = on; b.onpointerup = off; b.onpointercancel = off; b.onlostpointercapture = off; return;
+      }
       if (k === "fire") { b.onpointerdown = () => fire(); return; }
       if (k === "reload") { b.onpointerdown = () => startReload(); return; }
       if (k === "throw") { b.onpointerdown = () => throwGrenade(); return; }
@@ -1795,7 +2058,7 @@
       }
 
       if (mixer) mixer.update(dt);
-      updateNPCs(dt); updateTraffic(dt); updatePolice(dt);
+      updateNPCs(dt); updateTraffic(dt); updatePolice(dt); updateLooseCars(dt); updatePuffs(dt); drawDash();
       if (!cine.active && !dead) { updateCops(dt); updateHeat(dt); updateBust(dt); redLightCheck(); }
       drawRadar(); updateSiren(dt); updateEffects(dt); if (!dead) checkPickups(); updateReload(dt);
       phoneFrame();
@@ -1805,9 +2068,16 @@
         cineCamera(dt);
       } else if (selfieCamera()) {
         // phone camera in selfie mode faces the player
+      } else if (inCar && camMode === 2) {
+        // hood camera
+        const v = inCar, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), L = (v.len || 4.4);
+        camera.position.set(v.pos.x + fx * L * 0.12, 2.5, v.pos.z + fz * L * 0.12);
+        if (shake > 0.001) camera.position.y += Math.cos(ts * 0.07) * shake * 0.3;
+        camera.lookAt(v.pos.x + fx * 30, 1.9, v.pos.z + fz * 30); camera.rotateZ(-DRV.roll * 1.5);
       } else {
         const tgt = new T.Vector3(player.pos.x, 3.2, player.pos.z);
-        const cd = camMode === 0 ? camDist : 5.5, cp = (camMode === 0 ? camPitch : 0.1) + recoil;
+        const spK = inCar ? clamp(Math.abs(inCar.speed) / inCar.maxSpeed, 0, 1.3) : 0;
+        const cd = (camMode === 0 ? camDist : inCar ? 7 : 5.5) * (1 + spK * 0.28), cp = (camMode === 0 ? (inCar ? Math.min(camPitch, 0.34) : camPitch) : inCar ? 0.16 : 0.1) + recoil;
         const cxp = tgt.x - Math.sin(camYaw) * Math.cos(cp) * cd;
         const czp = tgt.z - Math.cos(camYaw) * Math.cos(cp) * cd;
         const cyp = tgt.y + Math.sin(cp) * cd + 2;
@@ -1816,6 +2086,7 @@
         camera.lookAt(tgt);
       }
 
+      if (inCar) { const want = 60 + clamp(Math.abs(inCar.speed) / inCar.maxSpeed, 0, 1.2) * 12 + (DRV.boosting ? 7 : 0); if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * clamp(dt * 3, 0, 1); camera.updateProjectionMatrix(); } }
       // keep the sun's shadow frustum tight around the player (snapped to whole texels to avoid shimmer)
       if (sun.castShadow) {
         const sc = sun.shadow.camera, texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
@@ -1924,6 +2195,7 @@
       if (torn) return; torn = true;
       cancelAnimationFrame(raf);
       if (siren) { try { siren.o.stop(); } catch (_) {} siren = null; }
+      stopEngine();
       disposeComposer();
       if (sun.shadow) { if (sun.shadow.map) sun.shadow.map.dispose(); sun.shadow.map = null; }
       if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); skyMesh = null; }
@@ -1947,6 +2219,12 @@
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
       setQuality: (q) => setQuality(q), renderer,
+      drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
+      loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
+      crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
+      clearAI: () => { noAI = true; vehicles.filter((v) => v.ai).forEach(removeAI); },
+      placeCar: (x, z, yaw) => { if (!inCar) return; inCar.pos.set(x, 0, z); inCar.yaw = yaw; inCar.vx = inCar.vz = 0; inCar.speed = inCar._spd = 0; },
+      wreckTest: () => { const v = vehicles.find((x) => !x.ai && !x.wreck); if (!v) return "none"; carVel(v); v.hp = 0; return v.name; },
       debug: () => ({ heat: { seen: heat.seen, unseenT: +heat.unseenT.toFixed(1), outT: +heat.outT.toFixed(1), last: [Math.round(heat.last.x), Math.round(heat.last.z)] }, police: vehicles.filter((v) => v.ai && v.ai.kind === "police").map((v) => ({ x: Math.round(v.pos.x), z: Math.round(v.pos.z), mode: v.ai.mode, nd: v.ai.noDirect > simT, spd: +v.speed.toFixed(1), axis: v.ai.axis, S: v.ai.S, s: v.ai.s })), cops: cops.length, simT: +simT.toFixed(1), cine: cine.active, dead, traffic: vehicles.filter((v) => v.ai && v.ai.kind !== "police").map((v) => +v.speed.toFixed(1)) }),
       engine: () => ({ label: engineLabel(), quality, sky: !!(skyMesh && skyMesh.visible), env: !!envRT, post: !!composer, bloom: !!(composer && bloomPass), shadows: renderer.shadowMap.enabled && sun.castShadow, shadowMap: sun.shadow.mapSize.x, toneMapping: renderer.toneMapping, pixelRatio: renderer.getPixelRatio(), addons: addons ? { sky: !!addons.Sky, post: !!addons.post } : "loading" }) };
     requestAnimationFrame(frame);
