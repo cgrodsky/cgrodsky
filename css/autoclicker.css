@@ -1,0 +1,70 @@
+/* Auto Clicker — the OP Auto Clicker 3.0 window: classic Windows form, group boxes, grey buttons. */
+.ac-win { --ac-bg: #f0f0f0; --ac-line: #dcdcdc; --ac-btn: #e1e1e1; --ac-btn-b: #adadad; --ac-text: #000; --ac-field: #fff;
+  box-sizing: border-box; min-height: 100%; padding: 10px 12px 12px; background: var(--ac-bg); color: var(--ac-text);
+  font: 13px/1.25 "Segoe UI", Tahoma, system-ui, sans-serif; display: flex; flex-direction: column; gap: 8px; }
+body.dark .ac-win { --ac-bg: #2b2b2b; --ac-line: #4a4a4a; --ac-btn: #3a3a3a; --ac-btn-b: #5c5c5c; --ac-text: #f0f0f0; --ac-field: #1f1f1f; }
+.ac-g { margin: 0; padding: 6px 10px 10px; border: 1px solid var(--ac-line); border-radius: 0; min-width: 0; }
+.ac-g legend { padding: 0 3px; font-size: 13px; }
+.ac-g:disabled { opacity: .75; }
+.ac-win input[type=number], .ac-win select { box-sizing: border-box; height: 24px; border: 1px solid #7a7a7a; border-radius: 0; background: var(--ac-field); color: var(--ac-text); font: inherit; padding: 0 4px; }
+.ac-win input[type=number] { text-align: right; -moz-appearance: textfield; }
+.ac-win input[type=number]::-webkit-inner-spin-button, .ac-win input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ac-win select { background: #e5e5e5; border-color: #acacac; min-width: 92px; }
+body.dark .ac-win select { background: #3a3a3a; }
+.ac-win input:focus-visible, .ac-win select:focus-visible, .ac-win button:focus-visible { outline: 1px dotted var(--ac-text); outline-offset: 1px; }
+.ac-iv { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ac-iv span { margin-right: 6px; }
+.ac-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ac-l { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.ac-l > span:first-child { min-width: 84px; }
+.ac-r { display: inline-flex; align-items: center; gap: 4px; cursor: default; margin-top: 6px; }
+.ac-r input, .ac-cp > input[type=radio] { margin: 0; accent-color: #333; }
+.ac-spin { display: inline-flex; align-items: stretch; }
+.ac-spin .ac-times { width: 52px; }
+.ac-spin-b { display: flex; flex-direction: column; }
+.ac-spin-b button { all: unset; width: 16px; height: 11px; font-size: 7px; line-height: 11px; text-align: center; border: 1px solid #acacac; border-left: 0; background: var(--ac-btn); color: var(--ac-text); cursor: default; }
+.ac-spin-b button:active { background: #cce4f7; }
+.ac-cp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.ac-cp .ac-r { margin-top: 0; }
+.ac-grow { flex: 1; }
+.ac-xy { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.ac-pick, .ac-bigbtn, .ac-smbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  background: var(--ac-btn); border: 1px solid var(--ac-btn-b); color: var(--ac-text); cursor: default; touch-action: manipulation; }
+.ac-pick { height: 30px; padding: 0 14px; }
+.ac-pick:hover, .ac-bigbtn:hover:not(:disabled), .ac-smbtn:hover:not(:disabled) { background: #e5f1fb; border-color: #0078d7; }
+body.dark .ac-pick:hover, body.dark .ac-bigbtn:hover:not(:disabled), body.dark .ac-smbtn:hover:not(:disabled) { background: #2a3f52; }
+.ac-pick:active, .ac-bigbtn:active:not(:disabled), .ac-smbtn:active:not(:disabled) { background: #cce4f7; border-color: #005499; }
+.ac-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 4px; }
+.ac-bigbtn { height: 44px; padding: 0 10px; font-size: 13px; }
+.ac-bigbtn:disabled, .ac-smbtn:disabled { color: #8d8d8d; background: #cccccc; border-color: #bfbfbf; }
+body.dark .ac-bigbtn:disabled, body.dark .ac-smbtn:disabled { background: #333; border-color: #444; color: #777; }
+.ac-sub { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--ac-line); }
+.ac-sub[hidden] { display: none; }
+.ac-sub .ac-l { margin: 0; }
+.ac-smbtn { height: 28px; padding: 0 12px; }
+.ac-smbtn.ac-recording { color: #c42b1c; border-color: #c42b1c; }
+.ac-rec-n { color: #666; font-size: 12px; } body.dark .ac-rec-n { color: #aaa; }
+.ac-status { font-size: 12px; color: #555; } body.dark .ac-status { color: #aaa; }
+@media (max-width: 460px) { .ac-two { grid-template-columns: 1fr; } }
+.ac-badge-ic { display: inline-flex; width: 16px; height: 16px; background: #fff; border-radius: 4px; padding: 1px; }
+
+.ac-badge {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2147483400;
+  background: rgba(20, 20, 24, .92); color: #fff; font: 600 13px/1 "Segoe UI", system-ui, sans-serif;
+  padding: 10px 16px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4);
+  pointer-events: none; display: flex; align-items: center; gap: 7px; border: 1px solid rgba(255, 255, 255, .18);
+  animation: acPulse 1s ease-in-out infinite;
+}
+.ac-badge b { color: #ffd34d; font-size: 14px; }
+@keyframes acPulse { 0%, 100% { box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 0 rgba(255, 90, 90, .5); } 50% { box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 6px rgba(255, 90, 90, 0); } }
+
+
+/* the inverted click-point cursor marker */
+.ac-marker { position: fixed; z-index: 2147483350; pointer-events: none; transform: translate(-3px, -2px); mix-blend-mode: difference; }
+.ac-marker.ac-hide { display: none; }
+.ac-marker svg { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.ac-marker-ring { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid #fff; border-radius: 50%; animation: acRing 1.1s ease-out infinite; }
+@keyframes acRing { 0% { transform: scale(.35); opacity: .85; } 100% { transform: scale(1.9); opacity: 0; } }
+
+body.ac-arming, body.ac-arming * { cursor: crosshair !important; }
+.ac-arm-hint { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 2147483360; background: rgba(20, 20, 24, .92); color: #fff; padding: 10px 18px; border-radius: 999px; font: 600 13px/1 "Segoe UI", system-ui, sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); pointer-events: none; }
