@@ -118,6 +118,7 @@
       <div class="gta-tl">
         <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · C cam</div>
         <button class="gta-qbtn" id="gta-qbtn" title="Graphics quality">${UE_MARK}<span id="gta-qlbl">UE5</span></button>
+        <canvas class="gta-radar" id="gta-radar" width="150" height="150"></canvas>
         <div class="gta-qmenu" id="gta-qmenu" hidden>
           <div class="gta-qm-hd">${UE_MARK}<span id="gta-qm-name">Unreal Engine 5</span></div>
           <div class="gta-qm-sub">Graphics quality</div>
@@ -219,16 +220,22 @@
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
     dual(ground, new T.MeshStandardMaterial({ color: 0x464a52, roughness: 0.9, metalness: 0 })); ground.receiveShadow = true;
 
-    // road markings (dashed centre lines along the avenues)
+    // road markings: dashed centre lines on the streets between the blocks, plus stop lines at every intersection
     const lineMat = new T.MeshBasicMaterial({ color: 0xf4d54a });
     const lineMatHi = new T.MeshStandardMaterial({ color: 0xf4d54a, roughness: 0.7 });
-    const BLOCK = 44;
-    const lineGeoA = new T.PlaneGeometry(1.1, 6), lineGeoB = new T.PlaneGeometry(6, 1.1);
-    for (let g = -3; g <= 3; g++) {
-      for (let d = -140; d < 140; d += 12) {
-        const a = new T.Mesh(lineGeoA, lineMat); a.rotation.x = -Math.PI / 2; a.position.set(g * BLOCK, 0.05, d + 3); scene.add(a); dual(a, lineMatHi).receiveShadow = true;
-        const b = new T.Mesh(lineGeoB, lineMat); b.rotation.x = -Math.PI / 2; b.position.set(d + 3, 0.05, g * BLOCK); scene.add(b); dual(b, lineMatHi).receiveShadow = true;
-      }
+    const BLOCK = 44, STREETS = [-110, -66, -22, 22, 66, 110];   // street centre lines (blocks sit at multiples of BLOCK)
+    {
+      const dashes = [], stops = [];
+      STREETS.forEach((S) => { for (let d = -140; d < 140; d += 12) { if (STREETS.some((C) => Math.abs(C - (d + 3)) < 9)) continue; dashes.push([S, d + 3, 0], [d + 3, S, 1]); } });
+      STREETS.forEach((X) => STREETS.forEach((Z) => [1, -1].forEach((sg) => { stops.push([X + 3 * sg, Z - sg * 6.6, 0], [X - sg * 6.6, Z - 3 * sg, 1]); })));
+      const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(-Math.PI / 2, 0, 0), one = new T.Vector3(1, 1, 1);
+      const inst = (geo, matLo, matHi, list) => {
+        const im = new T.InstancedMesh(geo, matLo, list.length);
+        list.forEach(([x, z, rot], i) => { e.set(-Math.PI / 2, 0, rot ? Math.PI / 2 : 0); q.setFromEuler(e); m.compose(new T.Vector3(x, 0.05, z), q, one); im.setMatrixAt(i, m); });
+        im.instanceMatrix.needsUpdate = true; scene.add(im); dual(im, matHi).receiveShadow = true; return im;
+      };
+      inst(new T.PlaneGeometry(0.5, 5), lineMat, lineMatHi, dashes);
+      inst(new T.PlaneGeometry(2.8, 0.55), new T.MeshBasicMaterial({ color: 0xe9edf2 }), new T.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.7 }), stops);
     }
 
     // ---- city buildings (grid of blocks) ----
@@ -275,8 +282,8 @@
         const shop = SHOPS[gx + "," + gz];
         if (!shop && (gx + gz) % 5 === 0) continue;            // occasional empty lot (never skip a shop)
         const cx = gx * BLOCK, cz = gz * BLOCK;
-        let hw = 12 + Math.random() * 6, hd = 12 + Math.random() * 6, h = 16 + Math.random() * 46;
-        if (shop) { hw = 15; hd = 15; h = 20; }
+        let hw = 10 + Math.random() * 3, hd = 10 + Math.random() * 3, h = 16 + Math.random() * 46;   // leaves 12-unit, two-lane streets
+        if (shop) { hw = 12; hd = 12; h = 20; }
         let hiMat;
         const b = new T.Mesh(new T.BoxGeometry(hw * 2, h, hd * 2), shop
           ? (hiMat = new T.MeshStandardMaterial({ color: shop.col, roughness: 0.8, metalness: 0.05 }), new T.MeshLambertMaterial({ color: shop.col }))
@@ -313,7 +320,7 @@
       addCarLights(g, 1.1, 2.2, 1.25, true);
       g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
     }
-    [[22, 6, 0, 0xb23b3b], [-22, -10, Math.PI, 0x2f5fb0], [8, 24, Math.PI / 2, 0xd6a52a], [-6, -26, 0, 0x2d8f4e], [26, -20, Math.PI, 0x7a3fb0]].forEach((c) => car(c[0], c[1], c[2], c[3]));
+    void car;   // (parked props replaced by live traffic)
 
     // ---- character (built later, after FBX loads) ----
     let char = null, mixer = null, actions = {}, current = null, charReady = false, faceOffset = 0;
@@ -468,48 +475,50 @@
     // ---- wanted level + police ----
     function updateStars() { let s = ""; for (let i = 0; i < 5; i++) s += i < wanted ? "★" : "☆"; starsEl.textContent = s; }
     function setHealth(v) { if (cheat.god && v < health) v = health; health = clamp(v, 0, 100); healthFill.style.width = health + "%"; healthFill.style.background = health < 25 ? "#e5484d" : health < 55 ? "#f5a623" : "#38c172"; if (health <= 0 && !dead) wasted(); }
-    function addWanted(n) { if (dead) return; const prev = wanted; wanted = clamp(wanted + n, 0, 5); stats.maxWanted = Math.max(stats.maxWanted, wanted); wantedT = 0; updateStars(); if (wanted > prev) for (let i = 0; i < Math.min(2, wanted); i++) if (cops.length < wanted * 2) spawnCop(); }
-    function spawnCop() {
+    function addWanted(n) { if (dead) return; wanted = clamp(wanted + n, 0, 5); stats.maxWanted = Math.max(stats.maxWanted, wanted); wantedT = 0; heat.last.copy(player.pos); heat.seen = true; heat.unseenT = 0; heat.outT = 0; updateStars(); }
+    function spawnCop(atX, atZ) {
       const g = makePed(0x1c3f8f);            // navy uniform
       const cap = new T.Mesh(new T.BoxGeometry(0.75, 0.28, 0.75), new T.MeshStandardMaterial({ color: 0x0d1b3a })); cap.position.y = 3.95; g.add(g.userData.cap = cap);
       const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 30;
-      g.position.set(player.pos.x + Math.cos(a) * r, 0, player.pos.z + Math.sin(a) * r); scene.add(g); shadowify(g, true, false);
+      if (atX != null) g.position.set(atX, 0, atZ); else g.position.set(player.pos.x + Math.cos(a) * r, 0, player.pos.z + Math.sin(a) * r);
+      scene.add(g); shadowify(g, true, false);
       cops.push({ grp: g, phase: Math.random() * 6, cd: 1 + Math.random() });
     }
     function updateCops(dt) {
-      // keep the right number of cops for the wanted level
-      const want = wanted * 2;
-      if (!dead && cops.length < want && Math.random() < 0.08) spawnCop();
+      // officers on foot come out of police cars; at 4+ stars backup also arrives on foot
+      if (!dead && wanted >= 4 && cops.length < wanted * 2 && Math.random() < 0.02) spawnCop();
       for (let i = cops.length - 1; i >= 0; i--) {
         const c = cops[i];
+        if (c.dead) { c.deadT += dt; if (c.deadT > 5) { scene.remove(c.grp); cops.splice(i, 1); } continue; }
         if (wanted === 0) { scene.remove(c.grp); cops.splice(i, 1); continue; }
-        const dx = player.pos.x - c.grp.position.x, dz = player.pos.z - c.grp.position.z, d = Math.hypot(dx, dz) || 1;
-        const spd = 5.5, nx = c.grp.position.x + (dx / d) * spd * dt, nz = c.grp.position.z + (dz / d) * spd * dt;
+        const tx = heat.seen ? player.pos.x : heat.last.x, tz = heat.seen ? player.pos.z : heat.last.z;   // chase you, or search where you were last seen
+        const dx = tx - c.grp.position.x, dz = tz - c.grp.position.z, d = Math.hypot(dx, dz) || 1, pd = c.grp.position.distanceTo(player.pos);
+        const spd = d > 1.8 ? 5.8 : 0, nx = c.grp.position.x + (dx / d) * spd * dt, nz = c.grp.position.z + (dz / d) * spd * dt;
         if (!nearestBlocked(nx, nz)) { c.grp.position.x = nx; c.grp.position.z = nz; }
+        else if (!nearestBlocked(nx, c.grp.position.z)) c.grp.position.x = nx; else if (!nearestBlocked(c.grp.position.x, nz)) c.grp.position.z = nz;
         c.grp.rotation.y = Math.atan2(dx, dz);
-        c.phase += dt * 10; const sw = Math.sin(c.phase) * 0.6, u = c.grp.userData;
+        c.phase += dt * (spd ? 10 : 0); const sw = Math.sin(c.phase) * 0.6, u = c.grp.userData;
         u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw; u.armR.rotation.x = sw;
-        // shoot at the player when close and wanted >= 2
+        // at 2+ stars they shoot when they can see you
         c.cd -= dt;
-        if (d < 34 && wanted >= 2 && c.cd <= 0) {
+        if (pd < 34 && wanted >= 2 && c.cd <= 0 && heat.seen) {
           c.cd = 1.4;
           const from = new T.Vector3(c.grp.position.x, 3.2, c.grp.position.z);
           tracer(from, new T.Vector3(player.pos.x, 3.2, player.pos.z));
-          if (Math.random() < 0.55) setHealth(health - (4 + wanted * 2));
+          if (Math.random() < 0.5) setHealth(health - (3 + wanted * 2));
         }
-        if (d < 22 && wanted >= 1) shake = Math.max(shake, 0.05);
+        if (pd < 22 && wanted >= 1) shake = Math.max(shake, 0.05);
       }
     }
-    function updateWanted(dt) {
-      if (dead || wanted === 0) return;
-      wantedT += dt;
-      if (wantedT > 12) { wanted = clamp(wanted - 1, 0, 5); wantedT = 0; updateStars(); } // evade: decays over time
-    }
+    function killCop(c) { if (c.dead) return; c.dead = true; c.deadT = 0; c.grp.rotation.set(0, c.grp.rotation.y, Math.PI / 2); c.grp.position.y = 0.6; }
     function wasted() {
-      dead = true; wastedEl.hidden = false; shake = Math.max(shake, 1);
+      dead = true; wastedEl.querySelector(".gta-wasted-t").textContent = "WASTED"; wastedEl.classList.remove("busted");
+      const sub = wastedEl.querySelector(".gta-wasted-sub"); if (sub) sub.remove();
+      wastedEl.hidden = false; shake = Math.max(shake, 1);
     }
     function respawn() {
-      dead = false; wastedEl.hidden = true; wanted = 0; wantedT = 0; updateStars(); setHealth(100);
+      dead = false; wastedEl.hidden = true; wanted = 0; wantedT = 0; updateStars(); setHealth(100); heat.seen = false; starsEl.classList.remove("search");
+      vehicles.filter((v) => v.ai && v.ai.kind === "police" && v.ai.mode !== "patrol").forEach(removeAI);
       cops.forEach((c) => scene.remove(c.grp)); cops.length = 0;
       inCar = null; if (char) char.visible = true;
       player.pos.set(0, 0, 8); player.yaw = Math.PI;
@@ -580,7 +589,11 @@
       tracer(origin.clone().addScaledVector(dir, 2), origin.clone().addScaledVector(dir, 120));
       let best = null, bd = 1e9;
       npcs.forEach((n) => { if (!n.alive) return; const to = new T.Vector3(n.grp.position.x - origin.x, 0, n.grp.position.z - origin.z); const d = to.length(); if (d > 95) return; to.normalize(); if (to.dot(dir) > 0.985 && d < bd) { bd = d; best = n; } });
-      if (best) { setTimeout(() => killNPC(best), 50); addWanted(1); fitAdd("hits", 1); }
+      let bestCop = null;
+      cops.forEach((c) => { if (c.dead) return; const to = new T.Vector3(c.grp.position.x - origin.x, 0, c.grp.position.z - origin.z); const d = to.length(); if (d > 95) return; to.normalize(); if (to.dot(dir) > 0.985 && d < bd) { bd = d; bestCop = c; } });
+      if (bestCop) { setTimeout(() => killCop(bestCop), 50); addWanted(wanted < 2 ? 2 - wanted : 1); fitAdd("hits", 1); }
+      else if (best) { setTimeout(() => killNPC(best), 50); addWanted(1); fitAdd("hits", 1); }
+      else if (!wanted) crime(1, "Shots fired.");
       if (ammo <= 0) startReload();
     }
     // -- reload (with a hand/weapon animation) --
@@ -616,7 +629,9 @@
       const smoke = new T.Mesh(new T.SphereGeometry(1, 12, 10), new T.MeshBasicMaterial({ color: 0x333333, transparent: true, opacity: 0.6 }));
       smoke.position.copy(pos); scene.add(smoke); explosions.push({ mesh: smoke, t: -0.1, blast: true, smoke: true });
       let hit = false; npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(pos) < 13) { killNPC(n); hit = true; } });
-      if (hit) addWanted(2);
+      cops.forEach((c) => { if (!c.dead && c.grp.position.distanceTo(pos) < 13) { killCop(c); hit = true; } });
+      vehicles.forEach((v) => { if (v.ai && v.pos.distanceTo(pos) < 9) { v.ai.bump = 4; v.speed = 0; } });
+      if (hit) addWanted(2); else crime(1, "An explosion was reported.");
     }
     function updateEffects(dt) {
       shake = Math.max(0, shake - dt * 1.6); recoil = Math.max(0, recoil - dt * 0.4);
@@ -676,7 +691,13 @@
         speedEl.textContent = ""; carHintEl.textContent = "";
       } else {
         const v = nearestVehicle(); if (!v) return;
-        inCar = v; stats.car = true; carStolen(v); v.speed = 0; if (char) char.visible = false; carHintEl.textContent = "";
+        if (v.ai) {                                      // carjacking: the driver gets out and runs
+          const pol = v.ai.kind === "police"; v.ai = null; if (v.lights) { v.lights.r.visible = v.lights.b.visible = false; }
+          const d = makePed(TCOLS[Math.floor(Math.random() * TCOLS.length)]); d.position.set(v.pos.x + Math.cos(v.yaw) * 2.6, 0, v.pos.z - Math.sin(v.yaw) * 2.6); scene.add(d); shadowify(d, true, false);
+          npcs.push({ grp: d, dir: Math.atan2(d.position.z - player.pos.z, d.position.x - player.pos.x), spd: 5, phase: 0, alive: true, deadT: 0 });
+          crime(pol ? 2 : 1, pol ? "You stole a police car." : "Carjacking reported.");
+        } else carStolen(v);
+        inCar = v; stats.car = true; v.speed = 0; if (char) char.visible = false; carHintEl.textContent = "";
       }
     }
     function driveCar(dt) {
@@ -690,9 +711,10 @@
       const frac = clamp(Math.abs(v.speed) / v.maxSpeed, 0, 1);
       v.yaw += steer * v.turn * dt * frac * Math.sign(v.speed || 1);
       const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
-      const nx = v.pos.x + fx * v.speed * dt, nz = v.pos.z + fz * v.speed * dt;
+      const nx = v.pos.x + fx * v.speed * dt, nz = v.pos.z + fz * v.speed * dt, px0 = v.pos.x, pz0 = v.pos.z;
       if (nearestBlocked(nx, v.pos.z)) v.speed *= -0.25; else v.pos.x = clamp(nx, -150, 150);
       if (nearestBlocked(v.pos.x, nz)) v.speed *= -0.25; else v.pos.z = clamp(nz, -150, 150);
+      carCollisions(v, px0, pz0);
       v.g.position.set(v.pos.x, 0, v.pos.z); v.g.rotation.y = v.yaw;
       player.pos.set(v.pos.x, 0, v.pos.z); player.yaw = v.yaw;
       camYaw = lerpAngle(camYaw, v.yaw, clamp(dt * 3, 0, 1));
@@ -700,6 +722,352 @@
       // run over pedestrians
       if (Math.abs(v.speed) > 6) npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(v.pos) < 2.6) { killNPC(n); addWanted(1); } });
     }
+
+    // ======== traffic: AI drivers that keep to their lane, stop at signals and yield ========
+    const ST_HALF = 6, LANE = 3, ROAD_END = 138;
+    const laneOf = (axis, S, s) => (axis === "z" ? S + LANE * s : S - LANE * s);     // the fixed coordinate of a lane
+    const yawOf = (axis, s) => (axis === "z" ? (s > 0 ? 0 : Math.PI) : (s > 0 ? Math.PI / 2 : -Math.PI / 2));
+    // signals: each intersection runs N-S green → yellow → all red → E-W green → yellow → all red
+    const SIG_G = 7, SIG_Y = 1.6, SIG_R = 1.2, SIG_HALF = SIG_G + SIG_Y + SIG_R, SIG_T = 2 * SIG_HALF;
+    let simT = 0;
+    const sigOff = (X, Z) => ((STREETS.indexOf(X) * 3 + STREETS.indexOf(Z) * 5) % 7) / 7 * SIG_T;
+    function signal(X, Z, axis) {                    // axis "z" = traffic moving along z (the N-S street at x = X)
+      let k = (simT + sigOff(X, Z)) % SIG_T; const mine = axis === "z" ? k < SIG_HALF : k >= SIG_HALF;
+      if (!mine) return "r"; k %= SIG_HALF; return k < SIG_G ? "g" : k < SIG_G + SIG_Y ? "y" : "r";
+    }
+    // traffic lights: one pole + 3 lamps per approach (instanced, so it's only a few draw calls)
+    const APPROACH = [];
+    STREETS.forEach((X) => STREETS.forEach((Z) => { [1, -1].forEach((s) => { APPROACH.push({ X, Z, axis: "z", s }); APPROACH.push({ X, Z, axis: "x", s }); }); }));
+    const poleIM = new T.InstancedMesh(new T.CylinderGeometry(0.14, 0.14, 7, 6), new T.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.6, metalness: 0.5 }), APPROACH.length);
+    const headIM = new T.InstancedMesh(new T.BoxGeometry(0.75, 2.3, 0.5), new T.MeshStandardMaterial({ color: 0x15181d, roughness: 0.7 }), APPROACH.length);
+    const lampIM = new T.InstancedMesh(new T.BoxGeometry(0.46, 0.46, 0.1), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), APPROACH.length * 3);
+    const lineIMs = [poleIM, headIM, lampIM];
+    {
+      const m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
+      APPROACH.forEach((ap, i) => {
+        // pole on the right-hand curb, just before the intersection, facing oncoming cars
+        const px = ap.axis === "z" ? ap.X + ap.s * 7.3 : ap.X - ap.s * 7.6, pz = ap.axis === "z" ? ap.Z - ap.s * 7.6 : ap.Z - ap.s * 7.3;
+        const face = ap.axis === "z" ? (ap.s > 0 ? Math.PI : 0) : (ap.s > 0 ? -Math.PI / 2 : Math.PI / 2);
+        q.setFromAxisAngle(up, face);
+        m.compose(new T.Vector3(px, 3.5, pz), q, one); poleIM.setMatrixAt(i, m);
+        m.compose(new T.Vector3(px, 6.6, pz), q, one); headIM.setMatrixAt(i, m);
+        const fx = Math.sin(face) * 0.27, fz = Math.cos(face) * 0.27;
+        [7.3, 6.6, 5.9].forEach((y, k) => { m.compose(new T.Vector3(px + fx, y, pz + fz), q, one); lampIM.setMatrixAt(i * 3 + k, m); lampIM.setColorAt(i * 3 + k, new T.Color(0x222222)); });
+      });
+      lineIMs.forEach((im) => { im.instanceMatrix.needsUpdate = true; scene.add(im); });
+      shadowify(poleIM, true, false); shadowify(headIM, true, false);
+    }
+    const LAMP_ON = [new T.Color(2.4, 0.15, 0.1), new T.Color(2.4, 1.5, 0.1), new T.Color(0.15, 2.4, 0.6)], LAMP_OFF = [new T.Color(0.18, 0.03, 0.03), new T.Color(0.18, 0.13, 0.02), new T.Color(0.02, 0.16, 0.06)];
+    let sigPaintT = 0;
+    function paintSignals() {
+      if (simT - sigPaintT < 0.15) return; sigPaintT = simT;
+      APPROACH.forEach((ap, i) => { const st = signal(ap.X, ap.Z, ap.axis), on = st === "r" ? 0 : st === "y" ? 1 : 2; for (let k = 0; k < 3; k++) lampIM.setColorAt(i * 3 + k, k === on ? LAMP_ON[k] : LAMP_OFF[k]); });
+      lampIM.instanceColor.needsUpdate = true;
+    }
+
+    // cars: simple low-poly sedans, vans, taxis and police cruisers (shared geometry)
+    const GEO = {
+      sedan: new T.BoxGeometry(2.2, 1.25, 4.4), sedanCab: new T.BoxGeometry(2.0, 0.95, 2.3),
+      van: new T.BoxGeometry(2.3, 2.0, 5.0), vanCab: new T.BoxGeometry(2.1, 0.8, 1.2),
+      wheel: new T.CylinderGeometry(0.5, 0.5, 0.36, 12), bar: new T.BoxGeometry(1.5, 0.26, 0.5), light: new T.BoxGeometry(0.62, 0.24, 0.46), sign: new T.BoxGeometry(0.9, 0.34, 0.36),
+    };
+    const wheelMat = new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 }), glassMat = new T.MeshStandardMaterial({ color: 0x10151c, metalness: 0.4, roughness: 0.12 }); envMats.push(glassMat);
+    const copRed = glowMat(0xff2a2a, 5), copBlue = glowMat(0x2a6bff, 5), taxiSign = glowMat(0xffd84a, 1.6);
+    const TCOLS = [0xc23a3a, 0x2f6fd0, 0xe8e8ea, 0x1d1f24, 0x3f9a4d, 0x8a5cc7, 0x9aa3ad, 0xc96a2b, 0x24828a, 0x6b4a3a];
+    const paintCache = {};
+    const paint = (c) => paintCache[c] || (paintCache[c] = (envMats.push(new T.MeshStandardMaterial({ color: c, metalness: 0.45, roughness: 0.38 })), envMats[envMats.length - 1]));
+    function buildCar(kind, color) {
+      const g = new T.Group(), van = kind === "van", L = van ? 5 : 4.4;
+      const body = new T.Mesh(van ? GEO.van : GEO.sedan, kind === "police" ? paint(0xf4f5f7) : paint(color)); body.position.y = 0.55 + (van ? 1.0 : 0.62); g.add(body);
+      const cab = new T.Mesh(van ? GEO.vanCab : GEO.sedanCab, glassMat); cab.position.set(0, van ? 1.75 : 1.65, van ? 1.7 : -0.2); g.add(cab);
+      if (kind === "police") { const hood = new T.Mesh(GEO.sedanCab, paint(0x15181f)); hood.scale.set(1.12, 0.5, 0.9); hood.position.set(0, 1.0, 0); g.add(hood); }
+      [[1.0, 1.45], [-1.0, 1.45], [1.0, -1.45], [-1.0, -1.45]].forEach(([x, z]) => { const w = new T.Mesh(GEO.wheel, wheelMat); w.rotation.z = Math.PI / 2; w.position.set(x * 1.03, 0.5, z * (van ? 1.15 : 1)); g.add(w); });
+      let lights = null;
+      if (kind === "police") {
+        const bar = new T.Mesh(GEO.bar, paint(0x111111)); bar.position.set(0, 2.24, -0.2); g.add(bar);
+        const r = new T.Mesh(GEO.light, copRed), b = new T.Mesh(GEO.light, copBlue); r.position.set(-0.42, 2.36, -0.2); b.position.set(0.42, 2.36, -0.2); g.add(r, b); lights = { r, b };
+      }
+      if (kind === "taxi") { const sg = new T.Mesh(GEO.sign, taxiSign); sg.position.set(0, 2.3, -0.2); g.add(sg); }
+      addCarLights(g, 1.1, L / 2, 1.0, false);
+      shadowify(g, true, false);
+      return { g, L, lights };
+    }
+    const CAR_NAMES = { sedan: ["Sedan", "Coupe", "Hatchback", "Compact"], van: ["Box Van", "Minivan"], taxi: ["Taxi"], police: ["Police Cruiser"] };
+    function makeAI(kind, axis, S, s, p) {
+      const color = kind === "taxi" ? 0xf2c230 : TCOLS[Math.floor(Math.random() * TCOLS.length)], built = buildCar(kind, color);
+      const v = { g: built.g, name: CAR_NAMES[kind][Math.floor(Math.random() * CAR_NAMES[kind].length)], pos: new T.Vector3(), yaw: yawOf(axis, s), speed: 0,
+        maxSpeed: kind === "police" ? 46 : kind === "van" ? 30 : 38, accel: kind === "police" ? 24 : 16, turn: 1.8, len: built.L, lights: built.lights,
+        ai: { kind, axis, S, s, p, plan: null, vmax: kind === "police" ? 11 : 8 + Math.random() * 4, stuck: 0, ghost: 0, honk: 0, vy: yawOf(axis, s), mode: "patrol", bump: 0 } };
+      aiPlace(v); v.g.rotation.y = v.ai.vy; scene.add(v.g); vehicles.push(v); return v;
+    }
+    const onLane = (a) => a.kind !== "police" || a.mode === "patrol";
+    function aiPlace(v) { const a = v.ai, L = onLane(a) ? laneOf(a.axis, a.S, a.s) : a.S; if (a.axis === "z") v.pos.set(L, 0, a.p); else v.pos.set(a.p, 0, L); v.g.position.copy(v.pos); }
+    function freeSpot(minD, maxD) {
+      for (let tries = 0; tries < 60; tries++) {
+        const axis = Math.random() < 0.5 ? "x" : "z", S = STREETS[Math.floor(Math.random() * STREETS.length)], p = (Math.random() * 2 - 1) * 120;
+        if (STREETS.some((C) => Math.abs(C - p) < ST_HALF + 6)) continue;
+        const s = Math.random() < 0.5 ? 1 : -1, L = laneOf(axis, S, s), x = axis === "z" ? L : p, z = axis === "z" ? p : L;
+        const d = Math.hypot(x - player.pos.x, z - player.pos.z); if (d < minD || d > maxD) continue;
+        if (vehicles.some((o) => Math.hypot(o.pos.x - x, o.pos.z - z) < 12)) continue;
+        return { axis, S, s, p };
+      }
+      return null;
+    }
+    const TRAFFIC_N = isTouch ? 10 : 14;
+    function spawnTraffic(minD) {
+      const sp = freeSpot(minD, 260); if (!sp) return null;
+      const r = Math.random(), kind = r < 0.14 ? "taxi" : r < 0.3 ? "van" : "sedan";
+      return makeAI(kind, sp.axis, sp.S, sp.s, sp.p);
+    }
+    function removeAI(v) { scene.remove(v.g); const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1); }
+
+    // what's directly in front of a car: returns the free distance ahead
+    function gapAhead(v, range, width) {
+      const f = { x: Math.sin(v.ai ? v.ai.vy : v.yaw), z: Math.cos(v.ai ? v.ai.vy : v.yaw) }; let gap = 1e9, byPlayer = false;
+      const test = (x, z, r, isPlayer) => {
+        const dx = x - v.pos.x, dz = z - v.pos.z, fw = dx * f.x + dz * f.z; if (fw <= 0.5 || fw > range) return;
+        const lat = Math.abs(dx * f.z - dz * f.x); if (lat > width + r) return;
+        const g = fw - v.len / 2 - r - 0.6; if (g < gap) { gap = g; byPlayer = !!isPlayer; }
+      };
+      vehicles.forEach((o) => { if (o !== v) test(o.pos.x, o.pos.z, 2.3, o === inCar); });
+      if (!inCar && !dead) test(player.pos.x, player.pos.z, 0.8, true);
+      npcs.forEach((n) => { if (n.alive) test(n.grp.position.x, n.grp.position.z, 0.7); });
+      cops.forEach((c) => { if (!c.dead) test(c.grp.position.x, c.grp.position.z, 0.7); });
+      return { gap, byPlayer };
+    }
+    function crossAhead(a) { let best = null, bd = 1e9; STREETS.forEach((C) => { const d = (C - a.p) * a.s; if (d > -ST_HALF && d < bd) { bd = d; best = C; } }); return best; }
+    const beyond = (C, s) => STREETS.some((o) => (o - C) * s > 1);
+    function chooseTurn(v, C) {
+      const a = v.ai, perp = a.axis === "z" ? "x" : "z", opts = [];
+      const laneNow = onLane(a) ? laneOf(a.axis, a.S, a.s) : a.S;
+      if (beyond(C, a.s)) opts.push({ turn: 0 });
+      [1, -1].forEach((s2) => { if (beyond(laneNow, s2) || STREETS.some((o) => (o - a.S) * s2 > 1)) opts.push({ turn: s2, perp }); });
+      if (a.kind === "police" && a.mode !== "patrol") {        // pursuit: take the road that heads toward the target
+        const tx = a.tx - (a.axis === "z" ? a.S : C), tz = a.tz - (a.axis === "z" ? C : a.S);
+        let best = opts[0], bs = -1e9;
+        opts.forEach((o) => { const dir = o.turn === 0 ? (a.axis === "z" ? [0, a.s] : [a.s, 0]) : (perp === "z" ? [0, o.turn] : [o.turn, 0]); const sc = dir[0] * tx + dir[1] * tz; if (sc > bs) { bs = sc; best = o; } });
+        return best;
+      }
+      const straight = opts.find((o) => o.turn === 0);
+      if (straight && Math.random() < 0.55) return straight;
+      const turns = opts.filter((o) => o.turn !== 0); return turns.length ? turns[Math.floor(Math.random() * turns.length)] : straight;
+    }
+    function stepLane(v, dt, ignoreLights) {
+      const a = v.ai;
+      // plan the next intersection
+      const C = crossAhead(a);
+      if (C != null && (!a.plan || a.plan.C !== C) && (C - a.p) * a.s < 24) {
+        const o = chooseTurn(v, C);
+        a.plan = { C, turn: o ? o.turn : 0 };
+        if (a.plan.turn) { const newAxis = a.axis === "z" ? "x" : "z"; a.plan.newAxis = newAxis; a.plan.pTurn = onLane(a) ? laneOf(newAxis, C, a.plan.turn) : C; }
+      }
+      // speed: follow traffic, stop at red lights
+      let target = a.vmax;
+      const ga = a.ghost > 0 ? { gap: 1e9, byPlayer: false } : gapAhead(v, 18, onLane(a) ? 1.25 : 0.5);
+      target = Math.min(target, Math.max(0, ga.gap) * 1.4);
+      if (!ignoreLights && C != null) {
+        const X = a.axis === "z" ? a.S : C, Z = a.axis === "z" ? C : a.S, dStop = (C - a.p) * a.s - (ST_HALF + 3);
+        if (dStop > -0.4) { const st = signal(X, Z, a.axis); if (st === "r" || (st === "y" && dStop > 4)) target = Math.min(target, Math.max(0, dStop) * 1.2); }
+      }
+      if (a.bump > 0) { a.bump -= dt; target = 0; }
+      v.speed += clamp(target - v.speed, -16 * dt, 6 * dt); if (v.speed < 0.02) v.speed = 0;
+      // stuck behind something that isn't moving (not a red light): honk, then squeeze past
+      if (v.speed < 1.2 && ga.gap < 3) {
+        a.stuck += dt;
+        if (ga.byPlayer && a.stuck > 1.2 && simT - a.honk > 4 && v.pos.distanceTo(player.pos) < 40) { a.honk = simT; tone([330, 0, 330], 0.12, 0.04); }
+        if (!ga.byPlayer && a.stuck > 5) { a.ghost = 1.4; a.stuck = 0; }
+      } else a.stuck = 0;
+      if (a.ghost > 0) a.ghost -= dt;
+      // move along the lane, turning where the lanes meet (no sideways jump)
+      a.p += a.s * v.speed * dt;
+      if (a.plan && a.plan.turn && (a.plan.pTurn - a.p) * a.s <= 0) {
+        const over = (a.p - a.plan.pTurn) * a.s, laneNow = onLane(a) ? laneOf(a.axis, a.S, a.s) : a.S;
+        a.axis = a.plan.newAxis; a.S = a.plan.C; a.s = a.plan.turn; a.p = laneNow + a.s * over; a.plan = null;
+      } else if (a.plan && !a.plan.turn && (a.p - a.plan.C) * a.s > ST_HALF + 2) a.plan = null;
+      if (Math.abs(a.p) > ROAD_END) { a.s = -a.s; a.p = clamp(a.p, -ROAD_END, ROAD_END); a.plan = null; }   // dead end: U-turn
+      v.yaw = yawOf(a.axis, a.s);
+      a.vy = lerpAngle(a.vy, v.yaw, clamp(dt * 7, 0, 1));
+      aiPlace(v); v.g.rotation.y = a.vy;
+    }
+    function updateTraffic(dt) {
+      simT += dt; paintSignals();
+      let n = 0;
+      for (let i = vehicles.length - 1; i >= 0; i--) { const v = vehicles[i]; if (!v.ai || v.ai.kind === "police") continue; n++; stepLane(v, dt, false); }
+      if (n < TRAFFIC_N && Math.random() < 0.05) spawnTraffic(55);
+    }
+
+    // ======== wanted system: police that see you, chase you on the roads, search, and arrest ========
+    const heat = { last: new T.Vector3(), seen: false, unseenT: 0, outT: 0, chk: 0 };
+    const zoneR = () => 22 + wanted * 12;
+    function segClear(ax, az, bx, bz) {
+      for (const b of buildings) {
+        let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az, hw = b.hw - 1.6, hd = b.hd - 1.6;
+        const slab = (p, d, lo, hi) => { if (Math.abs(d) < 1e-6) return p >= lo && p <= hi; let u = (lo - p) / d, w = (hi - p) / d; if (u > w) { const t = u; u = w; w = t; } t0 = Math.max(t0, u); t1 = Math.min(t1, w); return t0 <= t1; };
+        if (slab(ax, dx, b.x - hw, b.x + hw) && slab(az, dz, b.z - hd, b.z + hd)) return false;
+      }
+      return true;
+    }
+    function policeSees(pt) {
+      const R = 46 + wanted * 10;
+      const look = (x, z) => Math.hypot(x - pt.x, z - pt.z) < R && segClear(x, z, pt.x, pt.z);
+      return vehicles.some((v) => v.ai && v.ai.kind === "police" && look(v.pos.x, v.pos.z)) || cops.some((c) => !c.dead && look(c.grp.position.x, c.grp.position.z));
+    }
+    // a crime: police nearby see it; otherwise a bystander may call it in
+    function crime(stars, why) {
+      if (dead) return;
+      if (wanted > 0 || policeSees(player.pos)) { addWanted(stars); return; }
+      const witness = npcs.some((n) => n.alive && n.grp.position.distanceTo(player.pos) < 30);
+      if (witness && Math.random() < 0.6) setTimeout(() => { if (!dead && !torn) { addWanted(stars); toast("phone", "Someone called the police", why || "A witness reported you."); } }, 2500);
+    }
+    function loseCops() {
+      wanted = 0; updateStars(); heat.seen = false; starsEl.classList.remove("search");
+      actionEl.textContent = "LOST THE POLICE"; setTimeout(() => { if (actionEl.textContent === "LOST THE POLICE") actionEl.textContent = ""; }, 1800);
+    }
+    function updateHeat(dt) {
+      if (wanted === 0) { starsEl.classList.remove("search"); return; }
+      heat.chk -= dt; if (heat.chk <= 0) { heat.chk = 0.2; heat.seen = policeSees(player.pos); }
+      if (heat.seen) { heat.last.copy(player.pos); heat.unseenT = 0; heat.outT = 0; }
+      else {
+        heat.unseenT += dt;
+        if (player.pos.distanceTo(heat.last) > zoneR()) heat.outT += dt; else heat.outT = Math.max(0, heat.outT - dt * 0.5);
+        if (heat.outT > 3 + wanted * 1.5 || heat.unseenT > 30 + wanted * 6) loseCops();
+      }
+      starsEl.classList.toggle("search", !heat.seen);
+    }
+    // police cars
+    const POLICE_FOR = [1, 1, 2, 2, 3, 4];             // 1 patrol car is always around to witness crimes
+    let polSpawnT = 0;
+    const policeCars = () => vehicles.filter((v) => v.ai && v.ai.kind === "police");
+    function snapToStreet(v) {                          // back onto the road grid from free driving
+      const a = v.ai; let best = null;
+      STREETS.forEach((S) => {
+        const dz = Math.abs(v.pos.x - S); if (!best || dz < best.d) best = { d: dz, axis: "z", S, p: v.pos.z };
+        const dx = Math.abs(v.pos.z - S); if (dx < best.d) best = { d: dx, axis: "x", S, p: v.pos.x };
+      });
+      a.axis = best.axis; a.S = best.S; a.p = clamp(best.p, -ROAD_END, ROAD_END); a.plan = null;
+      const fwd = a.axis === "z" ? Math.cos(v.yaw) : Math.sin(v.yaw); a.s = fwd >= 0 ? 1 : -1;
+    }
+    function updatePolice(dt) {
+      const cars = policeCars(), want = POLICE_FOR[wanted] || 4;
+      polSpawnT -= dt;
+      if (cars.length < want && polSpawnT <= 0) { polSpawnT = wanted ? 1.5 : 8; const sp = freeSpot(wanted ? 70 : 60, wanted ? 140 : 220); if (sp) makeAI("police", sp.axis, sp.S, sp.s, sp.p); }
+      if (cars.length > want) { const far = cars.filter((v) => v !== inCar && v.pos.distanceTo(player.pos) > 70); if (far.length) removeAI(far[0]); }
+      const target = heat.seen || !wanted ? player.pos : heat.last;
+      const flash = Math.floor(simT * 6) % 2 === 0;
+      cars.forEach((v) => {
+        const a = v.ai, chase = wanted > 0;
+        if (v.lights) { v.lights.r.visible = chase ? flash : false; v.lights.b.visible = chase ? !flash : false; }
+        if (!chase) { if (a.mode !== "patrol") { a.mode = "patrol"; snapToStreet(v); a.vmax = 10; } stepLane(v, dt, false); return; }
+        a.tx = target.x; a.tz = target.z;
+        const dist = Math.hypot(target.x - v.pos.x, target.z - v.pos.z);
+        // drive straight at you only when the path is wide enough for the car (else stay on the roads)
+        const ox = Math.cos(Math.atan2(target.x - v.pos.x, target.z - v.pos.z)) * 1.3, oz = -Math.sin(Math.atan2(target.x - v.pos.x, target.z - v.pos.z)) * 1.3;
+        const direct = dist < 34 && simT > (a.noDirect || 0) && segClear(v.pos.x + ox, v.pos.z + oz, target.x + ox, target.z + oz) && segClear(v.pos.x - ox, v.pos.z - oz, target.x - ox, target.z - oz);
+        // officers get out when you're on foot and close
+        if (!inCar && dist < 18 && Math.abs(v.speed) < 3 && (!a.deployT || simT - a.deployT > 10) && cops.filter((c) => !c.dead).length < wanted * 2 + 1) {
+          a.deployT = simT;
+          [1, -1].forEach((sd) => { const cx = v.pos.x + Math.cos(v.yaw) * 2.6 * sd, cz = v.pos.z - Math.sin(v.yaw) * 2.6 * sd; spawnCop(nearestBlocked(cx, cz) ? v.pos.x : cx, nearestBlocked(cx, cz) ? v.pos.z : cz); });
+        }
+        if (direct) {
+          if (a.mode !== "direct") a.mode = "direct";
+          const want = Math.atan2(target.x - v.pos.x, target.z - v.pos.z);
+          v.yaw = lerpAngle(v.yaw, want, clamp(dt * 2.6, 0, 1)); a.vy = v.yaw;
+          const close = inCar ? 4.5 : 8;
+          const tgtSpd = dist > close ? Math.min(24, dist * 1.6) : 0;
+          v.speed += clamp(tgtSpd - v.speed, -26 * dt, 14 * dt);
+          const nx = v.pos.x + Math.sin(v.yaw) * v.speed * dt, nz = v.pos.z + Math.cos(v.yaw) * v.speed * dt;
+          if (nearestBlocked(nx, nz)) { v.speed *= -0.3; a.blockT = (a.blockT || 0) + dt; if (a.blockT > 0.8) { a.blockT = 0; a.noDirect = simT + 3; } } else { a.blockT = 0; v.pos.x = clamp(nx, -148, 148); v.pos.z = clamp(nz, -148, 148); }
+          // ram the player's car
+          if (inCar && v.pos.distanceTo(inCar.pos) < 3.6 && Math.abs(v.speed) > 4) { inCar.speed *= 0.55; v.speed *= 0.3; shake = Math.max(shake, 0.35); setHealth(health - 2); }
+          v.g.position.copy(v.pos); v.g.rotation.y = v.yaw;
+        } else {
+          if (a.mode !== "pursuit") { a.mode = "pursuit"; snapToStreet(v); }
+          a.vmax = 24; stepLane(v, dt, true);
+          // turn around if the target is behind and far along this street
+          const along = (a.axis === "z" ? target.z - v.pos.z : target.x - v.pos.x) * a.s, side = Math.abs(a.axis === "z" ? target.x - v.pos.x : target.z - v.pos.z);
+          if (along < -30 && side < 20 && v.speed < 30) { a.s = -a.s; a.plan = null; }
+        }
+      });
+    }
+    // busted: police hold you down on foot, or box your car in
+    let bustT = 0;
+    function updateBust(dt) {
+      if (dead || wanted === 0) { bustT = 0; return; }
+      const near = inCar
+        ? Math.abs(inCar.speed) < 2 && policeCars().some((v) => v !== inCar && v.pos.distanceTo(inCar.pos) < 6.5)
+        : !player.moving && cops.some((c) => !c.dead && c.grp.position.distanceTo(player.pos) < 2.8);
+      bustT = near ? bustT + dt : Math.max(0, bustT - dt * 2);
+      actionEl.textContent = near && bustT > 0.4 ? "GETTING ARRESTED…" : actionEl.textContent === "GETTING ARRESTED…" ? "" : actionEl.textContent;
+      if (bustT > (inCar ? 2.6 : 1.8)) busted();
+    }
+    function busted() {
+      dead = true; bustT = 0; actionEl.textContent = "";
+      const fine = Math.min(ps.cash, Math.max(100, Math.round(ps.cash * 0.1)));
+      wastedEl.querySelector(".gta-wasted-t").textContent = "BUSTED"; wastedEl.classList.add("busted");
+      let sub = wastedEl.querySelector(".gta-wasted-sub"); if (!sub) { sub = document.createElement("div"); sub.className = "gta-wasted-sub"; wastedEl.insertBefore(sub, wastedEl.querySelector(".gta-respawn")); }
+      sub.textContent = "Fine: " + money(fine) + " · grenades taken";
+      setCash(ps.cash - fine, "Police fine"); inv.grenade = 0; updateWeaponHUD();
+      wastedEl.hidden = false; if (phoneOpen) togglePhone(false);
+    }
+    // radar (top-left): turns with the camera; shows roads, police, the search zone and pickups
+    const radar = host.querySelector("#gta-radar"), rg = radar.getContext("2d");
+    let radarTick = 0;
+    function drawRadar() {
+      if (radarTick++ % 2) return;
+      const W = radar.width, R = W / 2, sc = 0.62, fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx;
+      rg.setTransform(1, 0, 0, 1, 0, 0); rg.clearRect(0, 0, W, W);
+      rg.save(); rg.beginPath(); rg.arc(R, R, R - 2, 0, 7); rg.clip();
+      rg.fillStyle = "#1f2731"; rg.fillRect(0, 0, W, W);
+      rg.setTransform(rx * sc, -fx * sc, rz * sc, -fz * sc, R, R);
+      rg.translate(-player.pos.x, -player.pos.z);
+      rg.strokeStyle = "#4b5665"; rg.lineWidth = ST_HALF * 2;
+      STREETS.forEach((S) => { rg.beginPath(); rg.moveTo(S, -150); rg.lineTo(S, 150); rg.moveTo(-150, S); rg.lineTo(150, S); rg.stroke(); });
+      rg.fillStyle = "#4b5665"; rg.fillRect(-22, -22, 44, 44);
+      if (wanted > 0 && !heat.seen) { rg.fillStyle = Math.floor(simT * 3) % 2 ? "rgba(239,68,68,.28)" : "rgba(59,130,246,.28)"; rg.beginPath(); rg.arc(heat.last.x, heat.last.z, zoneR(), 0, 7); rg.fill(); }
+      pickups.forEach((pu) => { if (pu.got) return; rg.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; rg.beginPath(); rg.arc(pu.spot.x, pu.spot.z, 3.2, 0, 7); rg.fill(); });
+      vehicles.forEach((v) => { if (v === inCar) return; const pol = v.ai && v.ai.kind === "police"; rg.fillStyle = pol ? (wanted && Math.floor(simT * 6) % 2 ? "#ef4444" : "#3b82f6") : "rgba(220,226,235,.55)"; const r = pol ? 3 : 1.8; rg.fillRect(v.pos.x - r, v.pos.z - r, r * 2, r * 2); });
+      cops.forEach((c) => { if (c.dead) return; rg.fillStyle = "#60a5fa"; rg.beginPath(); rg.arc(c.grp.position.x, c.grp.position.z, 1.8, 0, 7); rg.fill(); });
+      rg.restore();
+      // player arrow (points where the player faces, relative to the camera)
+      const py = player.yaw, ax = Math.sin(py) * rx + Math.cos(py) * rz, ay = -(Math.sin(py) * fx + Math.cos(py) * fz), ang = Math.atan2(ax, -ay);
+      rg.setTransform(1, 0, 0, 1, R, R); rg.rotate(ang);
+      rg.fillStyle = "#fff"; rg.strokeStyle = "rgba(0,0,0,.6)"; rg.lineWidth = 1.5; rg.beginPath(); rg.moveTo(0, -7); rg.lineTo(-5, 5); rg.lineTo(0, 2.5); rg.lineTo(5, 5); rg.closePath(); rg.fill(); rg.stroke();
+      rg.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    // siren (Web Audio): louder as police get closer
+    let siren = null;
+    function ensureAudio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (_) {} }
+    function updateSiren(dt) {
+      if (!actx) return;
+      let near = 1e9; if (wanted > 0) policeCars().forEach((v) => { near = Math.min(near, v.pos.distanceTo(player.pos)); });
+      const on = pset.sound && near < 120 && !dead;
+      if (on && !siren) { try { const o = actx.createOscillator(), g = actx.createGain(); o.type = "triangle"; g.gain.value = 0; o.connect(g).connect(actx.destination); o.start(); siren = { o, g, ph: 0 }; } catch (_) {} }
+      if (siren) { siren.ph += dt; siren.o.frequency.setTargetAtTime(880 + 330 * Math.sin(siren.ph * 2.4), actx.currentTime, 0.03); siren.g.gain.setTargetAtTime(on ? 0.05 * clamp(1 - near / 120, 0, 1) : 0, actx.currentTime, 0.15); }
+    }
+    // running a red light in front of the police
+    let lastBox = null;
+    function redLightCheck() {
+      if (!inCar || Math.abs(inCar.speed) < 6) { lastBox = null; return; }
+      const X = STREETS.find((S) => Math.abs(inCar.pos.x - S) < ST_HALF), Z = STREETS.find((S) => Math.abs(inCar.pos.z - S) < ST_HALF);
+      if (X == null || Z == null) { lastBox = null; return; }
+      const key = X + "," + Z; if (key === lastBox) return; lastBox = key;
+      const axis = Math.abs(Math.sin(inCar.yaw)) > Math.abs(Math.cos(inCar.yaw)) ? "x" : "z";
+      if (signal(X, Z, axis) === "r" && wanted === 0 && policeSees(inCar.pos)) { addWanted(1); actionEl.textContent = "RAN A RED LIGHT"; setTimeout(() => { if (actionEl.textContent === "RAN A RED LIGHT") actionEl.textContent = ""; }, 1500); }
+    }
+    // the player's car hitting other cars
+    function carCollisions(v, px, pz) {
+      for (const o of vehicles) {
+        if (o === v) continue; const d = Math.hypot(o.pos.x - v.pos.x, o.pos.z - v.pos.z); if (d > 3.3) continue;
+        const spd = Math.abs(v.speed); v.pos.x = px; v.pos.z = pz; v.speed *= -0.25;
+        if (o.ai) { o.ai.bump = 2.5; o.speed = 0; }
+        if (spd > 8) { shake = Math.max(shake, Math.min(0.8, spd / 40)); setHealth(health - spd * 0.25); if (o.ai && o.ai.kind === "police") crime(1, "You hit a police car."); else if (spd > 14) crime(1, "Hit and run."); }
+        return true;
+      }
+      return false;
+    }
+    // ---- start the city moving ----
+    for (let i = 0; i < TRAFFIC_N; i++) spawnTraffic(26);
+    makeAI("police", "x", STREETS[0], 1, -60);
 
     // -- boot logo sequence (publisher splash before the game) --
     const BOOT_LOGOS = [                              // add more logos here to extend the sequence
@@ -906,8 +1274,8 @@
     const CONTACTS = [
       { name: "Dex", role: "Mechanic", col: "#f59e0b", svc: "Bring my car", price: () => 250, run() {
         if (inCar) return { fail: "You're already driving, genius." };
-        if (!vehicles.length) return { fail: "No cars around yet. Give me a minute." };
-        let best = vehicles[0], bd = 1e9; vehicles.forEach((v) => { const d = v.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = v; } });
+        const mine = vehicles.filter((v) => !v.ai); if (!mine.length) return { fail: "No cars around yet. Give me a minute." };
+        let best = mine[0], bd = 1e9; mine.forEach((v) => { const d = v.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = v; } });
         const side = player.yaw + Math.PI / 2; let x = player.pos.x + Math.sin(side) * 4.5, z = player.pos.z + Math.cos(side) * 4.5;
         if (nearestBlocked(x, z)) { x = player.pos.x - Math.sin(side) * 4.5; z = player.pos.z - Math.cos(side) * 4.5; }
         best.pos.set(x, 0, z); best.yaw = player.yaw; best.speed = 0; best.g.position.set(x, 0, z); best.g.rotation.y = best.yaw;
@@ -998,7 +1366,9 @@
       pickups.forEach((pu) => { if (pu.got) return; g.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; g.beginPath(); g.arc((pu.spot.x - player.pos.x) * sc, (pu.spot.z - player.pos.z) * sc, 4.5, 0, 7); g.fill(); });
       npcs.forEach((n) => { if (!n.alive) return; g.fillStyle = "#94a3b8"; g.fillRect((n.grp.position.x - player.pos.x) * sc - 1.5, (n.grp.position.z - player.pos.z) * sc - 1.5, 3, 3); });
       const blink = Math.floor(nowMs() / 300) % 2;
-      cops.forEach((c) => { g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.beginPath(); g.arc((c.grp.position.x - player.pos.x) * sc, (c.grp.position.z - player.pos.z) * sc, 3.5, 0, 7); g.fill(); });
+      if (wanted > 0 && !heat.seen) { g.fillStyle = blink ? "rgba(239,68,68,.25)" : "rgba(59,130,246,.25)"; g.beginPath(); g.arc((heat.last.x - player.pos.x) * sc, (heat.last.z - player.pos.z) * sc, zoneR() * sc, 0, 7); g.fill(); }
+      vehicles.forEach((v) => { if (v.ai && v.ai.kind === "police") { g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.fillRect((v.pos.x - player.pos.x) * sc - 4, (v.pos.z - player.pos.z) * sc - 4, 8, 8); } });
+      cops.forEach((c) => { if (c.dead) return; g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.beginPath(); g.arc((c.grp.position.x - player.pos.x) * sc, (c.grp.position.z - player.pos.z) * sc, 3.5, 0, 7); g.fill(); });
       g.rotate(-player.yaw + Math.PI); g.fillStyle = "#38bdf8"; g.strokeStyle = "#fff"; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(0, -8); g.lineTo(-5.5, 6); g.lineTo(0, 3); g.lineTo(5.5, 6); g.closePath(); g.fill(); g.stroke();
       g.restore();
@@ -1128,14 +1498,14 @@
             <div class="gph-scan-row"><span>Tracker</span>${yes(i.tracker, false)}</div>
             <div class="gph-scan-row"><span>Value</span><b>${money(i.value)}</b></div>
             <div class="gph-scan-row"><span>Registration</span><b>${money(i.reg)}/yr</b></div>
-            <div class="gph-scan-tip">${t.owned ? "This one's yours. No alarm will go off." : i.alarm ? "Taking it sets off the alarm (+1 star)." : "Quiet car. Nobody will notice."}${!t.owned && i.tracker ? " The tracker tips off police after 15 seconds of driving." : ""}</div></div>`;
+            <div class="gph-scan-tip">${t.ai ? (t.ai.kind === "police" ? "Police cruiser. Stealing it gets you 2 stars. " : "Someone's driving it. Taking it is carjacking. ") : ""}${t.owned ? "This one's yours. No alarm will go off." : i.alarm ? "Taking it sets off the alarm (+1 star)." : "Quiet car. Nobody will notice."}${!t.owned && i.tracker ? " The tracker tips off police after 15 seconds of driving." : ""}</div></div>`;
         } else html += `<div class="gph-empty">${svg("carscan", 40)}<div>No car in range.</div><small>Walk up to a parked car to scan it.</small></div>`;
         html += `<div class="gph-sec">Nearby</div>` + (near.length ? near.slice(0, 5).map((x) => `<div class="gph-tx" data-nav><span>${escP(x.v.name)}<small>${carInfo(x.v).risk} to take</small></span><b>${Math.round(x.d * 3.28)} ft</b></div>`).join("") : `<div class="gph-empty small">No cars around.</div>`);
         show("carscan", html, true);
       },
       valet() {
         show("valet", bar("Valet") + `<div class="gph-sub">My vehicles · ${spotsOwned() ? spotsOwned() + " garage spot" + (spotsOwned() > 1 ? "s" : "") : "no garage yet"}</div>` +
-          (vehicles.length ? vehicles.map((v, i) => `<div class="gph-veh ${v === inCar ? "on" : ""}"><span class="gph-veh-ic">${svg("valet", 20)}</span><span class="gph-inm">${escP(v.name)}<small>${v === inCar ? "You're driving it" : Math.round(v.pos.distanceTo(player.pos) * 3.28) + " ft away"}</small></span>${v === inCar ? "" : `<button class="gph-pay" data-nav data-veh="${i}">Deliver $100</button>`}</div>`).join("") : `<div class="gph-empty">No vehicles yet.</div>`), true);
+          (vehicles.some((v) => !v.ai) ? vehicles.map((v, i) => v.ai ? "" : `<div class="gph-veh ${v === inCar ? "on" : ""}"><span class="gph-veh-ic">${svg("valet", 20)}</span><span class="gph-inm">${escP(v.name)}<small>${v === inCar ? "You're driving it" : Math.round(v.pos.distanceTo(player.pos) * 3.28) + " ft away"}</small></span>${v === inCar ? "" : `<button class="gph-pay" data-nav data-veh="${i}">Deliver $100</button>`}</div>`).join("") : `<div class="gph-empty">No vehicles yet.</div>`), true);
         gphScreen.querySelectorAll("[data-veh]").forEach((b) => b.onclick = () => {
           const v = vehicles[+b.dataset.veh]; if (!v) return;
           if (ps.cash < 100) return toast("valet", "Valet", "Delivery costs $100.");
@@ -1318,7 +1688,7 @@
     const dom = renderer.domElement; dom.tabIndex = 0;
     const kh = (e) => {
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      keys[k] = e.type === "keydown";
+      keys[k] = e.type === "keydown"; if (e.type === "keydown") ensureAudio();
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
       if (e.type === "keydown") {
         if (cine.active) { endCine(); e.preventDefault(); return; }   // any key skips a cutscene
@@ -1339,6 +1709,7 @@
 
     // drag look
     let drag = false, lx = 0, ly = 0;
+    host.addEventListener("pointerdown", () => ensureAudio(), true);
     dom.addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest(".gta-stick,.gta-btns,.gta-phone")) return; if (cine.active) { endCine(); return; } drag = true; lx = e.clientX; ly = e.clientY; dom.setPointerCapture(e.pointerId); dom.focus(); });
     dom.addEventListener("pointermove", (e) => { if (!drag) return; camYaw -= (e.clientX - lx) * 0.005; camPitch = clamp(camPitch + (e.clientY - ly) * 0.004, -0.15, 0.9); lx = e.clientX; ly = e.clientY; });
     dom.addEventListener("pointerup", () => { drag = false; });
@@ -1424,7 +1795,9 @@
       }
 
       if (mixer) mixer.update(dt);
-      updateNPCs(dt); if (!cine.active && !dead) { updateCops(dt); updateWanted(dt); } updateEffects(dt); if (!dead) checkPickups(); updateReload(dt);
+      updateNPCs(dt); updateTraffic(dt); updatePolice(dt);
+      if (!cine.active && !dead) { updateCops(dt); updateHeat(dt); updateBust(dt); redLightCheck(); }
+      drawRadar(); updateSiren(dt); updateEffects(dt); if (!dead) checkPickups(); updateReload(dt);
       phoneFrame();
 
       // camera
@@ -1550,6 +1923,7 @@
     function teardown() {
       if (torn) return; torn = true;
       cancelAnimationFrame(raf);
+      if (siren) { try { siren.o.stop(); } catch (_) {} siren = null; }
       disposeComposer();
       if (sun.shadow) { if (sun.shadow.map) sun.shadow.map.dispose(); sun.shadow.map = null; }
       if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); skyMesh = null; }
@@ -1573,6 +1947,7 @@
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
       setQuality: (q) => setQuality(q), renderer,
+      debug: () => ({ heat: { seen: heat.seen, unseenT: +heat.unseenT.toFixed(1), outT: +heat.outT.toFixed(1), last: [Math.round(heat.last.x), Math.round(heat.last.z)] }, police: vehicles.filter((v) => v.ai && v.ai.kind === "police").map((v) => ({ x: Math.round(v.pos.x), z: Math.round(v.pos.z), mode: v.ai.mode, nd: v.ai.noDirect > simT, spd: +v.speed.toFixed(1), axis: v.ai.axis, S: v.ai.S, s: v.ai.s })), cops: cops.length, simT: +simT.toFixed(1), cine: cine.active, dead, traffic: vehicles.filter((v) => v.ai && v.ai.kind !== "police").map((v) => +v.speed.toFixed(1)) }),
       engine: () => ({ label: engineLabel(), quality, sky: !!(skyMesh && skyMesh.visible), env: !!envRT, post: !!composer, bloom: !!(composer && bloomPass), shadows: renderer.shadowMap.enabled && sun.castShadow, shadowMap: sun.shadow.mapSize.x, toneMapping: renderer.toneMapping, pixelRatio: renderer.getPixelRatio(), addons: addons ? { sky: !!addons.Sky, post: !!addons.post } : "loading" }) };
     requestAnimationFrame(frame);
     setTimeout(() => dom.focus(), 40);

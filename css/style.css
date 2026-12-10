@@ -6216,3 +6216,11 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gph-cam-top button.on { background: #fbbf24; color: #111 !important; }
 .gph-filters { position: absolute; bottom: 92px; left: 0; right: 0; display: flex; gap: 4px; justify-content: center; }
 .gph-filters button.on { background: #fff; color: #111 !important; }
+/* Game: radar, wanted search, busted */
+.gta-radar { width: 132px; height: 132px; border-radius: 50%; border: 3px solid rgba(10,12,16,.75); box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12); pointer-events: none; background: #1f2731; }
+@media (max-height: 520px) { .gta-radar { width: 96px; height: 96px; } }
+.gta-stars.search { animation: gtaStarBlink .7s steps(2, jump-none) infinite; }
+@keyframes gtaStarBlink { 0% { opacity: 1; } 100% { opacity: .25; } }
+.gta-wasted.busted { background: rgba(0,18,60,.55); }
+.gta-wasted.busted .gta-wasted-t { color: #4f8cff; }
+.gta-wasted-sub { color: #fff; font: 700 15px system-ui; letter-spacing: .04em; text-shadow: 0 2px 8px rgba(0,0,0,.7); margin-top: -10px; }
