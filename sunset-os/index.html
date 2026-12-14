@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SunsetOS · safehouse computer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Boot -->
+<div id="boot">
+  <div class="boot-logo"><span class="sun-mark"></span>SunsetOS</div>
+  <div class="boot-bar"><i id="bootFill"></i></div>
+  <pre id="bootLog"></pre>
+</div>
+
+<!-- Login -->
+<div id="login" class="hidden">
+  <div class="login-card">
+    <div class="avatar xl">R</div>
+    <h2>Rico</h2>
+    <p>Safehouse · Coral Heights</p>
+    <form id="loginForm">
+      <input id="pw" type="password" placeholder="Password (anything works)" autocomplete="off">
+      <button>Sign in</button>
+    </form>
+  </div>
+</div>
+
+<!-- Desktop -->
+<div id="desktop" class="hidden">
+  <div id="icons"></div>
+  <div id="windows"></div>
+
+  <div id="startMenu" class="hidden">
+    <input id="startSearch" placeholder="Search apps">
+    <div id="startApps"></div>
+    <div class="start-foot">
+      <span><b class="avatar sm">R</b> Rico</span>
+      <button id="lockBtn">Lock</button>
+      <button id="powerBtn">Shut down</button>
+    </div>
+  </div>
+
+  <div id="notes"></div>
+
+  <footer id="taskbar">
+    <button id="startBtn" aria-label="Start"><span class="sun-mark"></span></button>
+    <div id="tasks"></div>
+    <div id="tray">
+      <span id="trayStars" title="Wanted level"></span>
+      <span id="trayCash" title="Bank balance">$0</span>
+      <span id="trayClock">12:00</span>
+    </div>
+  </footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
