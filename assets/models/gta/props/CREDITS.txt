@@ -17,3 +17,9 @@ water.glb
 
 ../gunplay.fbx
   "Gunplay" character animation from Mixamo (https://www.mixamo.com), used under the Mixamo terms.
+
+../rifle.glb  (the "Ranger rifle")
+  "Gun" (https://skfb.ly/CJTF) by Dries Deryckere
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: re-oriented so the barrel points forward with the grip at the origin, textures resized
+  (16 MB -> 1.9 MB).

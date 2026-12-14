@@ -133,9 +133,10 @@
         <div class="gta-map-top"><span class="gta-map-ttl">City map</span><span class="gta-map-info" id="gta-map-info"></span><button class="gta-map-x" data-mp="close" aria-label="Close map">✕</button></div>
         <div class="gta-map-zoom"><button data-mp="in" aria-label="Zoom in">+</button><button data-mp="out" aria-label="Zoom out">−</button><button data-mp="me" aria-label="Center on me">◎</button></div>
         <div class="gta-map-places" id="gta-map-places"></div>
-        <div class="gta-map-legend"><span><i style="background:#38bdf8"></i>You</span><span><i style="background:#d946ef"></i>Route</span><span><i style="background:#ffd23f"></i>Magnum</span><span><i style="background:#66ff88"></i>Grenades</span><span><i style="background:#e2e8f0"></i>Cars</span><span><i style="background:#3b82f6"></i>Police</span></div>
+        <div class="gta-map-legend"><span><i style="background:#38bdf8"></i>You</span><span><i style="background:#d946ef"></i>Route</span><span><i style="background:#ffd23f"></i>Magnum</span><span><i style="background:#66ff88"></i>Grenades</span><span><i style="background:#ff8a3d"></i>Rifle</span><span><i style="background:#e2e8f0"></i>Cars</span><span><i style="background:#3b82f6"></i>Police</span></div>
         <div class="gta-map-hint">Tap the map to set a route · drag to move · pinch or scroll to zoom</div>
       </div>
+      <div class="gta-os" id="gta-os" hidden></div>
       <div class="gta-shop" id="gta-shop" hidden><div class="gta-shop-card" role="dialog" aria-modal="true"></div></div>
       <div class="gta-stick" id="gta-stick"><div class="gta-nub" id="gta-nub"></div></div>
       <div class="gta-carhint" id="gta-carhint"></div>
@@ -292,7 +293,7 @@
       }));
     }
     // themed shops: revolver at the gun store, grenade at the army-surplus store
-    const SHOPS = { "1,0": { key: "revolver", sign: "AMMU-NATION", col: 0x6e2020, front: [-1, 0] }, "0,-1": { key: "grenade", sign: "ARMY SURPLUS", col: 0x3c4a28, front: [0, 1] } };
+    const SHOPS = { "1,0": { key: "revolver", sign: "HARBOR ARMS", col: 0x6e2020, front: [-1, 0] }, "0,-1": { key: "grenade", sign: "ARMY SURPLUS", col: 0x3c4a28, front: [0, 1] } };
     const pickupSpots = {};
     const buildings = []; // AABBs for collision {x,z,hw,hd}
     let cityModels = null, cityPlaced = -1; const skyObs = [];   // skyline buildings outside the map (only planes can reach them)
@@ -474,6 +475,7 @@
       { const bea = new T.Mesh(new T.SphereGeometry(0.45, 10, 8), glowMat(0xff3b2f, 5)); bea.position.set(382, 41.4, -64); scene.add(bea); }
       apSolid(382, -64, 10, 10, 41, "#b7c2cc");
       // hangars with curved roofs, doors facing the apron
+      pickupSpots.rifle = { x: 440, z: -40 };   // the Ranger rifle waits between the hangars
       [425, 455].forEach((x) => {
         apBox(x, 5, -70, 28, 10, 40, 0xa7adb4);
         const roof = apBox(x, 10, -70, 0, 0, 0, 0x8b939c, { geo: new T.CylinderGeometry(14, 14, 40, 20, 1, false, -Math.PI / 2, Math.PI), metal: 0.3, rough: 0.5 });
@@ -536,11 +538,12 @@
     const props = [];        // {kind, x, z, yaw}
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
-      mart: { name: "Corner Mart", icon: "\u{1F6D2}" } };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (kind !== "mart") buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+      mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" } };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (kind !== "mart" && kind !== "pc") buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
+      addProp("pc", -13, -12.8, 0); addProp("pc", 250, -41, 0);   // public computers running Sunset OS: the plaza and the airport
       // more on the sidewalks around the city
       const blocks = bldPlan.filter((p) => !p.shop), used = new Set();
       const put = (kind, n) => { for (let i = 0, tries = 0; i < n && tries < 60; tries++) {
@@ -576,9 +579,38 @@
       buildings.push({ x, z: z - 0.2, hw: 5, hd: 2.4, h: 8 });
       return g;
     }
+    // a desk with a computer on it (made here); its screen shows the Sunset OS logo
+    let pcScreenTex = null;
+    function sunsetCanvas(w, h) {
+      const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+      const bg = x.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#ffb36b"); bg.addColorStop(0.45, "#e2557a"); bg.addColorStop(1, "#33195c"); x.fillStyle = bg; x.fillRect(0, 0, w, h);
+      const r = h * 0.26, cx = w / 2, cy = h * 0.5;
+      x.save(); x.beginPath(); x.rect(0, 0, w, cy); x.clip(); const sg = x.createLinearGradient(0, cy - r, 0, cy); sg.addColorStop(0, "#fff3b0"); sg.addColorStop(1, "#ff8a3d"); x.fillStyle = sg; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+      x.globalCompositeOperation = "destination-out"; for (let i = 0; i < 4; i++) x.fillRect(cx - r, cy - r * 0.22 * (i + 1) - i * 2, r * 2, 2 + i * 1.5); x.restore();
+      x.fillStyle = "#ffffff"; x.font = `700 ${Math.round(h * 0.11)}px system-ui, sans-serif`; x.textAlign = "center"; x.fillText("Sunset OS", cx, h * 0.72);
+      return c;
+    }
+    function buildPC(x, z, yaw) {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; g.scale.setScalar(2); scene.add(g);
+      const box = (w, h, d, px, py, pz, col, rough, metal) => { const lo = new T.MeshLambertMaterial({ color: col }), hi = new T.MeshStandardMaterial({ color: col, roughness: rough != null ? rough : 0.6, metalness: metal || 0 }); const m = new T.Mesh(new T.BoxGeometry(w, h, d), lo); m.position.set(px, py, pz); g.add(m); dual(m, hi); return m; };
+      box(1.3, 0.05, 0.65, 0, 0.75, 0, 0x8a6a4a, 0.55);                                        // desk top
+      [[-0.6, -0.28], [0.6, -0.28], [-0.6, 0.28], [0.6, 0.28]].forEach(([lx, lz]) => box(0.05, 0.73, 0.05, lx, 0.37, lz, 0x2b2f38, 0.4, 0.5));
+      box(0.22, 0.46, 0.46, 0.45, 0.25, -0.05, 0x1f2937, 0.4, 0.3);                             // tower
+      { const led = new T.Mesh(new T.PlaneGeometry(0.03, 0.03), glowMat(0xff8a3d, 3)); led.position.set(0.45, 0.42, 0.181); g.add(led); }
+      box(0.08, 0.2, 0.08, 0, 0.87, -0.15, 0x111827, 0.4, 0.5); box(0.26, 0.02, 0.18, 0, 0.785, -0.15, 0x111827, 0.4, 0.5);   // stand
+      box(0.66, 0.4, 0.04, 0, 1.15, -0.16, 0x0b0f17, 0.3, 0.3);                                  // monitor
+      if (!pcScreenTex) { pcScreenTex = new T.CanvasTexture(sunsetCanvas(512, 304)); canvasTex.push(pcScreenTex); }
+      { const scr = new T.Mesh(new T.PlaneGeometry(0.6, 0.355), glowMat(0xffffff, 1.1, { map: pcScreenTex })); scr.position.set(0, 1.15, -0.138); g.add(scr); }
+      box(0.46, 0.02, 0.15, -0.05, 0.785, 0.1, 0x334155, 0.5); box(0.07, 0.02, 0.1, 0.3, 0.785, 0.1, 0x334155, 0.5);   // keyboard and mouse
+      box(0.42, 0.05, 0.42, 0, 0.48, 0.55, 0x334155, 0.7); box(0.06, 0.46, 0.06, 0, 0.23, 0.55, 0x2b2f38, 0.4, 0.5);   // stool
+      shadowify(g);
+      buildings.push({ x: x + Math.sin(yaw) * -0.1, z: z + Math.cos(yaw) * -0.1, hw: 1.5, hd: 0.9, h: 3 });
+      return g;
+    }
     function loadProps() {
       planProps();
       props.filter((p) => p.kind === "mart").forEach((p) => { p.g = buildMart(p.x, p.z, p.yaw); });
+      props.filter((p) => p.kind === "pc").forEach((p) => { p.g = buildPC(p.x, p.z, p.yaw); });
       loadGLB("assets/models/gta/props/water.glb").then((src) => { if (torn) return; const mart = props.find((p) => p.kind === "mart"); if (!mart) return;
         for (let i = 0; i < 5; i++) { const b = normModel(src, 0.34); b.position.set(-1.6 + i * 0.26, 1.35, 0.45); mart.g.add(b); shadowify(b, true, false); } }).catch(() => {});
       ["atm", "vend"].forEach((kind) => {
@@ -668,6 +700,166 @@
     }
     shopEl.addEventListener("pointerdown", (e) => { if (e.target === shopEl) closeShop(); });
 
+    // ==================== Sunset OS: the operating system on the computers in the city ====================
+    let osOpen = null, osApp = null, osTimer = 0, osWeb = "start", osMail = null;
+    const osEl = host.querySelector("#gta-os");
+    const SOS_LOGO = '<svg viewBox="0 0 48 48" class="sos-logo"><path d="M6 30a18 18 0 0 1 36 0z" fill="#ff8a3d"/><path d="M12.6 18a18 18 0 0 1 22.8 0z" fill="#ffd166"/><path d="M4 25.5h40M4 21h40" stroke="#33195c" stroke-width="2.2"/><path d="M4 34.5h40M11 40h26" stroke="#ffb36b" stroke-width="3" stroke-linecap="round"/></svg>';
+    const OSWALLS = [
+      { n: "Golden hour", bg: "radial-gradient(60% 40% at 50% 62%,#ffe08a 0%,#ff8a3d55 40%,transparent 70%),linear-gradient(180deg,#ffb36b 0%,#e2557a 48%,#33195c 100%)" },
+      { n: "Dusk", bg: "radial-gradient(50% 35% at 30% 75%,#fb923c88,transparent 70%),linear-gradient(180deg,#7c3aed 0%,#c026d3 45%,#0f172a 100%)" },
+      { n: "Pier lights", bg: "radial-gradient(40% 30% at 70% 30%,#fde68a66,transparent 70%),linear-gradient(170deg,#0ea5e9 0%,#1e3a8a 55%,#020617 100%)" },
+    ];
+    const OSAPPS = [
+      { id: "web", n: "Horizon", sub: "Web browser", ic: "\u{1F310}", bg: "linear-gradient(150deg,#fb923c,#db2777)" },
+      { id: "bank", n: "Bank", sub: "Coastline Bank online", ic: "\u{1F3E6}", bg: "linear-gradient(150deg,#34d399,#047857)" },
+      { id: "stocks", n: "Market", sub: "Buy and sell shares", ic: "\u{1F4C8}", bg: "linear-gradient(150deg,#60a5fa,#1d4ed8)" },
+      { id: "mail", n: "Mail", sub: "Inbox", ic: "\u2709\uFE0F", bg: "linear-gradient(150deg,#38bdf8,#0369a1)" },
+      { id: "notes", n: "Notes", sub: "Your notes", ic: "\u{1F4DD}", bg: "linear-gradient(150deg,#fde047,#ca8a04)" },
+      { id: "settings", n: "Settings", sub: "Sunset OS", ic: "\u2699\uFE0F", bg: "linear-gradient(150deg,#94a3b8,#475569)" },
+    ];
+    const STOCKS = [
+      { s: "HBR", n: "Harbor Shipping", b: 42 }, { s: "FZZ", n: "FIZZ Beverages", b: 18 }, { s: "ORB", n: "Orbit Mobile", b: 126 },
+      { s: "SKY", n: "Skylark Aviation", b: 64 }, { s: "CST", n: "Coastline Bank", b: 88 },
+    ];
+    const stockPrice = (st, t) => { const h = hashStr(st.s); t = t == null ? Date.now() / 1000 : t;
+      return Math.max(1, st.b * (1 + 0.16 * Math.sin(t / (311 + h % 97) + h) + 0.07 * Math.sin(t / (53 + h % 17) + h * 2) + 0.03 * Math.sin(t / (9 + h % 5) + h * 3))); };
+    const px2 = (v) => "$" + v.toFixed(2);
+    const osClock = () => new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    function osShell() {
+      const wall = OSWALLS[pset.osWall || 0] || OSWALLS[0];
+      osEl.innerHTML = `<div class="sos" tabindex="-1" style="background:${wall.bg}">
+        <div class="sos-boot">${SOS_LOGO}<b>Sunset OS</b><i><span></span></i></div>
+        <div class="sos-top"><span class="sos-brand">${SOS_LOGO}Sunset OS</span><span class="sos-appname"></span><span class="sos-sp"></span><span class="sos-cash"></span><span class="sos-clock"></span><button class="sos-pw" data-os="off" aria-label="Shut down">\u23FB</button></div>
+        <div class="sos-desk">${OSAPPS.map((a) => `<button class="sos-ico" data-app="${a.id}"><i style="background:${a.bg}">${a.ic}</i><span>${a.n}</span></button>`).join("")}</div>
+        <div class="sos-win" hidden><div class="sos-wbar"><span class="sos-wt"></span><button data-os="close" aria-label="Close window">\u2715</button></div><div class="sos-wbody"></div></div>
+        <div class="sos-dock">${OSAPPS.map((a) => `<button data-app="${a.id}" title="${a.n}"><i style="background:${a.bg}">${a.ic}</i></button>`).join("")}</div>
+      </div>`;
+      osEl.querySelectorAll("[data-app]").forEach((b) => b.onclick = () => osOpenApp(b.dataset.app));
+      osEl.querySelector("[data-os=off]").onclick = () => closeOS();
+      osEl.querySelector("[data-os=close]").onclick = () => osOpenApp(null);
+      osTick(); osFocus();
+    }
+    const osFocus = () => { const el = osEl.querySelector(".sos"); if (el && !osEl.contains(document.activeElement)) try { el.focus({ preventScroll: true }); } catch (_) {} };
+    function osTick(timer) {
+      if (!osOpen) return; const c = osEl.querySelector(".sos-clock"); if (c) c.textContent = osClock();
+      const m = osEl.querySelector(".sos-cash"); if (m) m.textContent = money(ps.cash);
+      if (timer === true && osApp === "stocks") { const n = osEl.querySelector(".sos-note"), keep = n && n.textContent, bad = n && n.classList.contains("bad"); osRender(); if (keep) osNote(keep, bad); }
+    }
+    function osOpenApp(id) {
+      osApp = id; if (id === "web") osWeb = "start"; if (id === "mail") osMail = null;
+      const win = osEl.querySelector(".sos-win"); win.hidden = !id; osEl.querySelector(".sos").classList.toggle("has-win", !!id);
+      osEl.querySelectorAll(".sos-dock [data-app]").forEach((b) => b.classList.toggle("on", b.dataset.app === id));
+      const a = OSAPPS.find((x) => x.id === id); osEl.querySelector(".sos-appname").textContent = a ? a.n : "";
+      if (id) { osEl.querySelector(".sos-wt").textContent = a.n + " \u2014 " + a.sub; osRender(); tone([600], 0.04, 0.025); }
+      osFocus();
+    }
+    function osNote(t, bad) { const n = osEl.querySelector(".sos-note"); if (n) { n.textContent = t; n.classList.toggle("bad", !!bad); } }
+    const goTo = (x, z, label) => { setWaypoint(x, z, label); closeOS(); toast("map", "GPS", "Route set to " + label + "."); };
+    function osRender() { osRenderApp(); osFocus(); }   // re-rendering drops focus; keep it inside the OS so Esc still works
+    function osRenderApp() {
+      const body = osEl.querySelector(".sos-wbody"); if (!body || !osApp) return; let h = "";
+      if (osApp === "bank") {
+        h = `<div class="sos-cards"><div class="sos-card"><small>Checking</small><b>${money(ps.cash)}</b></div><div class="sos-card sv"><small>Savings · safe from police fines</small><b>${money(pset.savings || 0)}</b></div></div>
+          <div class="sos-row"><span>Move to savings</span>${[100, 1000, "all"].map((a) => `<button data-tr="dep" data-amt="${a}">${a === "all" ? "All" : money(a)}</button>`).join("")}</div>
+          <div class="sos-row"><span>Move to checking</span>${[100, 1000, "all"].map((a) => `<button data-tr="wd" data-amt="${a}">${a === "all" ? "All" : money(a)}</button>`).join("")}</div>
+          <div class="sos-note"></div><div class="sos-h">Recent activity</div>` +
+          ((pset.bank || []).slice(0, 8).map((t) => `<div class="sos-tx"><span>${escP(t.t)}</span><b class="${t.a < 0 ? "neg" : "pos"}">${t.a < 0 ? "\u2212" : "+"}${money(Math.abs(t.a))}</b></div>`).join("") || `<p class="sos-dim">No activity yet.</p>`);
+      } else if (osApp === "stocks") {
+        const own = pset.stocks || {}, now = Date.now() / 1000; let worth = 0;
+        h = `<div class="sos-stk">` + STOCKS.map((st) => {
+          const p = stockPrice(st, now), p0 = stockPrice(st, now - 600), ch = (p - p0) / p0 * 100, hold = own[st.s] || { n: 0, cost: 0 }; worth += hold.n * p;
+          const pts = []; for (let i = 0; i <= 40; i++) pts.push(stockPrice(st, now - 600 + i * 15)); const lo = Math.min(...pts), hi = Math.max(...pts);
+          const line = pts.map((v, i) => (i * 3) + "," + (26 - (v - lo) / ((hi - lo) || 1) * 24).toFixed(1)).join(" ");
+          return `<div class="sos-sr"><span class="sos-sym"><b>${st.s}</b><small>${st.n}</small></span><svg viewBox="0 0 120 28" class="sos-spark ${ch >= 0 ? "up" : "dn"}"><polyline points="${line}"/></svg>
+            <span class="sos-pr"><b>${px2(p)}</b><small class="${ch >= 0 ? "pos" : "neg"}">${ch >= 0 ? "+" : ""}${ch.toFixed(1)}%</small></span>
+            <span class="sos-own">${hold.n ? hold.n + " shares<small class='" + (hold.n * p >= hold.cost ? "pos" : "neg") + "'>" + (hold.n * p >= hold.cost ? "+" : "\u2212") + money(Math.abs(hold.n * p - hold.cost)) + "</small>" : "<small>none</small>"}</span>
+            <span class="sos-bs"><button data-buy="${st.s}" data-n="1">Buy 1</button><button data-buy="${st.s}" data-n="10">Buy 10</button><button data-sell="${st.s}" ${hold.n ? "" : "disabled"}>Sell all</button></span></div>`;
+        }).join("") + `</div><div class="sos-note"></div><p class="sos-dim">Prices move every few seconds, all day long. Your shares: ${money(worth)}.</p>`;
+      } else if (osApp === "mail") {
+        const mails = [
+          { id: "hi", f: "Sunset Team", s: "Welcome to Sunset OS", b: "Thanks for using a public Sunset OS computer. Browse the web with Horizon, check your bank, trade on the Market and keep notes. Your notes and shares are saved to your account." },
+          { id: "bank", f: "Coastline Bank", s: "Your savings: " + money(pset.savings || 0), b: "Money in savings can't be taken by police fines. Move money between checking and savings in the Bank app or at any ATM in the city." },
+          { id: "air", f: "Harbor County Airport", s: "Take a Skylark up for free", b: "Two Skylark planes are parked by the hangars. Walk up and press E to fly. Hold GAS to speed up and pull back to climb.", go: [360, -24, "Airport"] },
+          { id: "job", f: "Dispatch", s: "Package runs are open", b: "We need a courier. Get the package across town before the timer runs out. Longer trips pay more.", act: "Start a courier run" },
+        ];
+        if (!inv.rifle) mails.splice(1, 0, { id: "lost", f: "Airport Security", s: "Lost property: rifle case", b: "A tan rifle case was left between the two hangars at the airport. If it's yours, come and pick it up.", go: [440, -40, "Ranger rifle"] });
+        const m = mails.find((x) => x.id === osMail);
+        h = `<div class="sos-mail"><div class="sos-ml">${mails.map((x) => `<button data-mail="${x.id}" class="${x.id === osMail ? "on" : ""}"><b>${escP(x.f)}</b><span>${escP(x.s)}</span></button>`).join("")}</div>
+          <div class="sos-mr">${m ? `<h3>${escP(m.s)}</h3><small>From ${escP(m.f)}</small><p>${escP(m.b)}</p>${m.go ? `<button class="sos-btn" data-go="${m.id}">Set GPS route</button>` : ""}${m.act ? `<button class="sos-btn" data-job="1">${m.act}</button>` : ""}` : `<p class="sos-dim">Pick an email to read it.</p>`}</div></div>`;
+        body.innerHTML = h;
+        body.querySelectorAll("[data-mail]").forEach((b) => b.onclick = () => { osMail = b.dataset.mail; osRender(); });
+        const go = body.querySelector("[data-go]"); if (go) go.onclick = () => { const g = m.go; goTo(g[0], g[1], g[2]); };
+        const jb = body.querySelector("[data-job]"); if (jb) jb.onclick = () => { closeOS(); startCourier(); };
+        return;
+      } else if (osApp === "notes") {
+        h = `<textarea class="sos-notes" placeholder="Write anything here. It saves by itself.">${escP(pset.notes || "")}</textarea>`;
+        body.innerHTML = h; const ta = body.querySelector("textarea");
+        ta.oninput = () => { pset.notes = ta.value.slice(0, 4000); saveP(); };
+        ta.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); osBack(); } e.stopPropagation(); };
+        return;
+      } else if (osApp === "settings") {
+        h = `<div class="sos-about">${SOS_LOGO}<span><b>Sunset OS 1.0</b><small>"Golden Hour" · public computer</small></span></div>
+          <div class="sos-h">Wallpaper</div><div class="sos-walls">${OSWALLS.map((w, i) => `<button data-wall="${i}" class="${(pset.osWall || 0) === i ? "on" : ""}" style="background:${w.bg}"><span>${w.n}</span></button>`).join("")}</div>
+          <div class="sos-h">Credits</div><div class="sos-credits">${CREDITS.map((c) => `<p><b>${escP(c[0])}</b> by ${escP(c[1])}<small>${escP(c[2])}</small></p>`).join("")}</div>`;
+        body.innerHTML = h;
+        body.querySelectorAll("[data-wall]").forEach((b) => b.onclick = () => { pset.osWall = +b.dataset.wall; saveP(); osEl.querySelector(".sos").style.background = OSWALLS[pset.osWall].bg; osRender(); });
+        return;
+      } else if (osApp === "web") {
+        const PAGES = {
+          start: { u: "horizon://start", t: "New tab" }, news: { u: "harborpost.news", t: "Harbor Post" }, weather: { u: "weather.harbor", t: "Weather" },
+          flights: { u: "flyharbor.air", t: "Harbor County Airport" }, fizz: { u: "drinkfizz.com", t: "FIZZ" },
+        };
+        const pg = PAGES[osWeb] || PAGES.start; let c = "";
+        if (osWeb === "start") c = `<div class="sos-start">${SOS_LOGO}<div class="sos-search">Search or type a site</div><div class="sos-tiles">${[["news", "\u{1F4F0}", "Harbor Post"], ["weather", "\u26C5", "Weather"], ["flights", "\u2708\uFE0F", "Airport"], ["fizz", "\u{1F964}", "FIZZ"]].map((t) => `<button data-pg="${t[0]}"><i>${t[1]}</i>${t[2]}</button>`).join("")}</div></div>`;
+        if (osWeb === "news") { const killed = npcs.filter((n) => !n.alive).length;
+          const items = [wanted ? "Police chase a " + wanted + "-star suspect through downtown" : "Quiet day downtown as traffic flows freely", killed ? killed + " pedestrian" + (killed > 1 ? "s" : "") + " hurt in street incidents" : "Pier café named best brunch spot of the year", "Skylark Aviation shares " + (stockPrice(STOCKS[3]) > 64 ? "climb" : "dip") + " as flight school opens at the airport", "FIZZ machines now on more city sidewalks", "Corner Mart on the plaza is open around the clock"];
+          c = `<div class="sos-site news"><h2>Harbor Post</h2>${items.map((x, i) => `<article><b>${escP(x)}</b><small>${["City", "Local", "Business", "Food & drink", "Local"][i]} · ${i + 1}h ago</small></article>`).join("")}</div>`; }
+        if (osWeb === "weather") { const w = weatherData();
+          c = `<div class="sos-site wx"><h2>Weather in the city</h2><div class="sos-wxnow">${wx(w.c, 64)}<b>${w.now}°</b></div><div class="sos-wxh">${w.hours.map((x) => `<div><small>${x.h}</small>${wx(x.c, 28)}<b>${x.t}°</b></div>`).join("")}</div></div>`; }
+        if (osWeb === "flights") { const now = new Date();
+          const rows = [["SL 101", "Skylark tour · city loop", 8], ["HC 220", "Island Hopper", 22], ["HC 418", "Northport", 41], ["SL 205", "Skylark Sport · sunset flight", 55]].map((r) => { const d = new Date(now.getTime() + r[2] * 60000); return `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</td><td>${r[2] < 15 ? "Boarding" : "On time"}</td></tr>`; }).join("");
+          c = `<div class="sos-site fl"><h2>Harbor County Airport</h2><p>Departures</p><table>${rows}</table><button class="sos-btn" data-gps="air">Get directions to the airport</button></div>`; }
+        if (osWeb === "fizz") c = `<div class="sos-site fizz"><h2>FIZZ</h2><p>Ice-cold soda. Classic, Zero and Cherry, $2 to $3 from any FIZZ machine in the city.</p><button class="sos-btn" data-gps="fizz">Find the nearest FIZZ machine</button></div>`;
+        h = `<div class="sos-web"><div class="sos-url"><button data-pg="start" aria-label="Home">\u2302</button><span>${pg.u}</span></div><div class="sos-page">${c}</div></div>`;
+        body.innerHTML = h;
+        body.querySelectorAll("[data-pg]").forEach((b) => b.onclick = () => { osWeb = b.dataset.pg; osRender(); });
+        const gp = body.querySelector("[data-gps]"); if (gp) gp.onclick = () => {
+          if (gp.dataset.gps === "air") return goTo(360, -24, "Airport");
+          const v = props.filter((p) => p.kind === "vend").sort((a, b) => Math.hypot(a.x - player.pos.x, a.z - player.pos.z) - Math.hypot(b.x - player.pos.x, b.z - player.pos.z))[0];
+          if (v) goTo(v.x + Math.sin(v.yaw) * 3, v.z + Math.cos(v.yaw) * 3, "FIZZ machine");
+        };
+        return;
+      }
+      body.innerHTML = h;
+      body.querySelectorAll("[data-tr]").forEach((b) => b.onclick = () => {
+        const dep = b.dataset.tr === "dep", from = dep ? ps.cash : (pset.savings || 0), a = b.dataset.amt === "all" ? from : Math.min(+b.dataset.amt, from);
+        if (a <= 0) return osNote(dep ? "No cash in checking." : "Your savings are empty.", true);
+        pset.savings = (pset.savings || 0) + (dep ? a : -a); setCash(ps.cash + (dep ? -a : a), dep ? "Online transfer to savings" : "Online transfer from savings");
+        tone([660, 990], 0.05, 0.03); osRender(); osNote((dep ? "Moved " : "Took out ") + money(a) + "."); osTick();
+      });
+      body.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => {
+        const st = STOCKS.find((x) => x.s === b.dataset.buy), n = +b.dataset.n, p = stockPrice(st), cost = Math.round(p * n * 100) / 100;
+        if (ps.cash < cost) return osNote("You need " + money(Math.ceil(cost - ps.cash)) + " more cash.", true);
+        const own = pset.stocks || (pset.stocks = {}), hd = own[st.s] || (own[st.s] = { n: 0, cost: 0 }); hd.n += n; hd.cost += cost;
+        setCash(ps.cash - cost, "Market · bought " + n + " " + st.s); tone([520, 780], 0.04, 0.03); osRender(); osNote("Bought " + n + " " + st.s + " at " + px2(p) + "."); osTick();
+      });
+      body.querySelectorAll("[data-sell]").forEach((b) => b.onclick = () => {
+        const st = STOCKS.find((x) => x.s === b.dataset.sell), hd = (pset.stocks || {})[st.s]; if (!hd || !hd.n) return;
+        const val = stockPrice(st) * hd.n, gain = val - hd.cost; delete pset.stocks[st.s];
+        setCash(ps.cash + val, "Market · sold " + st.s); tone([780, 520], 0.04, 0.03); osRender(); osNote("Sold for " + money(val) + (gain >= 0 ? ", a profit of " : ", a loss of ") + money(Math.abs(gain)) + ".", gain < 0); osTick();
+      });
+    }
+    function openOS(p) {
+      osOpen = p || { kind: "pc" }; if (phoneOpen) togglePhone(false); keys.w = keys.a = keys.s = keys.d = false; fireHeld = false;
+      osShell(); osApp = null; osEl.hidden = false; host.classList.add("os-open");
+      const sos = osEl.querySelector(".sos"); sos.classList.add("booting"); setTimeout(() => sos.classList.remove("booting"), 1100);
+      clearInterval(osTimer); osTimer = setInterval(() => osTick(true), 2000); tone([392, 523, 659, 784], 0.09, 0.03);
+      if (p && p.g) player.yaw = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
+    }
+    function closeOS() { if (!osOpen) return; osOpen = null; osApp = null; clearInterval(osTimer); osEl.hidden = true; osEl.innerHTML = ""; host.classList.remove("os-open"); last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
+    function osBack() { if (osApp) osOpenApp(null); else closeOS(); }
+    osEl.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); osBack(); } e.stopPropagation(); });
+
     // ---- a few parked cars ----
     function car(x, z, rot, color) {
       const g = new T.Group();
@@ -693,7 +885,9 @@
     const carHintEl = host.querySelector("#gta-carhint"), speedEl = host.querySelector("#gta-speed");
     const cops = []; let wanted = 0, wantedT = 0, health = 100, dead = false;
     const healthFill = host.querySelector("#gta-health-fill"), starsEl = host.querySelector("#gta-stars"), wastedEl = host.querySelector("#gta-wasted");
-    const inv = { revolver: false, grenade: 0 };
+    const inv = { revolver: false, rifle: false, grenade: 0 };
+    let rAmmo = 30, fireHeld = false, nextShot = 0;   // the Ranger rifle: 30-round magazine, fully automatic
+    const PUCOL = { revolver: 0xffd23f, rifle: 0xff8a3d, grenade: 0x66ff88 }, puCss = (k) => "#" + PUCOL[k].toString(16).padStart(6, "0");
     const weaponModels = {};          // name -> loaded Object3D (original, cloned per use)
     const pickups = [];               // {key, holder, ring, spot, got}
     const npcs = [];                  // {grp, dir, spd, phase, alive, deadT}
@@ -890,14 +1084,16 @@
     // -- weapon pickups --
     function placePickup(key) {
       const spot = pickupSpots[key]; if (!spot || !weaponModels[key]) return;
-      const disp = normModel(weaponModels[key], key === "revolver" ? 2.4 : 1.5);
+      const disp = normModel(weaponModels[key], key === "revolver" ? 2.4 : key === "rifle" ? 4.2 : 1.5);
       const holder = new T.Group(); holder.add(disp); holder.position.set(spot.x, 2.6, spot.z); scene.add(holder); shadowify(holder, true, false);
-      const ring = new T.Mesh(new T.TorusGeometry(1.7, 0.13, 8, 24), glowMat(key === "revolver" ? 0xffd23f : 0x66ff88, 2.2));
+      const ring = new T.Mesh(new T.TorusGeometry(1.7, 0.13, 8, 24), glowMat(PUCOL[key], 2.2));
       ring.rotation.x = Math.PI / 2; ring.position.set(spot.x, 0.5, spot.z); scene.add(ring);
       pickups.push({ key, holder, ring, spot, got: false });
     }
     function loadWeapons() {
       loadGLB("assets/models/gta/revolver.glb").then((o) => { weaponModels.revolver = o; placePickup("revolver"); }).catch((e) => console.warn("[GTA] revolver", e));
+      // "Gun" by Dries Deryckere (CC BY 4.0), baked so the barrel points -Z with the pistol grip at the origin
+      loadGLB("assets/models/gta/rifle.glb").then((o) => { weaponModels.rifle = o; placePickup("rifle"); }).catch((e) => console.warn("[GTA] rifle", e));
       loadGLB("assets/models/gta/grenade.glb").then((o) => { weaponModels.grenade = o; placePickup("grenade"); }).catch((e) => console.warn("[GTA] grenade", e));
     }
     function checkPickups() {
@@ -910,6 +1106,7 @@
     let _pn = 0; function performanceNow() { return (_pn += 16); }
     function pickup(key) {
       if (key === "revolver") { inv.revolver = true; ammo = 6; equip("revolver"); }
+      else if (key === "rifle") { inv.rifle = true; rAmmo = 30; equip("rifle"); }
       else { inv.grenade += 3; }
       updateWeaponHUD(); pickupCine(key);
     }
@@ -918,8 +1115,8 @@
       if (!handBone || !weaponModels[key]) { updateWeaponHUD(); return; }
       if (heldWeapon) { handBone.remove(heldWeapon); heldWeapon = null; }
       const m = weaponModels[key].clone(true); const box = new T.Box3().setFromObject(m); const s = box.getSize(new T.Vector3()); const c = box.getCenter(new T.Vector3());
-      m.position.sub(c); m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
-      const wrap = new T.Group(); wrap.add(m); wrap.scale.setScalar(24 / (Math.max(s.x, s.y, s.z) || 1)); shadowify(wrap, true, false);
+      if (key !== "rifle") m.position.sub(c); m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });   // the rifle is held by its grip (its origin)
+      const wrap = new T.Group(); wrap.add(m); wrap.scale.setScalar((key === "rifle" ? 78 : 24) / (Math.max(s.x, s.y, s.z) || 1)); shadowify(wrap, true, false);
       wrap.position.set(0, 7, 3); wrap.rotation.set(HANDROT.x, HANDROT.y, HANDROT.z);
       handBone.add(wrap); heldWeapon = wrap;
       updateWeaponHUD();
@@ -927,25 +1124,32 @@
     function updateWeaponHUD() {
       let s = "";
       if (equipped === "revolver") s = `<span class="wpn">.357 MAGNUM</span> <span class="ammo">${ammo} / 6</span>`;
+      if (equipped === "rifle") s = `<span class="wpn">RANGER RIFLE</span> <span class="ammo">${rAmmo} / 30</span>`;
+      if (inv.revolver && inv.rifle) s += ` <span class="swap" title="Switch weapon (X)">\u21C4</span>`;
       if (inv.grenade > 0) s += `${s ? " &nbsp; " : ""}<span class="wpn">GRENADE ×${inv.grenade}</span>`;
       weaponEl.innerHTML = s;
     }
+    function swapWeapon() { if (dead || reloading || inCar || inPlane) return; const own = ["revolver", "rifle"].filter((k) => inv[k]); if (own.length < 2) return; equip(own[(own.indexOf(equipped) + 1) % own.length]); tone([300, 420], 0.04, 0.03); }
+    weaponEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); swapWeapon(); });
     // -- shooting --
     function muzzle() {
       if (!heldWeapon) return;
       const p = new T.Vector3(); heldWeapon.getWorldPosition(p);
       const fwd = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
       const f = new T.Mesh(new T.SphereGeometry(0.5, 8, 6), new T.MeshBasicMaterial({ color: glowColor(0xffe08a, 6), transparent: true, opacity: 0.95 }));
-      f.position.copy(p).addScaledVector(fwd, 1.2); scene.add(f); explosions.push({ mesh: f, t: 0.35, flash: true });
+      f.position.copy(p).addScaledVector(fwd, equipped === "rifle" ? 2.2 : 1.2); if (equipped === "rifle") f.scale.setScalar(0.7); scene.add(f); explosions.push({ mesh: f, t: 0.35, flash: true });
     }
     function tracer(a, b) {
       const geo = new T.BufferGeometry().setFromPoints([a, b]);
       const ln = new T.Line(geo, new T.LineBasicMaterial({ color: glowColor(0xfff2a0, 3), transparent: true, opacity: 0.9 })); scene.add(ln); bullets.push({ ln, t: 0 });
     }
     function fire() { if (dead) return;
-      if (equipped !== "revolver" || !char || reloading) return;
-      if (ammo <= 0) { startReload(); return; }
-      if (!cheat.ammo) ammo--; fitAdd("shots", 1); updateWeaponHUD(); recoil = 0.05; shake = Math.max(shake, 0.22); muzzle(); if (!inCar && !inPlane) oneShot("fire");
+      if ((equipped !== "revolver" && equipped !== "rifle") || !char || reloading) return;
+      const rifle = equipped === "rifle";
+      if ((rifle ? rAmmo : ammo) <= 0) { startReload(); return; }
+      if (!cheat.ammo) { if (rifle) rAmmo--; else ammo--; } fitAdd("shots", 1); updateWeaponHUD(); recoil = rifle ? 0.03 : 0.05; shake = Math.max(shake, rifle ? 0.12 : 0.22); muzzle();
+      gunSound(rifle);
+      if (!inCar && !inPlane && !(rifle && current === actions.fire && actions.fire && actions.fire.isRunning())) oneShot("fire");
       const origin = new T.Vector3(player.pos.x, 3.4, player.pos.z);
       const dir = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).normalize();
       tracer(origin.clone().addScaledVector(dir, 2), origin.clone().addScaledVector(dir, 120));
@@ -956,11 +1160,11 @@
       if (bestCop) { setTimeout(() => killCop(bestCop), 50); addWanted(wanted < 2 ? 2 - wanted : 1); fitAdd("hits", 1); }
       else if (best) { setTimeout(() => killNPC(best), 50); addWanted(1); fitAdd("hits", 1); }
       else if (!wanted) crime(1, "Shots fired.");
-      if (ammo <= 0) startReload();
+      if ((rifle ? rAmmo : ammo) <= 0) startReload();
     }
     // -- reload (with a hand/weapon animation) --
     function startReload() { if (dead) return;
-      if (reloading || equipped !== "revolver" || ammo >= 6) return;
+      if (reloading || !(equipped === "revolver" && ammo < 6 || equipped === "rifle" && rAmmo < 30)) return;
       reloading = true; reloadT = 0; reloadStart = nowMs(); actionEl.textContent = "RELOADING…";
     }
     function updateReload(dt) {
@@ -972,7 +1176,7 @@
         heldWeapon.rotation.x = HANDROT.x + dip * 1.1;
         heldWeapon.position.y = 7 - dip * 3; heldWeapon.rotation.z = dip * 0.5;
       }
-      if (k >= 1) { reloading = false; ammo = 6; updateWeaponHUD(); actionEl.textContent = "RELOADED"; setTimeout(() => { if (actionEl.textContent === "RELOADED") actionEl.textContent = ""; }, 600); if (heldWeapon) { heldWeapon.rotation.set(HANDROT.x, HANDROT.y, HANDROT.z); heldWeapon.position.y = 7; } }
+      if (k >= 1) { reloading = false; if (equipped === "rifle") rAmmo = 30; else ammo = 6; updateWeaponHUD(); actionEl.textContent = "RELOADED"; setTimeout(() => { if (actionEl.textContent === "RELOADED") actionEl.textContent = ""; }, 600); if (heldWeapon) { heldWeapon.rotation.set(HANDROT.x, HANDROT.y, HANDROT.z); heldWeapon.position.y = 7; } }
     }
     // -- grenades --
     function throwGrenade() { if (dead) return;
@@ -1048,7 +1252,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (inCar) {
         const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true;
@@ -1762,7 +1966,7 @@
       apMap.flat.forEach((f, i) => { if (!i) return; rg.fillStyle = "#4b5665"; rg.fillRect(f.x0, f.z0, f.x1 - f.x0, f.z1 - f.z0); });
       apMap.blds.forEach((b) => { rg.fillStyle = "#6b7685"; rg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); });
       if (wanted > 0 && !heat.seen) { rg.fillStyle = Math.floor(simT * 3) % 2 ? "rgba(239,68,68,.28)" : "rgba(59,130,246,.28)"; rg.beginPath(); rg.arc(heat.last.x, heat.last.z, zoneR(), 0, 7); rg.fill(); }
-      pickups.forEach((pu) => { if (pu.got) return; rg.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; rg.beginPath(); rg.arc(pu.spot.x, pu.spot.z, 3.2, 0, 7); rg.fill(); });
+      pickups.forEach((pu) => { if (pu.got) return; rg.fillStyle = puCss(pu.key); rg.beginPath(); rg.arc(pu.spot.x, pu.spot.z, 3.2, 0, 7); rg.fill(); });
       vehicles.forEach((v) => { if (v === inCar) return; const pol = v.ai && v.ai.kind === "police"; rg.fillStyle = pol ? (wanted && Math.floor(simT * 6) % 2 ? "#ef4444" : "#3b82f6") : "rgba(220,226,235,.55)"; const r = pol ? 3 : 1.8; rg.fillRect(v.pos.x - r, v.pos.z - r, r * 2, r * 2); });
       cops.forEach((c) => { if (c.dead) return; rg.fillStyle = "#60a5fa"; rg.beginPath(); rg.arc(c.grp.position.x, c.grp.position.z, 1.8, 0, 7); rg.fill(); });
       if (route.length > 1) { rg.strokeStyle = "#d946ef"; rg.lineWidth = 4; rg.lineJoin = "round"; rg.lineCap = "round"; rg.beginPath(); route.forEach((q, i) => (i ? rg.lineTo(q[0], q[1]) : rg.moveTo(q[0], q[1]))); rg.stroke(); }
@@ -1785,7 +1989,7 @@
     const wpdEl = host.querySelector("#gta-wpd"), mapInfo = host.querySelector("#gta-map-info");
     const mapRects = [];                       // building footprints {x, z, w, d}, filled when the models load
     let mapOpen = false, mapView = { x: 0, z: 0, k: 2 }, wp = null, route = [], routeT = 0;
-    const SHOP_PINS = [{ n: "Gun Store", key: "revolver", col: "#ffd23f" }, { n: "Army Surplus", key: "grenade", col: "#66ff88" }];
+    const SHOP_PINS = [{ n: "Gun Store", key: "revolver", col: "#ffd23f" }, { n: "Army Surplus", key: "grenade", col: "#66ff88" }, { n: "Ranger rifle", key: "rifle", col: "#ff8a3d" }];
     // GPS: Dijkstra over the street grid's intersections, entering and leaving at the nearest street point
     function streetPoint(x, z) {
       const lo = STREETS[0], hi = STREETS[STREETS.length - 1]; let best = null, bd = 1e9;
@@ -1895,7 +2099,7 @@
       places().forEach((pl) => { const [x, y] = S(pl.x, pl.z); g.lineWidth = 4; g.strokeStyle = "rgba(10,16,24,.8)"; g.strokeText(pl.name.toUpperCase(), x, y + 4); g.fillStyle = "rgba(226,232,240,.9)"; g.fillText(pl.name.toUpperCase(), x, y + 4); });
       // shops
       SHOP_PINS.forEach((sp) => { const at = pickupSpots[sp.key]; if (!at) return; const [x, y] = S(at.x, at.z); g.font = "700 11px system-ui"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.75)"; g.strokeText(sp.n, x, y - 10); g.fillStyle = sp.col; g.fillText(sp.n, x, y - 10); });
-      pickups.forEach((pu) => { if (pu.got) return; const [x, y] = S(pu.spot.x, pu.spot.z); g.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; g.strokeStyle = "#000"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke(); });
+      pickups.forEach((pu) => { if (pu.got) return; const [x, y] = S(pu.spot.x, pu.spot.z); g.fillStyle = puCss(pu.key); g.strokeStyle = "#000"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke(); });
       vehicles.forEach((v) => { if (v === inCar) return; const [x, y] = S(v.pos.x, v.pos.z), pol = v.ai && v.ai.kind === "police"; g.fillStyle = pol ? (blink ? "#3b82f6" : "#ef4444") : v.owned ? "#22c55e" : "#e2e8f0"; const r = pol ? 5 : 3.5; g.fillRect(x - r, y - r, r * 2, r * 2); });
       cops.forEach((c) => { if (c.dead) return; const [x, y] = S(c.grp.position.x, c.grp.position.z); g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); });
       planes.forEach((pl) => { if (pl === inPlane || pl.wreck) return; const [x, y] = S(pl.pos.x, pl.pos.z); g.font = "16px system-ui"; g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText("\u2708\uFE0F", x, y + 6); });
@@ -2055,7 +2259,7 @@
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
       setTimeout(() => { if (cine.mode === "intro" && cine.active) { titleEl.textContent = "GRAND THEFT AUTO"; subEl.textContent = ""; } }, 3200);
     }
-    function pickupCine(key) { startCine("pickup", 2.2); titleEl.textContent = key === "revolver" ? ".357 MAGNUM" : "GRENADES"; subEl.textContent = "ACQUIRED"; }
+    function pickupCine(key) { startCine("pickup", 2.2); titleEl.textContent = key === "revolver" ? ".357 MAGNUM" : key === "rifle" ? "RANGER RIFLE" : "GRENADES"; subEl.textContent = "ACQUIRED"; }
     function cineCamera(dt) {
       cine.t = (nowMs() - cine.start) / 1000;   // wall-clock, so cutscenes run the same length regardless of frame rate
       const cx0 = player.pos.x, cz0 = player.pos.z;
@@ -2096,6 +2300,7 @@
       ["ATM Machine", "local.yany (skfb.ly/pzPMD)", "CC BY 4.0 · textures resized, normals added"],
       ["Vending Machine", "Shivansh Singh (skfb.ly/o9DsS)", "CC BY 4.0 · logo replaced with the made-up FIZZ brand, textures resized"],
       ["Water bottle", "from the uploaded water-bottles pack", "label replaced with Harbor Spring, textures resized"],
+      ["Gun (Ranger rifle)", "Dries Deryckere (skfb.ly/CJTF)", "CC BY 4.0 · re-oriented, textures resized"],
       ["Character animations", "Mixamo", "Used under the Mixamo terms"],
     ];
     const WALLS = [
@@ -2159,6 +2364,18 @@
       } catch (_) {}
     }
     const chime = () => tone([880, 1320], 0.12);
+    let noiseBuf = null;
+    function gunSound(rifle) {   // a short filtered noise burst with a low thump
+      try {
+        ensureAudio(); if (!actx) return; const t0 = actx.currentTime;
+        if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.3, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); }
+        const n = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); n.buffer = noiseBuf; f.type = "lowpass"; f.frequency.value = rifle ? 2600 : 1700;
+        g.gain.setValueAtTime(rifle ? 0.22 : 0.32, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + (rifle ? 0.16 : 0.28));
+        n.connect(f); f.connect(g); g.connect(actx.destination); n.start(t0); n.stop(t0 + 0.3);
+        const o = actx.createOscillator(), og = actx.createGain(); o.frequency.setValueAtTime(rifle ? 140 : 110, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + 0.12);
+        og.gain.setValueAtTime(0.25, t0); og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14); o.connect(og); og.connect(actx.destination); o.start(t0); o.stop(t0 + 0.15);
+      } catch (_) {}
+    }
     const ring = () => tone(RINGS[pset.ringtone] || RINGS.classic, 0.2, 0.05);
 
     let toastT = 0;
@@ -2247,7 +2464,7 @@
         wanted = 0; wantedT = 0; updateStars(); return { say: "I made some calls. You were never there.", text: "You're clean. Try to stay that way." };
       } },
       { name: "Moe", role: "Ammo", col: "#10b981", svc: "Restock", price: () => 150, run() {
-        if (inv.revolver) ammo = 6; inv.grenade += 2; updateWeaponHUD();
+        if (inv.revolver) ammo = 6; if (inv.rifle) rAmmo = 30; inv.grenade += 2; updateWeaponHUD();
         return { say: "Full cylinder and two pineapples. Enjoy.", text: "Delivered: " + (inv.revolver ? "6 rounds + " : "") + "2 grenades." };
       } },
       { name: "Kira", role: "Friend", col: "#ec4899", talk: ["Beach later? You're driving.", "I saw you on the news. Again.", "Bring snacks this time."] },
@@ -2320,7 +2537,7 @@
       for (let k = -300; k <= 300; k += 20) { g.beginPath(); g.moveTo((k - player.pos.x) * sc, -H); g.lineTo((k - player.pos.x) * sc, H); g.stroke(); g.beginPath(); g.moveTo(-W, (k - player.pos.z) * sc); g.lineTo(W, (k - player.pos.z) * sc); g.stroke(); }
       buildings.forEach((b) => { g.fillStyle = "#3a4a5c"; g.fillRect((b.x - player.pos.x) * sc - b.hw * sc, (b.z - player.pos.z) * sc - b.hd * sc, b.hw * 2 * sc, b.hd * 2 * sc); });
       vehicles.forEach((v) => { if (v === inCar) return; g.fillStyle = "#f8fafc"; g.fillRect((v.pos.x - player.pos.x) * sc - 3, (v.pos.z - player.pos.z) * sc - 3, 6, 6); });
-      pickups.forEach((pu) => { if (pu.got) return; g.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; g.beginPath(); g.arc((pu.spot.x - player.pos.x) * sc, (pu.spot.z - player.pos.z) * sc, 4.5, 0, 7); g.fill(); });
+      pickups.forEach((pu) => { if (pu.got) return; g.fillStyle = puCss(pu.key); g.beginPath(); g.arc((pu.spot.x - player.pos.x) * sc, (pu.spot.z - player.pos.z) * sc, 4.5, 0, 7); g.fill(); });
       npcs.forEach((n) => { if (!n.alive) return; g.fillStyle = "#94a3b8"; g.fillRect((n.grp.position.x - player.pos.x) * sc - 1.5, (n.grp.position.z - player.pos.z) * sc - 1.5, 3, 3); });
       const blink = Math.floor(nowMs() / 300) % 2;
       if (wanted > 0 && !heat.seen) { g.fillStyle = blink ? "rgba(239,68,68,.25)" : "rgba(59,130,246,.25)"; g.beginPath(); g.arc((heat.last.x - player.pos.x) * sc, (heat.last.z - player.pos.z) * sc, zoneR() * sc, 0, 7); g.fill(); }
@@ -2714,10 +2931,12 @@
       keys[k] = e.type === "keydown"; if (e.type === "keydown") ensureAudio();
       if (mapOpen) { if (e.type === "keydown") { mapKey(k); e.preventDefault(); } return; }
       if (shopOpen) { if (e.type === "keydown") { shopKey(k); e.preventDefault(); } return; }
+      if (osOpen) { if (e.type === "keydown" && k === "Escape") { osBack(); e.preventDefault(); } return; }
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
       if (e.type === "keydown") {
         if (cine.active) { endCine(); e.preventDefault(); return; }   // any key skips a cutscene
-        if (k === "f" && !inPlane) fire();
+        if (k === "f" && !inPlane && !e.repeat) { fire(); fireHeld = true; nextShot = performance.now() + 110; }
+        if (k === "x") swapWeapon();
         if (k === "r") startReload();
         if (k === "t") togglePhone();
         if (k === "m") openMap(true);
@@ -2729,6 +2948,7 @@
         if (k === "shift") running = true;
       }
       if (e.type === "keyup" && k === "shift") running = false;
+      if (e.type === "keyup" && k === "f") fireHeld = false;
       if ([" ", "w", "a", "s", "d", "e", "q", "c", "f", "g", "h", "m", "r", "t", "Shift", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
     };
     dom.addEventListener("keydown", kh); dom.addEventListener("keyup", kh);
@@ -2760,7 +2980,7 @@
         const on = (e) => { pedal[k] = true; b.classList.add("held"); try { b.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); }, off = () => { pedal[k] = false; b.classList.remove("held"); };
         b.onpointerdown = on; b.onpointerup = off; b.onpointercancel = off; b.onlostpointercapture = off; return;
       }
-      if (k === "fire") { b.onpointerdown = () => fire(); return; }
+      if (k === "fire") { const off = () => { fireHeld = false; }; b.onpointerdown = (e) => { fire(); fireHeld = true; nextShot = performance.now() + 110; try { b.setPointerCapture(e.pointerId); } catch (_) {} }; b.onpointerup = off; b.onpointercancel = off; b.onlostpointercapture = off; return; }
       if (k === "reload") { b.onpointerdown = () => startReload(); return; }
       if (k === "throw") { b.onpointerdown = () => throwGrenade(); return; }
       if (k === "phone") { b.onpointerdown = () => togglePhone(); return; }
@@ -2789,7 +3009,9 @@
       }
 
       if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }
-      if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop   // the game waits while the map is open
+      if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop
+      if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
+      if (fireHeld && equipped === "rifle" && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + 110; fire(); }   // hold to keep firing
 
       // ---- driving vs on-foot ----
       if (dead) {
@@ -2829,7 +3051,7 @@
       // proximity hint for stealing a car
       const nv = nearestVehicle(), np = nearestPlane();
       const npr = nearProp();
-      carHintEl.textContent = npr ? PROPS[npr.kind].icon + "  Use the " + PROPS[npr.kind].name + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
+      carHintEl.textContent = npr ? PROPS[npr.kind].icon + "  Use the " + PROPS[npr.kind].name + (npr.kind === "pc" ? " (Sunset OS)" : "") + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
       }
 
       if (mixer) mixer.update(dt);
@@ -2998,7 +3220,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
