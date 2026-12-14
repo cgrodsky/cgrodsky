@@ -6284,3 +6284,17 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gph-bub.typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; animation: gphTyping 1s infinite; }
 .gph-bub.typing i:nth-child(2) { animation-delay: .15s; } .gph-bub.typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes gphTyping { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: .9; transform: translateY(-3px); } }
+/* GTA game: flying */
+.gta:not(.flying) .gta-help-fly, .gta.flying .gta-help-drv { display: none; }
+.gta.flying .gta-b[data-k="hb"], .gta.flying .gta-b[data-k="boost"], .gta.flying .gta-b[data-k="horn"] { display: none; }
+.gta.flying .gta-b[data-k="gas"]::after { content: " +"; } .gta.flying .gta-b[data-k="brake"]::after { content: " −"; }
+.gta-flt { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4; display: flex; align-items: flex-end; gap: 16px; padding: 9px 16px; border-radius: 14px; background: rgba(8,11,16,.72); color: #fff; font: 600 11px system-ui; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.gta-flt[hidden] { display: none; }
+.gta-flt > div { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 64px; }
+.gta-flt small { opacity: .65; font-size: 9px; letter-spacing: 1px; }
+.gta-flt b { font: 800 22px/1 system-ui; font-variant-numeric: tabular-nums; }
+.gta-flt .thr span { display: block; width: 84px; height: 7px; margin-top: 6px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; }
+.gta-flt .thr i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); }
+.gta-flt em { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); font: 800 18px Impact, system-ui; font-style: normal; letter-spacing: 2px; color: #fbbf24; text-shadow: 0 2px 8px rgba(0,0,0,.8); white-space: nowrap; animation: gtaFltBlink .7s steps(2) infinite; }
+@keyframes gtaFltBlink { 50% { opacity: .35; } }
+@media (max-height: 520px) { .gta-flt { gap: 10px; padding: 6px 10px; } .gta-flt b { font-size: 17px; } .gta-flt > div { min-width: 50px; } }

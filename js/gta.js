@@ -116,7 +116,7 @@
       <div class="gta-action" id="gta-action"></div>
       <div class="gta-vig" id="gta-vig"></div>
       <div class="gta-tl">
-        <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · M map · C cam · E car<span class="gta-help-drv"> — Driving: W gas · S brake/reverse · Space handbrake · Shift boost · H horn</span></div>
+        <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · M map · C cam · E car<span class="gta-help-drv"> — Driving: W gas · S brake/reverse · Space handbrake · Shift boost · H horn</span><span class="gta-help-fly"> — Flying: W/S throttle · A/D turn · ↑ or Space climb · ↓ dive · E exit on the ground</span></div>
         <button class="gta-qbtn" id="gta-qbtn" title="Graphics quality">${UE_MARK}<span id="gta-qlbl">UE5</span></button>
         <canvas class="gta-radar" id="gta-radar" width="150" height="150"></canvas>
         <div class="gta-qmenu" id="gta-qmenu" hidden>
@@ -140,6 +140,7 @@
       <div class="gta-carhint" id="gta-carhint"></div>
       <div class="gta-speed" id="gta-speed"></div>
       <div class="gta-drift" id="gta-drift"></div>
+      <div class="gta-flt" id="gta-flt" hidden></div>
       <div class="gta-dash" id="gta-dash" hidden><canvas id="gta-dial" width="168" height="168"></canvas>
         <div class="gta-dash-bars"><div class="gdb"><span>BOOST</span><b><i id="gta-boost"></i></b></div><div class="gdb"><span>CAR</span><b><i id="gta-dmg"></i></b></div></div></div>
       <div class="gta-btns">
@@ -293,7 +294,7 @@
     const SHOPS = { "1,0": { key: "revolver", sign: "AMMU-NATION", col: 0x6e2020, front: [-1, 0] }, "0,-1": { key: "grenade", sign: "ARMY SURPLUS", col: 0x3c4a28, front: [0, 1] } };
     const pickupSpots = {};
     const buildings = []; // AABBs for collision {x,z,hw,hd}
-    let cityModels = null, cityPlaced = -1;
+    let cityModels = null, cityPlaced = -1; const skyObs = [];   // skyline buildings outside the map (only planes can reach them)
     const bldPlan = [];   // what stands on each block (boxes until the real building models load)
     for (let gx = -3; gx <= 3; gx++) {
       for (let gz = -3; gz <= 3; gz++) {
@@ -314,10 +315,11 @@
             return new T.MeshLambertMaterial({ map: tex });
           })());
         b.position.set(cx, h / 2, cz); scene.add(b); dual(b, hiMat); shadowify(b);
-        bldPlan.push({ box: b, cx, cz, hw, hd, h, shop });
+        const bEntry = { x: cx, z: cz, hw: hw + 1.4, hd: hd + 1.4, h: h + 0.6 };
+        bldPlan.push({ box: b, cx, cz, hw, hd, h, shop, bld: bEntry });
         const pad = new T.Mesh(new T.BoxGeometry(hw * 2 + 6, 0.6, hd * 2 + 6), new T.MeshLambertMaterial({ color: 0x8b8f96 }));
         pad.position.set(cx, 0.3, cz); scene.add(pad); dual(pad, new T.MeshStandardMaterial({ color: 0x8b8f96, roughness: 0.85 })); shadowify(pad);
-        buildings.push({ x: cx, z: cz, hw: hw + 1.4, hd: hd + 1.4 });
+        buildings.push(bEntry);
         if (shop) {
           const [nx, nz] = shop.front;
           const sign = new T.Mesh(new T.PlaneGeometry(hw * 1.7, 6), glowMat(0xffffff, 1.5, { map: signTexture(shop.sign, "#12161d") }));
@@ -340,6 +342,10 @@
       const face = (fx, fz) => Math.atan2(-fx, -fz);          // model fronts (doors, shopfronts) look down -Z
       const put = [];                                         // {n, x, z, w, d, hk, rot, box}
       bldPlan.forEach((p) => {
+        const n0 = put.length;
+        placeBlock(p); for (let i = n0; i < put.length; i++) put[i].plan = p;
+      });
+      function placeBlock(p) {
         if (p.shop) { put.push({ n: pick(LOW), x: p.cx, z: p.cz, w: p.hw * 2 - 1, d: p.hd * 2 - 1, hk: 1, rot: face(p.shop.front[0], p.shop.front[1]) }); return; }
         if (p.h > 40) { put.push({ n: pick(TALL), x: p.cx, z: p.cz, w: p.hw * 2, d: p.hd * 2, hk: 0.85 + (p.h - 40) / 40, rot: face(...pick([[1, 0], [-1, 0], [0, 1], [0, -1]])) }); return; }
         if (Math.random() < 0.35) {                           // two long buildings, back to back
@@ -353,9 +359,10 @@
           const fx = Math.random() < 0.5;
           put.push({ n: pick(MID), x: p.cx + qx * p.hw / 2, z: p.cz + qz * p.hd / 2, w: p.hw - 0.7, d: p.hd - 0.7, hk: 0.85 + Math.random() * 0.6, rot: fx ? face(qx, 0) : face(0, qz) });
         });
-      });
+      }
       for (let x = -246; x <= 246; x += 30) for (let z = -246; z <= 246; z += 30) {
         const m = Math.max(Math.abs(x), Math.abs(z)); if (m < 170 || m > 250 || Math.random() < 0.25) continue;
+        if (x > 130 && Math.abs(z) < 160) continue;           // keep the airport side open
         const jx = x + (Math.random() - 0.5) * 8, jz = z + (Math.random() - 0.5) * 8, sz = 18 + Math.random() * 8;
         put.push({ n: pick(FAR), x: jx, z: jz, w: sz, d: sz, hk: 1 + Math.random() * 1.6, rot: face(-jx, -jz), far: true });
       }
@@ -384,16 +391,142 @@
             const s = Math.min(p.w / mw, p.d / md);
             q.setFromAxisAngle(up, p.rot); pos.set(p.x, p.far ? 0 : 0.6, p.z); scl.set(s, s * p.hk, s);
             m4.compose(pos, q, scl); im.setMatrixAt(i, m4); placed++;
+            if (p.plan) p.plan.mh = Math.max(p.plan.mh || 0, s * p.hk * g.size.y + 0.6);
+            if (p.far) skyObs.push({ x: p.x, z: p.z, hw: (turned ? g.size.z : g.size.x) * s / 2 + 1, hd: (turned ? g.size.x : g.size.z) * s / 2 + 1, h: s * p.hk * g.size.y });
           });
           im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
           scene.add(im); dual(im, hiMat); shadowify(im);
         });
         // hide the stand-in boxes only once every block has its model
         const missing = put.some((p) => !p.far && !got[p.n]);
-        if (!missing) bldPlan.forEach((p) => { p.box.visible = false; });
+        if (!missing) bldPlan.forEach((p) => { p.box.visible = false; if (p.mh) p.bld.h = p.mh; });
         if (quality !== "low") applyQuality();
         return placed;
       });
+    }
+
+    // ==================== Harbor County Airport (east of the city, reached along the street at z = -22) ====================
+    const AP = { x1: 470, z0: -125, z1: 125, rwZ: 62, rwX0: 205, rwX1: 455, rwW: 22, twZ: 30, rdZ: -22 };
+    function inAirport(x, z) { return x >= 148 && x <= AP.x1 && z >= AP.z0 && z <= AP.z1; }
+    function outOfWorld(x, z) { return !((Math.abs(x) <= 150 && Math.abs(z) <= 150) || inAirport(x, z)); }
+    const apMap = { flat: [], blds: [] };          // what the map draws: surfaces and buildings
+    function apTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 8; canvasTex.push(t); return t; }
+    function apFlat(x0, z0, x1, z1, y, col, tex, mapCol) {
+      const geo = new T.PlaneGeometry(x1 - x0, z1 - z0), lo = new T.MeshLambertMaterial({ color: tex ? 0xffffff : col, map: tex || null }), hi = new T.MeshStandardMaterial({ color: tex ? 0xffffff : col, map: tex || null, roughness: 0.92, metalness: 0 });
+      [lo, hi].forEach((m) => { m.polygonOffset = true; m.polygonOffsetFactor = -1 - y * 10; m.polygonOffsetUnits = -1 - y * 10; });
+      const m = new T.Mesh(geo, lo); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); dual(m, hi); m.receiveShadow = true;
+      if (mapCol) apMap.flat.push({ x0, z0, x1, z1, col: mapCol }); return m;
+    }
+    function apBox(x, y, z, w, h, d, col, opt) {
+      opt = opt || {};
+      const lo = new T.MeshLambertMaterial({ color: col, map: opt.map || null }), hi = new T.MeshStandardMaterial({ color: col, map: opt.map || null, roughness: opt.rough != null ? opt.rough : 0.7, metalness: opt.metal || 0 });
+      if (opt.metal) envMats.push(hi);
+      const m = new T.Mesh(opt.geo || new T.BoxGeometry(w, h, d), lo); m.position.set(x, y, z); scene.add(m); dual(m, hi); shadowify(m); return m;
+    }
+    function apSolid(x, z, w, d, h, mapCol) { buildings.push({ x, z, hw: w / 2 + 1, hd: d / 2 + 1, h }); if (mapCol) apMap.blds.push({ x, z, w, d, col: mapCol }); }
+    function buildAirport() {
+      // ground: grass, then roads, apron, taxiway and runway on top
+      apFlat(152, AP.z0, AP.x1, AP.z1, 0.02, 0x5b8a40, null, "#2f4a2a");
+      const road = apTex(256, 64, (g, w, h) => { g.fillStyle = "#3d4048"; g.fillRect(0, 0, w, h); g.fillStyle = "#f4d54a"; for (let x = 8; x < w; x += 64) g.fillRect(x, h / 2 - 2, 34, 4); g.fillStyle = "#d7dbe0"; g.fillRect(0, 3, w, 3); g.fillRect(0, h - 6, w, 3); });
+      road.wrapS = T.RepeatWrapping; road.repeat.set(4, 1);
+      apFlat(138, AP.rdZ - 6, 226, AP.rdZ + 6, 0.04, 0, road, "#465364");
+      apFlat(220, -46, 470, 22, 0.05, 0x8d9299, null, "#5d6670");                          // apron
+      const lot = apTex(256, 256, (g, w, h) => { g.fillStyle = "#3a3d44"; g.fillRect(0, 0, w, h); g.strokeStyle = "#e5e7eb"; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 10); g.lineTo(x, 100); g.moveTo(x, 156); g.lineTo(x, 246); g.stroke(); } });
+      apFlat(160, -72, 214, -30, 0.05, 0, lot, "#3d4652");                                 // car park
+      const twy = apTex(512, 64, (g, w, h) => { g.fillStyle = "#4a4e55"; g.fillRect(0, 0, w, h); g.fillStyle = "#f4c430"; g.fillRect(0, h / 2 - 2, w, 4); g.fillStyle = "#f4c430"; g.fillRect(0, 2, w, 2); g.fillRect(0, h - 4, w, 2); });
+      twy.wrapS = T.RepeatWrapping; twy.repeat.set(5, 1);
+      apFlat(205, AP.twZ - 7, 455, AP.twZ + 7, 0.06, 0, twy, "#525b66");
+      [212, 448, 330].forEach((x) => { const t2 = twy.clone(); t2.needsUpdate = true; t2.repeat.set(1, 1); t2.rotation = Math.PI / 2; t2.center.set(0.5, 0.5); canvasTex.push(t2); apFlat(x - 7, AP.twZ + 7, x + 7, AP.rwZ - AP.rwW / 2, 0.06, 0, t2, "#525b66"); });
+      const L = AP.rwX1 - AP.rwX0, rw = apTex(2048, 180, (g, w, h) => {
+        g.fillStyle = "#33363c"; g.fillRect(0, 0, w, h);
+        g.fillStyle = "#eef0f2"; g.fillRect(0, 8, w, 4); g.fillRect(0, h - 12, w, 4);                    // edge lines
+        for (let x = 150; x < w - 150; x += 70) g.fillRect(x, h / 2 - 3, 40, 6);                          // centreline
+        [[18, 1], [w - 18, -1]].forEach(([x0, dir]) => {
+          for (let i = 0; i < 8; i++) { const yy = 22 + i * 18 + (i > 3 ? 8 : 0); g.fillRect(dir > 0 ? x0 : x0 - 60, yy, 60, 9); }  // piano keys
+          g.save(); g.translate(x0 + dir * 100, h / 2); g.rotate(dir > 0 ? Math.PI / 2 : -Math.PI / 2); g.font = "bold 64px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(dir > 0 ? "09" : "27", 0, 0); g.restore();
+          g.fillRect(x0 + dir * 300 - (dir > 0 ? 0 : 90), 34, 90, 16); g.fillRect(x0 + dir * 300 - (dir > 0 ? 0 : 90), h - 50, 90, 16);   // aiming points
+        });
+      });
+      apFlat(AP.rwX0, AP.rwZ - AP.rwW / 2, AP.rwX1, AP.rwZ + AP.rwW / 2, 0.07, 0, rw, "#3a3f47");
+      void L;
+      // runway edge lights + green thresholds
+      { const pts = []; for (let x = AP.rwX0 + 2; x <= AP.rwX1 - 2; x += 12.5) [-1, 1].forEach((sd) => pts.push([x, AP.rwZ + sd * (AP.rwW / 2 + 0.8), 0])); for (let z = -9; z <= 9; z += 3) [AP.rwX0 - 1, AP.rwX1 + 1].forEach((x) => pts.push([x, AP.rwZ + z, 1]));
+        const geo = new T.BoxGeometry(0.5, 0.35, 0.5), mw = glowMat(0xfff1c8, 2.4), mg = glowMat(0x37f06b, 2.4);
+        [0, 1].forEach((kind) => { const list = pts.filter((q) => q[2] === kind), im = new T.InstancedMesh(geo, kind ? mg : mw, list.length), m4 = new T.Matrix4(); list.forEach((q, i) => { m4.makeTranslation(q[0], 0.25, q[1]); im.setMatrixAt(i, m4); }); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); scene.add(im); }); }
+      // terminal: glass box with a white roof and a sign facing the apron
+      const glass = { rough: 0.12, metal: 0.65 };
+      apBox(290, 0.5, -62, 102, 1, 30, 0xb9bec5);
+      apBox(290, 7.5, -62, 98, 13, 26, 0x7fa6c4, glass);
+      [-48, 0, 48].forEach((dx) => apBox(290 + dx, 7.5, -48.6, 1.2, 13, 0.6, 0xe5e7eb));
+      apBox(290, 14.6, -62, 106, 1.4, 32, 0xf1f3f5);
+      apBox(290, 16.6, -68, 40, 3, 12, 0xd1d5db);
+      { const c = document.createElement("canvas"); c.width = 1024; c.height = 96; const x = c.getContext("2d"); x.fillStyle = "#0f1720"; x.fillRect(0, 0, 1024, 96); x.fillStyle = "#e8f1ff"; x.font = "bold 58px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("HARBOR COUNTY AIRPORT", 512, 50);
+        const t = new T.CanvasTexture(c); canvasTex.push(t); const sign = new T.Mesh(new T.PlaneGeometry(40, 3.75), glowMat(0xffffff, 1.3, { map: t })); sign.position.set(290, 16.6, -61.9); scene.add(sign); }
+      apSolid(290, -62, 106, 32, 18, "#9fb4c8");
+      // jet bridges out to the gates
+      [265, 315].forEach((x) => { apBox(x + 4.6, 5.2, -43.5, 3.4, 3.2, 9, 0xcfd4da); apBox(x + 4.6, 2, -40, 0.8, 4, 0.8, 0x6b7280); });
+      // control tower
+      apBox(382, 15, -64, 0, 0, 0, 0xc8cdd3, { geo: new T.CylinderGeometry(2.4, 3, 30, 16) });
+      apBox(382, 32.5, -64, 0, 0, 0, 0x6e93b0, { geo: new T.CylinderGeometry(5.6, 4.6, 5, 8), rough: 0.1, metal: 0.6 });
+      apBox(382, 35.4, -64, 0, 0, 0, 0x30353d, { geo: new T.CylinderGeometry(6.2, 6.2, 0.8, 8) });
+      apBox(382, 38.5, -64, 0.3, 5.5, 0.3, 0x9ca3af);
+      { const bea = new T.Mesh(new T.SphereGeometry(0.45, 10, 8), glowMat(0xff3b2f, 5)); bea.position.set(382, 41.4, -64); scene.add(bea); }
+      apSolid(382, -64, 10, 10, 41, "#b7c2cc");
+      // hangars with curved roofs, doors facing the apron
+      [425, 455].forEach((x) => {
+        apBox(x, 5, -70, 28, 10, 40, 0xa7adb4);
+        const roof = apBox(x, 10, -70, 0, 0, 0, 0x8b939c, { geo: new T.CylinderGeometry(14, 14, 40, 20, 1, false, -Math.PI / 2, Math.PI), metal: 0.3, rough: 0.5 });
+        roof.rotation.x = -Math.PI / 2; roof.scale.set(1, 1, 0.42);
+        apBox(x, 4.5, -49.9, 23, 9, 0.3, 0x4b5563);
+        for (let i = -2; i <= 2; i++) apBox(x + i * 4.6, 4.5, -49.7, 0.15, 9, 0.1, 0x374151);
+        apSolid(x, -70, 28, 40, 16, "#8a96a3");
+      });
+      // windsock
+      apBox(330, 3, 86, 0.2, 6, 0.2, 0xd1d5db);
+      { const sock = new T.Mesh(new T.ConeGeometry(0.8, 3.4, 10, 1, true), glowMat(0xff7a1a, 1.2, { side: T.DoubleSide })); sock.rotation.z = -Math.PI / 2 + 0.15; sock.position.set(331.6, 5.6, 86); scene.add(sock); }
+      // low perimeter fence at the edge of the airfield
+      { const fm = new T.MeshBasicMaterial({ color: 0xaab3bd, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false });
+        [[311, AP.z0, 318, 0], [311, AP.z1, 318, 0], [AP.x1, 0, 250, Math.PI / 2]].forEach(([x, z, w, r]) => { const f = new T.Mesh(new T.PlaneGeometry(w, 2.4), fm); f.position.set(x, 1.2, z); f.rotation.y = r; scene.add(f); }); }
+      // airliners parked at the gates (the 707 model the flight simulator uses)
+      loadFBX("assets/models/b707.fbx").then((src) => {
+        if (torn) return;
+        const lo = new T.MeshLambertMaterial({ color: 0xf2f4f7 }), hi = new T.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.35, metalness: 0.25 }); envMats.push(hi);
+        [265, 315].forEach((x, i) => {
+          const m = src.clone(true); m.traverse((o) => { if (o.isMesh) { o.material = lo; dual(o, hi); } });
+          const box = new T.Box3().setFromObject(m), sz = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3()); m.position.sub(c);
+          const k = 44 / Math.max(sz.x, sz.z), gr = new T.Group(); gr.add(m); gr.scale.setScalar(k);
+          gr.position.set(x, sz.y * k / 2 + 0.1, -21 + i * 2); gr.rotation.y = Math.PI; scene.add(gr); shadowify(gr);
+          buildings.push({ x, z: -21 + i * 2, hw: 3.2, hd: 22, h: 12 });
+        });
+      }).catch((e) => console.warn("[GTA] airliner", e));
+      // the planes you can fly
+      [[425, -24, 0x1d6fd8, "Skylark"], [455, -24, 0xd8361d, "Skylark Sport"]].forEach(([x, z, col, name]) => makePlane(x, z, 0, col, name));
+    }
+    // a small high-wing prop plane (original design), nose along +Z
+    function makePlane(x, z, yaw, col, name) {
+      const g = new T.Group(), body = new T.Group(); g.add(body);
+      const M = (c, r, m) => [new T.MeshLambertMaterial({ color: c }), new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m })];
+      const add = (geo, mats, px, py, pz) => { const m = new T.Mesh(geo, mats[0]); m.position.set(px, py, pz); dual(m, mats[1]); body.add(m); return m; };
+      const white = M(0xf4f6f8, 0.4, 0.2), paint = M(col, 0.35, 0.35), dark = M(0x1a1f26, 0.6, 0.1), glass = M(0x1e3448, 0.08, 0.7);
+      envMats.push(white[1], paint[1], glass[1]);
+      add(new T.CylinderGeometry(0.78, 0.3, 6.6, 16), white, 0, 1.6, -0.3).rotation.x = Math.PI / 2;
+      add(new T.CylinderGeometry(0.55, 0.78, 1.1, 16), white, 0, 1.6, 3.4).rotation.x = Math.PI / 2;
+      add(new T.ConeGeometry(0.3, 0.55, 12), dark, 0, 1.6, 4.2).rotation.x = Math.PI / 2;
+      add(new T.BoxGeometry(1.62, 0.22, 5.2), paint, 0, 1.5, 0.3);                          // stripe
+      add(new T.BoxGeometry(1.3, 0.7, 1.8), glass, 0, 2.2, 1.6);                           // canopy
+      add(new T.BoxGeometry(11.4, 0.2, 1.7), white, 0, 2.62, 1.2);                         // wing
+      add(new T.BoxGeometry(0.5, 0.22, 1.72), paint, 5.5, 2.62, 1.2); add(new T.BoxGeometry(0.5, 0.22, 1.72), paint, -5.5, 2.62, 1.2);
+      [-1, 1].forEach((sd) => { const st = add(new T.BoxGeometry(0.08, 1.4, 0.12), dark, sd * 1.6, 2.0, 1.3); st.rotation.z = sd * 0.75; });
+      add(new T.BoxGeometry(0.14, 1.7, 1.3), paint, 0, 2.5, -3.2);                         // fin
+      add(new T.BoxGeometry(3.8, 0.12, 0.95), white, 0, 1.75, -3.3);                       // tailplane
+      const wheelGeo = new T.CylinderGeometry(0.34, 0.34, 0.22, 14);
+      [[1.15, 0.6], [-1.15, 0.6], [0, 3.1]].forEach(([wx, wz]) => { const w = add(wheelGeo, dark, wx, 0.34, wz); w.rotation.z = Math.PI / 2; add(new T.BoxGeometry(0.1, 0.9, 0.1), dark, wx * 0.8, 0.8, wz); });
+      const prop = add(new T.BoxGeometry(0.16, 2.7, 0.07), dark, 0, 1.6, 4.28);
+      const navL = new T.Mesh(new T.SphereGeometry(0.12, 8, 6), glowMat(0xff2a18, 4)); navL.position.set(5.78, 2.62, 1.2); body.add(navL);
+      const navR = new T.Mesh(new T.SphereGeometry(0.12, 8, 6), glowMat(0x22ff66, 4)); navR.position.set(-5.78, 2.62, 1.2); body.add(navR);
+      shadowify(g); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+      const p = { g, body, prop, name, pos: new T.Vector3(x, 0, z), yaw, pitch: 0, roll: 0, speed: 0, thr: 0, onGround: true, home: { x, z, yaw }, wreck: false, wreckT: 0 };
+      planes.push(p); return p;
     }
 
     // ---- a few parked cars ----
@@ -417,7 +550,7 @@
     // ---- weapons / combat / NPC / cinematic state ----
     let handBone = null, heldWeapon = null, equipped = null, ammo = 6, shake = 0, recoil = 0;
     let reloading = false, reloadT = 0, reloadStart = 0, phoneOpen = false, phoneView = "home";
-    const vehicles = []; let inCar = null;
+    const vehicles = []; let inCar = null, inPlane = null; const planes = [];
     const carHintEl = host.querySelector("#gta-carhint"), speedEl = host.querySelector("#gta-speed");
     const cops = []; let wanted = 0, wantedT = 0, health = 100, dead = false;
     const healthFill = host.querySelector("#gta-health-fill"), starsEl = host.querySelector("#gta-stars"), wastedEl = host.querySelector("#gta-wasted");
@@ -589,7 +722,7 @@
         u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw; u.armR.rotation.x = sw;
         // at 2+ stars they shoot when they can see you
         c.cd -= dt;
-        if (pd < 34 && wanted >= 2 && c.cd <= 0 && heat.seen) {
+        if (pd < 34 && wanted >= 2 && c.cd <= 0 && heat.seen && !(inPlane && inPlane.pos.y > 6)) {
           c.cd = 1.4;
           const from = new T.Vector3(c.grp.position.x, 3.2, c.grp.position.z);
           tracer(from, new T.Vector3(player.pos.x, 3.2, player.pos.z));
@@ -608,6 +741,7 @@
       dead = false; wastedEl.hidden = true; wanted = 0; wantedT = 0; updateStars(); setHealth(100); heat.seen = false; starsEl.classList.remove("search");
       vehicles.filter((v) => v.ai && v.ai.kind === "police" && v.ai.mode !== "patrol").forEach(removeAI);
       cops.forEach((c) => scene.remove(c.grp)); cops.length = 0;
+      if (inPlane) { inPlane = null; host.classList.remove("flying"); stopPlaneSound(); fltEl.hidden = true; }
       inCar = null; setDriving(false); if (char) char.visible = true;
       player.pos.set(0, 0, 8); player.yaw = Math.PI;
     }
@@ -773,6 +907,8 @@
     function nearestVehicle() { let best = null, bd = 1e9; vehicles.forEach((v) => { if (v.wreck) return; const d = (v.pos.x - player.pos.x) ** 2 + (v.pos.z - player.pos.z) ** 2; if (d < bd) { bd = d; best = v; } }); return bd < 28 ? best : null; }
     function toggleCar() { if (dead) return;
       if (!charReady) return;
+      if (inPlane) return exitPlane();
+      if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (inCar) {
         const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true;
         player.pos.set(v.pos.x + Math.cos(v.yaw) * 3.2, 0, v.pos.z - Math.sin(v.yaw) * 3.2); player.yaw = v.yaw;
@@ -806,8 +942,8 @@
     }
     function moveCar(v, dt) {     // integrate position with building collisions (separate axes so cars slide along walls)
       const px0 = v.pos.x, pz0 = v.pos.z, nx = v.pos.x + v.vx * dt, nz = v.pos.z + v.vz * dt;
-      if (nearestBlocked(nx, v.pos.z) || Math.abs(nx) > 150) { hitWall(v, Math.abs(v.vx)); v.vx *= -0.3; v.vz *= 0.85; } else v.pos.x = nx;
-      if (nearestBlocked(v.pos.x, nz) || Math.abs(nz) > 150) { hitWall(v, Math.abs(v.vz)); v.vz *= -0.3; v.vx *= 0.85; } else v.pos.z = nz;
+      if (nearestBlocked(nx, v.pos.z)) { hitWall(v, Math.abs(v.vx)); v.vx *= -0.3; v.vz *= 0.85; } else v.pos.x = nx;
+      if (nearestBlocked(v.pos.x, nz)) { hitWall(v, Math.abs(v.vz)); v.vz *= -0.3; v.vx *= 0.85; } else v.pos.z = nz;
       return [px0, pz0];
     }
     function driveCar(dt) {
@@ -1047,6 +1183,139 @@
       if (!on) { Object.keys(pedal).forEach((k) => { pedal[k] = false; }); host.querySelectorAll(".gta-b.held").forEach((x) => x.classList.remove("held")); if (DRV.drift) endDrift(); tyreMarks(null, false); if (camMode === 2) camMode = 0; if (eng) { eng.g.gain.value = 0; } stopEngine(); camera.fov = 60; camera.updateProjectionMatrix(); }
       else { DRV.gear = 1; DRV.rpm = 900; DRV.steer = 0; DRV.lastFwd = 0; }
     }
+
+    // ======== flying: arcade flight for the Skylark planes at the airport ========
+    // W/S or GAS/BRAKE: throttle · A/D or stick left/right: bank and turn · ↑/Space or stick up: climb · ↓ or stick down: dive
+    const fltEl = host.querySelector("#gta-flt");
+    const VR = 22, VSTALL = 17, VMAX = 72, CEIL = 420;
+    function nearestPlane() { let best = null, bd = 1e9; planes.forEach((p) => { if (p.wreck || p === inPlane) return; const d = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z); if (d < bd) { bd = d; best = p; } }); return bd < 7.5 ? best : null; }
+    function enterPlane(p) {
+      inPlane = p; p.thr = 0; if (char) char.visible = false; carHintEl.textContent = ""; camYaw = p.yaw; camMode = 0;
+      setDriving(true); host.classList.add("flying"); stats.plane = true;
+      flash(isTouch ? "Hold GAS · stick up to climb" : "Hold W · then ↑ to climb");
+    }
+    function exitPlane(force) {
+      const p = inPlane; if (!p) return;
+      if (!force) {
+        if (!p.onGround) return flash("LAND FIRST");
+        if (p.speed > 4) return flash("STOP FIRST");
+      }
+      inPlane = null; host.classList.remove("flying"); setDriving(false); stopPlaneSound(); fltEl.hidden = true;
+      if (char) char.visible = true; p.thr = 0;
+      const rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw); let x = p.pos.x - rx * 4.2, z = p.pos.z - rz * 4.2;
+      if (nearestBlocked(x, z)) { x = p.pos.x + rx * 4.2; z = p.pos.z + rz * 4.2; }
+      if (nearestBlocked(x, z)) { const o = openSpot(p.pos.x, p.pos.z); x = o[0]; z = o[1]; }
+      player.pos.set(x, 0, z); player.yaw = p.yaw;
+    }
+    let flashT = 0;
+    function flash(t) { actionEl.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => { if (actionEl.textContent === t) actionEl.textContent = ""; }, 1600); }
+    function crashPlane(p) {
+      if (p.wreck) return; p.wreck = true; p.wreckT = 0;
+      explode(new T.Vector3(p.pos.x, Math.max(0.8, p.pos.y), p.pos.z)); shake = Math.max(shake, 1.2);
+      p.g.visible = false;
+      if (inPlane === p) {
+        exitPlane(true);
+        const o = openSpot(p.pos.x, p.pos.z); player.pos.set(o[0], 0, o[1]);
+        setHealth(health - 100);
+      }
+    }
+    function updateParkedPlanes(dt) {
+      planes.forEach((p) => {
+        if (p === inPlane) return;
+        p.prop.rotation.z += dt * p.thr * 60;
+        if (!p.wreck && p.speed > 0) {                          // an empty plane rolls to a stop
+          p.speed = Math.max(0, p.speed - 6 * dt); const nx = p.pos.x + Math.sin(p.yaw) * p.speed * dt, nz = p.pos.z + Math.cos(p.yaw) * p.speed * dt;
+          if (!nearestBlocked(nx, nz)) { p.pos.x = nx; p.pos.z = nz; } else p.speed = 0;
+          p.g.position.set(p.pos.x, 0, p.pos.z);
+        }
+        if (p.wreck) { p.wreckT += dt; if (p.wreckT > 20 && Math.hypot(player.pos.x - p.home.x, player.pos.z - p.home.z) > 40) {
+          p.wreck = false; p.pos.set(p.home.x, 0, p.home.z); p.yaw = p.home.yaw; p.pitch = p.roll = p.speed = p.thr = 0; p.onGround = true; p.g.visible = true;
+          p.g.position.copy(p.pos); p.g.rotation.set(0, p.yaw, 0); p.body.rotation.set(0, 0, 0);
+        } }
+      });
+    }
+    function flyPlane(dt) {
+      const p = inPlane; if (!p || p.wreck) return;
+      // inputs
+      let thrIn = (keys.w || pedal.gas ? 1 : 0) - (keys.s || pedal.brake ? 1 : 0);
+      let roll = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), climb = (keys.ArrowUp || keys[" "] ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+      if (sMag > 0.15) { roll += Math.cos(sAng) * sMag; climb += -Math.sin(sAng) * sMag; }
+      roll = clamp(roll, -1, 1); climb = clamp(climb, -1, 1);
+      p.thr = clamp(p.thr + thrIn * 0.6 * dt, 0, 1);
+      const braking = p.onGround && thrIn < 0 && p.thr === 0;
+      // speed: thrust, drag, gravity along the flight path
+      let acc = p.thr * 15 - 0.0026 * p.speed * p.speed - Math.sin(p.pitch) * 9.8 * 0.7;
+      if (p.onGround) acc -= braking ? 9 : 0.8;
+      p.speed = clamp(p.speed + acc * dt, 0, VMAX);
+      if (p.onGround) {
+        p.roll += (0 - p.roll) * clamp(dt * 6, 0, 1);
+        p.yaw -= roll * 0.9 * dt * clamp(p.speed / 6, 0, 1) * (p.speed > 30 ? 0.5 : 1);
+        if (p.speed > VR && climb > 0) p.pitch += climb * 0.5 * dt; else p.pitch += (0 - p.pitch) * clamp(dt * 3, 0, 1);
+        p.pitch = clamp(p.pitch, 0, 0.3);
+        if (p.pitch > 0.08 && p.speed > VR) p.onGround = false;
+      } else {
+        p.roll += (roll * 0.85 - p.roll) * clamp(dt * 2.2, 0, 1);
+        p.pitch += climb * 0.75 * dt;
+        if (!climb) p.pitch += (0.02 * p.thr - p.pitch) * clamp(dt * 0.6, 0, 1);
+        if (p.speed < VSTALL) p.pitch -= (VSTALL - p.speed) * 0.09 * dt;     // stall: the nose drops
+        if (p.pos.y > CEIL) p.pitch = Math.min(p.pitch, -0.05);
+        p.pitch = clamp(p.pitch, -0.7, 0.6);
+        p.yaw -= Math.tan(p.roll) * 9.8 / Math.max(14, p.speed) * dt * 1.6;
+      }
+      // move
+      const cp = Math.cos(p.pitch), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+      let vy = p.onGround ? 0 : p.speed * Math.sin(p.pitch) - (p.speed < VR ? (VR - p.speed) * 0.45 : 0) - (1 - p.thr) * 3;
+      const nx = p.pos.x + fx * p.speed * cp * dt, nz = p.pos.z + fz * p.speed * cp * dt, ny = p.pos.y + vy * dt;
+      if (p.onGround) {
+        if (nearestBlocked(nx, nz)) { if (p.speed > 12) return crashPlane(p); p.speed = 0; }
+        else { p.pos.x = nx; p.pos.z = nz; }
+      } else {
+        for (const list of [buildings, skyObs]) for (const b of list) if (ny < (b.h || 20) && Math.abs(nx - b.x) < b.hw - 0.6 && Math.abs(nz - b.z) < b.hd - 0.6) return crashPlane(p);
+        p.pos.set(nx, ny, nz);
+        if (p.pos.y > 30) stats.flew = true;
+        if (p.pos.y <= 0) {                                    // touchdown or crash
+          if (vy < -7.5 || Math.abs(p.roll) > 0.42 || p.pitch < -0.2 || outOfWorld(p.pos.x, p.pos.z)) { p.pos.y = 0; return crashPlane(p); }
+          p.pos.y = 0; p.onGround = true; p.pitch = Math.max(0, p.pitch); shake = Math.max(shake, 0.25); flash("NICE LANDING");
+        }
+        // keep the flight near the city
+        const far = Math.max(Math.abs(p.pos.x - 150), Math.abs(p.pos.z));
+        if (far > 430) { const home = Math.atan2(150 - p.pos.x, -p.pos.z); p.yaw = lerpAngle(p.yaw, home, clamp(dt * 0.8, 0, 1)); if (actionEl.textContent !== "TURNING BACK") flash("TURNING BACK"); }
+      }
+      // pose
+      p.g.position.copy(p.pos); p.g.rotation.order = "YXZ"; p.g.rotation.set(-p.pitch, p.yaw, p.roll);
+      p.prop.rotation.z += dt * (8 + p.thr * 70);
+      player.pos.set(p.pos.x, 0, p.pos.z); player.yaw = p.yaw;
+      planeSound(p);
+      // HUD
+      const kt = Math.round(p.speed * 1.94), ft = Math.round(p.pos.y * 3.28);
+      let warn = "";
+      if (!p.onGround && p.speed < VSTALL + 2) warn = "STALL";
+      else if (!p.onGround && p.pos.y < 25 && vy < -6) warn = "PULL UP";
+      else if (p.onGround && p.speed > VR && p.speed < VR + 12) warn = "CLIMB NOW ↑";
+      fltEl.hidden = false;
+      fltEl.innerHTML = `<div><small>SPEED</small><b>${kt}</b><small>kt</small></div><div><small>ALTITUDE</small><b>${ft.toLocaleString("en-US")}</b><small>ft</small></div><div class="thr"><small>THROTTLE</small><span><i style="width:${Math.round(p.thr * 100)}%"></i></span></div>${warn ? `<em>${warn}</em>` : ""}`;
+    }
+    function planeCamera(dt) {
+      const p = inPlane, dist = camMode === 1 ? 34 : 20;
+      if (!drag) camYaw = lerpAngle(camYaw, p.yaw, clamp(dt * 2.2, 0, 1));
+      const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+      const want = new T.Vector3(p.pos.x - fx * dist, Math.max(2.2, p.pos.y + 5.5 + camPitch * 10 - Math.sin(p.pitch) * dist * 0.5), p.pos.z - fz * dist);
+      camera.position.lerp(want, clamp(dt * 4.5, 0, 1));
+      camera.lookAt(p.pos.x + fx * 8, p.pos.y + 2.4, p.pos.z + fz * 8);
+      camera.rotateZ(-p.roll * 0.2);
+      const fov = 60 + clamp(p.speed / VMAX, 0, 1) * 12; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * clamp(dt * 2, 0, 1); camera.updateProjectionMatrix(); }
+    }
+    let pSnd = null;
+    function planeSound(p) {
+      if (!pset.sound) { stopPlaneSound(); return; }
+      try {
+        ensureAudio(); if (!actx) return;
+        if (!pSnd) { const o = actx.createOscillator(), o2 = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain(); o.type = "sawtooth"; o2.type = "square"; f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(actx.destination); o.start(); o2.start(); pSnd = { o, o2, g }; }
+        const fr = 48 + p.thr * 62 + p.speed * 0.5, t = actx.currentTime;
+        pSnd.o.frequency.setTargetAtTime(fr, t, 0.08); pSnd.o2.frequency.setTargetAtTime(fr * 0.5, t, 0.08); pSnd.g.gain.setTargetAtTime(0.025 + p.thr * 0.035, t, 0.1);
+      } catch (_) {}
+    }
+    function stopPlaneSound() { if (!pSnd) return; try { pSnd.o.stop(); pSnd.o2.stop(); } catch (_) {} pSnd = null; }
 
     // ======== traffic: AI drivers that keep to their lane, stop at signals and yield ========
     const ST_HALF = 6, LANE = 3, ROAD_END = 138;
@@ -1318,7 +1587,7 @@
     // busted: police hold you down on foot, or box your car in
     let bustT = 0;
     function updateBust(dt) {
-      if (dead || wanted === 0) { bustT = 0; return; }
+      if (dead || wanted === 0 || inPlane) { bustT = 0; return; }
       const near = inCar
         ? Math.abs(inCar.speed) < 2 && policeCars().some((v) => v !== inCar && v.pos.distanceTo(inCar.pos) < 6.5)
         : !player.moving && cops.some((c) => !c.dead && c.grp.position.distanceTo(player.pos) < 2.8);
@@ -1349,6 +1618,8 @@
       rg.strokeStyle = "#4b5665"; rg.lineWidth = ST_HALF * 2;
       STREETS.forEach((S) => { rg.beginPath(); rg.moveTo(S, -150); rg.lineTo(S, 150); rg.moveTo(-150, S); rg.lineTo(150, S); rg.stroke(); });
       rg.fillStyle = "#4b5665"; rg.fillRect(-22, -22, 44, 44);
+      apMap.flat.forEach((f, i) => { if (!i) return; rg.fillStyle = "#4b5665"; rg.fillRect(f.x0, f.z0, f.x1 - f.x0, f.z1 - f.z0); });
+      apMap.blds.forEach((b) => { rg.fillStyle = "#6b7685"; rg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); });
       if (wanted > 0 && !heat.seen) { rg.fillStyle = Math.floor(simT * 3) % 2 ? "rgba(239,68,68,.28)" : "rgba(59,130,246,.28)"; rg.beginPath(); rg.arc(heat.last.x, heat.last.z, zoneR(), 0, 7); rg.fill(); }
       pickups.forEach((pu) => { if (pu.got) return; rg.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; rg.beginPath(); rg.arc(pu.spot.x, pu.spot.z, 3.2, 0, 7); rg.fill(); });
       vehicles.forEach((v) => { if (v === inCar) return; const pol = v.ai && v.ai.kind === "police"; rg.fillStyle = pol ? (wanted && Math.floor(simT * 6) % 2 ? "#ef4444" : "#3b82f6") : "rgba(220,226,235,.55)"; const r = pol ? 3 : 1.8; rg.fillRect(v.pos.x - r, v.pos.z - r, r * 2, r * 2); });
@@ -1391,6 +1662,10 @@
       return out;
     }
     function planRoute(fx, fz, tx, tz) {
+      const inA = (x, z) => inAirport(x, z) && x > 152, G1 = [110, AP.rdZ], G2 = [226, AP.rdZ];
+      if (inA(fx, fz) && inA(tx, tz)) return [[fx, fz], [tx, tz]];
+      if (inA(tx, tz)) return planRoute(fx, fz, G1[0], G1[1]).concat([G2, [tx, tz]]);
+      if (inA(fx, fz)) return [[fx, fz], G2].concat(planRoute(G1[0], G1[1], tx, tz));
       const a = streetPoint(fx, fz), b = streetPoint(tx, tz);
       if (Math.hypot(tx - fx, tz - fz) < 16) return [[fx, fz], [tx, tz]];
       const key = (p) => Math.round(p[0]) + "," + Math.round(p[1]);
@@ -1411,7 +1686,7 @@
     const routeLen = () => { let L = 0; for (let i = 1; i < route.length; i++) L += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); return L; };
     function setWaypoint(x, z, label, quiet) {
       if (x == null) { const had = wp && wp.onArrive && courier; wp = null; route = []; wpdEl.hidden = true; if (had) endCourier(false, "Route cancelled, so the package went back. No pay."); if (mapOpen) drawBigMap(); return; }
-      const sp = openSpot(clamp(x, -146, 146), clamp(z, -146, 146));
+      const sp = inAirport(x, z) && x > 152 ? openSpot(x, z) : openSpot(clamp(x, -146, 146), clamp(z, -146, 146));
       wp = { x: sp[0], z: sp[1], label: label || "Waypoint" }; route = planRoute(player.pos.x, player.pos.z, wp.x, wp.z); routeT = 0;
       if (!quiet) tone([700, 1050], 0.07, 0.04);
       updateWaypoint(0); if (mapOpen) drawBigMap();
@@ -1458,6 +1733,9 @@
       STREETS.forEach((S) => { g.beginPath(); g.moveTo(S, -150); g.lineTo(S, 150); g.moveTo(-150, S); g.lineTo(150, S); g.stroke(); });
       g.fillStyle = "#465364"; g.fillRect(-22, -22, 44, 44);                  // spawn plaza
       if (k > 2.2) { g.strokeStyle = "rgba(244,213,74,.55)"; g.lineWidth = 0.5; g.setLineDash([3, 4]); STREETS.forEach((S) => { g.beginPath(); g.moveTo(S, -150); g.lineTo(S, 150); g.moveTo(-150, S); g.lineTo(150, S); g.stroke(); }); g.setLineDash([]); }
+      apMap.flat.forEach((f) => { g.fillStyle = f.col; g.fillRect(f.x0, f.z0, f.x1 - f.x0, f.z1 - f.z0); });
+      if (k > 1.6) { g.fillStyle = "rgba(255,255,255,.7)"; for (let x = AP.rwX0 + 12; x < AP.rwX1 - 12; x += 14) g.fillRect(x, AP.rwZ - 0.4, 7, 0.8); }
+      apMap.blds.forEach((b) => { g.fillStyle = b.col; g.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); });
       bldPlan.forEach((p) => { g.fillStyle = "#56616e"; g.fillRect(p.cx - p.hw - 3, p.cz - p.hd - 3, p.hw * 2 + 6, p.hd * 2 + 6); });
       if (mapRects.length) mapRects.forEach((r) => { g.fillStyle = r.far ? "#2c3946" : "#8794a4"; g.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d); });
       else bldPlan.forEach((p) => { g.fillStyle = "#8794a4"; g.fillRect(p.cx - p.hw, p.cz - p.hd, p.hw * 2, p.hd * 2); });
@@ -1479,6 +1757,7 @@
       pickups.forEach((pu) => { if (pu.got) return; const [x, y] = S(pu.spot.x, pu.spot.z); g.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; g.strokeStyle = "#000"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke(); });
       vehicles.forEach((v) => { if (v === inCar) return; const [x, y] = S(v.pos.x, v.pos.z), pol = v.ai && v.ai.kind === "police"; g.fillStyle = pol ? (blink ? "#3b82f6" : "#ef4444") : v.owned ? "#22c55e" : "#e2e8f0"; const r = pol ? 5 : 3.5; g.fillRect(x - r, y - r, r * 2, r * 2); });
       cops.forEach((c) => { if (c.dead) return; const [x, y] = S(c.grp.position.x, c.grp.position.z); g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); });
+      planes.forEach((pl) => { if (pl === inPlane || pl.wreck) return; const [x, y] = S(pl.pos.x, pl.pos.z); g.font = "16px system-ui"; g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText("\u2708\uFE0F", x, y + 6); });
       if (wp) { const [x, y] = S(wp.x, wp.z); pin(g, x, y, "#d946ef", wp.label); }
       // you
       const [px, py] = S(player.pos.x, player.pos.z), yaw = inCar ? inCar.yaw : player.yaw;
@@ -1502,7 +1781,7 @@
       mapOpen = on === undefined ? !mapOpen : on; mapEl.hidden = !mapOpen; host.classList.toggle("map-open", mapOpen);
       if (mapOpen) {
         if (phoneOpen) togglePhone(false);
-        mapView.x = clamp(player.pos.x, -150, 150); mapView.z = clamp(player.pos.z, -150, 150);
+        mapView.x = clamp(player.pos.x, -150, 470); mapView.z = clamp(player.pos.z, -150, 150);
         const r = mapEl.getBoundingClientRect(); mapView.k = clamp(Math.min(r.width, r.height) / 330, 1, 6);
         paintMapPlaces(); drawBigMap(); tone([520, 780], 0.05, 0.03);
       } else { last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
@@ -1512,7 +1791,7 @@
       const [wx, wz] = screenToMap(sx, sy); mapView.k = clamp(mapView.k * f, 0.8, 9);
       mapView.x = wx - (sx - W / 2) / mapView.k; mapView.z = wz - (sy - H / 2) / mapView.k; clampView(); drawBigMap();
     }
-    const clampView = () => { mapView.x = clamp(mapView.x, -250, 250); mapView.z = clamp(mapView.z, -250, 250); };
+    const clampView = () => { mapView.x = clamp(mapView.x, -250, 480); mapView.z = clamp(mapView.z, -250, 250); };
     mapEl.querySelectorAll("[data-mp]").forEach((b) => b.onclick = (e) => {
       e.stopPropagation(); const a = b.dataset.mp;
       if (a === "close") openMap(false); if (a === "in") zoomMap(1.35); if (a === "out") zoomMap(1 / 1.35);
@@ -1531,7 +1810,7 @@
         if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId); pts.delete(e.pointerId);
         if (pts.size === 0 && moved < 8 && e.type === "pointerup") {
           if (wp) { const [x, y] = mapToScreen(wp.x, wp.z); if (Math.hypot(x - p[0], y - 15 - p[1]) < 22) { setWaypoint(null); paintMapPlaces(); return; } }
-          const [wx, wz] = screenToMap(p[0], p[1]); if (Math.abs(wx) > 150 || Math.abs(wz) > 150) return;
+          const [wx, wz] = screenToMap(p[0], p[1]); if (outOfWorld(wx, wz)) return;
           setWaypoint(wx, wz, "Waypoint"); paintMapPlaces();
         }
         if (pts.size < 2) pinch0 = 0;
@@ -1911,6 +2190,7 @@
       { id: "gun", name: "Find the magnum", tip: "Follow the yellow ring on Maps.", pay: 500, done: () => pickups.some((p) => p.key === "revolver" && p.got) },
       { id: "nade", name: "Stock up on grenades", tip: "Green ring on Maps.", pay: 300, done: () => pickups.some((p) => p.key === "grenade" && p.got) },
       { id: "car", name: "Take a car", tip: "Walk up to a car and press E or ENTER.", pay: 400, done: () => stats.car },
+      { id: "fly", name: "Take to the skies", tip: "Fly a Skylark from the airport above 100 ft.", pay: 750, done: () => !!stats.flew },
       { id: "heat", name: "Shake off 3 stars", tip: "Get 3 stars, then lose them.", pay: 1000, done: () => stats.maxWanted >= 3 && wanted === 0 },
     ];
 
@@ -1969,9 +2249,9 @@
       if (i.tracker && !v.tracked) { v.tracked = true; setTimeout(() => { if (inCar === v && !torn) { addWanted(1); toast("carscan", "Tracker", "The owner's tracker led police to you."); } }, 15000); }
     }
     // ---- Ride: destinations around the city (nudged off buildings) ----
-    function openSpot(x, z) { for (let r = 0; r < 40; r += 3) for (let a = 0; a < 6.28; a += 0.8) { const nx = clamp(x + Math.cos(a) * r, -140, 140), nz = clamp(z + Math.sin(a) * r, -140, 140); if (!nearestBlocked(nx, nz) && !nearestBlocked(nx + 1.5, nz) && !nearestBlocked(nx - 1.5, nz)) return [nx, nz]; } return [0, 8]; }
+    function openSpot(x, z) { const ap = inAirport(x, z) && x > 152; for (let r = 0; r < 40; r += 3) for (let a = 0; a < 6.28; a += 0.8) { const nx = ap ? clamp(x + Math.cos(a) * r, 154, AP.x1 - 4) : clamp(x + Math.cos(a) * r, -140, 140), nz = ap ? clamp(z + Math.sin(a) * r, AP.z0 + 4, AP.z1 - 4) : clamp(z + Math.sin(a) * r, -140, 140); if (!nearestBlocked(nx, nz) && !nearestBlocked(nx + 1.5, nz) && !nearestBlocked(nx - 1.5, nz)) return [nx, nz]; } return [0, 8]; }
     let PLACES = null;
-    const places = () => PLACES || (PLACES = [["Downtown", 0, 8, "Center"], ["North End", 0, -110, "North"], ["South Pier", 0, 110, "Waterfront"], ["East Market", 110, 0, "East"], ["West Docks", -110, 0, "West"], ["Hilltop", 90, -90, "Uptown"], ["Old Town", -90, 90, "Historic"]].map((p) => { const s = openSpot(p[1], p[2]); return { name: p[0], x: s[0], z: s[1], area: p[3] }; }));
+    const places = () => PLACES || (PLACES = [["Downtown", 0, 8, "Center"], ["North End", 0, -110, "North"], ["South Pier", 0, 110, "Waterfront"], ["East Market", 110, 0, "East"], ["West Docks", -110, 0, "West"], ["Hilltop", 90, -90, "Uptown"], ["Old Town", -90, 90, "Historic"], ["Airport", 300, -12, "Harbor County Airport"]].map((p) => { const s = openSpot(p[1], p[2]); return { name: p[0], x: s[0], z: s[1], area: p[3] }; }));
     let rideTo = null, rideType = "standard";
     const rideFt = (p) => Math.round(Math.hypot(p.x - player.pos.x, p.z - player.pos.z) * 3.28);
     const rideCost = (p) => Math.max(6, Math.round((4 + rideFt(p) * 0.012) * (rideType === "premium" ? 1.8 : 1)));
@@ -2040,7 +2320,7 @@
       g.putImageData(im, 0, 0);
     }
     function selfieCamera() {
-      if (!(phoneOpen && phoneView === "camera" && camSelfie) || inCar || cine.active) return false;
+      if (!(phoneOpen && phoneView === "camera" && camSelfie) || inCar || inPlane || cine.active) return false;
       const f = player.yaw; camera.position.set(player.pos.x + Math.sin(f) * 4.6, 4.3, player.pos.z + Math.cos(f) * 4.6);
       camera.lookAt(player.pos.x, 3.5, player.pos.z); return true;
     }
@@ -2287,15 +2567,15 @@
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
       if (e.type === "keydown") {
         if (cine.active) { endCine(); e.preventDefault(); return; }   // any key skips a cutscene
-        if (k === "f") fire();
+        if (k === "f" && !inPlane) fire();
         if (k === "r") startReload();
         if (k === "t") togglePhone();
         if (k === "m") openMap(true);
-        if (k === "g") throwGrenade();
-        if (k === " " && !inCar) oneShot("kick");
+        if (k === "g" && !inPlane) throwGrenade();
+        if (k === " " && !inCar && !inPlane) oneShot("kick");
         if (k === "e") toggleCar();                // enter / exit vehicle
         if (k === "q") oneShot("nod");
-        if (k === "c") camMode = (camMode + 1) % (inCar ? 3 : 2);
+        if (k === "c") camMode = (camMode + 1) % (inCar && !inPlane ? 3 : 2);
         if (k === "shift") running = true;
       }
       if (e.type === "keyup" && k === "shift") running = false;
@@ -2340,6 +2620,7 @@
 
     // ---- update ----
     function nearestBlocked(nx, nz) {
+      if (outOfWorld(nx, nz)) return true;
       for (const bd of buildings) { if (Math.abs(nx - bd.x) < bd.hw && Math.abs(nz - bd.z) < bd.hd) return true; }
       return false;
     }
@@ -2362,6 +2643,9 @@
       // ---- driving vs on-foot ----
       if (dead) {
         // frozen while WASTED — no movement, driving, or actions
+      } else if (inPlane) {
+        flyPlane(dt);
+        if (char) char.visible = false;
       } else if (inCar) {
         driveCar(dt);
         if (char) char.visible = false;
@@ -2382,7 +2666,7 @@
         const nz = player.pos.z + Math.cos(dir) * spd * dt;
         if (!nearestBlocked(nx, player.pos.z)) player.pos.x = nx;
         if (!nearestBlocked(player.pos.x, nz)) player.pos.z = nz;
-        player.pos.x = clamp(player.pos.x, -150, 150); player.pos.z = clamp(player.pos.z, -150, 150);
+
         fitTrack(spd * dt, running);   // phone Fitness app
         player.yaw = lerpAngle(player.yaw, dir, clamp(dt * 10, 0, 1));
         if (current !== actions.kick && current !== actions.nod) fadeTo("walk", 0.2);
@@ -2392,12 +2676,12 @@
       if (actions.walk) actions.walk.setEffectiveTimeScale(running ? 1.6 : 1.0);
       if (char) { char.visible = true; char.position.set(player.pos.x, 0, player.pos.z); char.rotation.y = player.yaw + faceOffset; }
       // proximity hint for stealing a car
-      const nv = nearestVehicle();
-      carHintEl.textContent = nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
+      const nv = nearestVehicle(), np = nearestPlane();
+      carHintEl.textContent = np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
       }
 
       if (mixer) mixer.update(dt);
-      updateNPCs(dt); updateTraffic(dt); updatePolice(dt); updateLooseCars(dt); updatePuffs(dt); drawDash();
+      updateNPCs(dt); updateTraffic(dt); updatePolice(dt); updateLooseCars(dt); updateParkedPlanes(dt); updatePuffs(dt); drawDash();
       if (!cine.active && !dead) { updateCops(dt); updateHeat(dt); updateBust(dt); redLightCheck(); }
       updateCourier(dt); updateWaypoint(dt); updateLocation(dt); drawRadar(); updateSiren(dt); updateEffects(dt); if (!dead) checkPickups(); updateReload(dt);
       phoneFrame();
@@ -2407,6 +2691,8 @@
         cineCamera(dt);
       } else if (selfieCamera()) {
         // phone camera in selfie mode faces the player
+      } else if (inPlane) {
+        planeCamera(dt);
       } else if (inCar && camMode === 2) {
         // hood camera
         const v = inCar, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), L = (v.len || 4.4);
@@ -2534,7 +2820,7 @@
       if (torn) return; torn = true;
       cancelAnimationFrame(raf);
       if (siren) { try { siren.o.stop(); } catch (_) {} siren = null; }
-      stopEngine();
+      stopEngine(); stopPlaneSound();
       disposeComposer();
       if (sun.shadow) { if (sun.shadow.map) sun.shadow.map.dispose(); sun.shadow.map = null; }
       if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); skyMesh = null; }
@@ -2553,12 +2839,13 @@
     spawnNPCs();
     loadWeapons();
     loadVehicles();
+    buildAirport();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
