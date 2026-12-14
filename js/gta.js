@@ -116,7 +116,7 @@
       <div class="gta-action" id="gta-action"></div>
       <div class="gta-vig" id="gta-vig"></div>
       <div class="gta-tl">
-        <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · C cam · E car<span class="gta-help-drv"> — Driving: W gas · S brake/reverse · Space handbrake · Shift boost · H horn</span></div>
+        <div class="gta-help">Drag look · WASD move · Shift run · F fire · R reload · G grenade · Space kick · T phone · M map · C cam · E car<span class="gta-help-drv"> — Driving: W gas · S brake/reverse · Space handbrake · Shift boost · H horn</span></div>
         <button class="gta-qbtn" id="gta-qbtn" title="Graphics quality">${UE_MARK}<span id="gta-qlbl">UE5</span></button>
         <canvas class="gta-radar" id="gta-radar" width="150" height="150"></canvas>
         <div class="gta-qmenu" id="gta-qmenu" hidden>
@@ -126,6 +126,15 @@
           <button data-q="high">High<small>Physical sky · soft shadows · filmic tone mapping</small></button>
           <button data-q="epic">Epic<small>High + bloom · 2K shadows · MSAA</small></button>
         </div>
+      </div>
+      <div class="gta-wpd" id="gta-wpd" hidden></div>
+      <div class="gta-map" id="gta-map" hidden>
+        <canvas id="gta-map-cv"></canvas>
+        <div class="gta-map-top"><span class="gta-map-ttl">City map</span><span class="gta-map-info" id="gta-map-info"></span><button class="gta-map-x" data-mp="close" aria-label="Close map">✕</button></div>
+        <div class="gta-map-zoom"><button data-mp="in" aria-label="Zoom in">+</button><button data-mp="out" aria-label="Zoom out">−</button><button data-mp="me" aria-label="Center on me">◎</button></div>
+        <div class="gta-map-places" id="gta-map-places"></div>
+        <div class="gta-map-legend"><span><i style="background:#38bdf8"></i>You</span><span><i style="background:#d946ef"></i>Route</span><span><i style="background:#ffd23f"></i>Magnum</span><span><i style="background:#66ff88"></i>Grenades</span><span><i style="background:#e2e8f0"></i>Cars</span><span><i style="background:#3b82f6"></i>Police</span></div>
+        <div class="gta-map-hint">Tap the map to set a route · drag to move · pinch or scroll to zoom</div>
       </div>
       <div class="gta-stick" id="gta-stick"><div class="gta-nub" id="gta-nub"></div></div>
       <div class="gta-carhint" id="gta-carhint"></div>
@@ -284,6 +293,8 @@
     const SHOPS = { "1,0": { key: "revolver", sign: "AMMU-NATION", col: 0x6e2020, front: [-1, 0] }, "0,-1": { key: "grenade", sign: "ARMY SURPLUS", col: 0x3c4a28, front: [0, 1] } };
     const pickupSpots = {};
     const buildings = []; // AABBs for collision {x,z,hw,hd}
+    let cityModels = null, cityPlaced = -1;
+    const bldPlan = [];   // what stands on each block (boxes until the real building models load)
     for (let gx = -3; gx <= 3; gx++) {
       for (let gz = -3; gz <= 3; gz++) {
         if (gx === 0 && gz === 0) continue;                    // spawn plaza
@@ -303,6 +314,7 @@
             return new T.MeshLambertMaterial({ map: tex });
           })());
         b.position.set(cx, h / 2, cz); scene.add(b); dual(b, hiMat); shadowify(b);
+        bldPlan.push({ box: b, cx, cz, hw, hd, h, shop });
         const pad = new T.Mesh(new T.BoxGeometry(hw * 2 + 6, 0.6, hd * 2 + 6), new T.MeshLambertMaterial({ color: 0x8b8f96 }));
         pad.position.set(cx, 0.3, cz); scene.add(pad); dual(pad, new T.MeshStandardMaterial({ color: 0x8b8f96, roughness: 0.85 })); shadowify(pad);
         buildings.push({ x: cx, z: cz, hw: hw + 1.4, hd: hd + 1.4 });
@@ -314,6 +326,74 @@
           pickupSpots[shop.key] = { x: cx + nx * (hw + 5), z: cz + nz * (hd + 5) };
         }
       }
+    }
+
+    // ---- real building models: Kenney "City Kit (Commercial)", CC0 (assets/models/city/License.txt) ----
+    // Each block gets a skyscraper, or a cluster of 2-4 mid-rise buildings facing the streets. A ring of
+    // low-detail buildings outside the map makes a skyline. One instanced mesh per model keeps it fast on iPad.
+    // If anything fails to load, the plain boxes simply stay.
+    function loadCityModels() {
+      const CITY = "assets/models/city/", pick = (a) => a[Math.floor(Math.random() * a.length)];
+      const MID = "abcdefghijklmn".split("").map((c) => "building-" + c), LOW = MID.slice(0, 8);
+      const TALL = "abcde".split("").map((c) => "building-skyscraper-" + c);
+      const FAR = "abcdefghijklmn".split("").map((c) => "low-detail-building-" + c).concat(["low-detail-building-wide-a", "low-detail-building-wide-b"]);
+      const face = (fx, fz) => Math.atan2(-fx, -fz);          // model fronts (doors, shopfronts) look down -Z
+      const put = [];                                         // {n, x, z, w, d, hk, rot, box}
+      bldPlan.forEach((p) => {
+        if (p.shop) { put.push({ n: pick(LOW), x: p.cx, z: p.cz, w: p.hw * 2 - 1, d: p.hd * 2 - 1, hk: 1, rot: face(p.shop.front[0], p.shop.front[1]) }); return; }
+        if (p.h > 40) { put.push({ n: pick(TALL), x: p.cx, z: p.cz, w: p.hw * 2, d: p.hd * 2, hk: 0.85 + (p.h - 40) / 40, rot: face(...pick([[1, 0], [-1, 0], [0, 1], [0, -1]])) }); return; }
+        if (Math.random() < 0.35) {                           // two long buildings, back to back
+          const alongX = Math.random() < 0.5;
+          [-1, 1].forEach((q) => put.push(alongX
+            ? { n: pick(MID), x: p.cx, z: p.cz + q * p.hd / 2, w: p.hw * 2 - 0.6, d: p.hd - 0.6, hk: 0.9 + Math.random() * 0.5, rot: face(0, q) }
+            : { n: pick(MID), x: p.cx + q * p.hw / 2, z: p.cz, w: p.hw - 0.6, d: p.hd * 2 - 0.6, hk: 0.9 + Math.random() * 0.5, rot: face(q, 0) }));
+          return;
+        }
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([qx, qz]) => {
+          const fx = Math.random() < 0.5;
+          put.push({ n: pick(MID), x: p.cx + qx * p.hw / 2, z: p.cz + qz * p.hd / 2, w: p.hw - 0.7, d: p.hd - 0.7, hk: 0.85 + Math.random() * 0.6, rot: fx ? face(qx, 0) : face(0, qz) });
+        });
+      });
+      for (let x = -246; x <= 246; x += 30) for (let z = -246; z <= 246; z += 30) {
+        const m = Math.max(Math.abs(x), Math.abs(z)); if (m < 170 || m > 250 || Math.random() < 0.25) continue;
+        const jx = x + (Math.random() - 0.5) * 8, jz = z + (Math.random() - 0.5) * 8, sz = 18 + Math.random() * 8;
+        put.push({ n: pick(FAR), x: jx, z: jz, w: sz, d: sz, hk: 1 + Math.random() * 1.6, rot: face(-jx, -jz), far: true });
+      }
+      put.forEach((q) => mapRects.push({ x: q.x, z: q.z, w: q.w, d: q.d, far: q.far }));
+      const names = [...new Set(put.map((q) => q.n))];
+      return Promise.all(names.map((n) => loadGLB(CITY + n + ".glb").then((root) => {
+        root.updateMatrixWorld(true); let mesh = null; root.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+        if (!mesh) return null;
+        const geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox();
+        const bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+        const size = bb.getSize(new T.Vector3()); return { n, geo, mat: mesh.material, size };
+      }).catch(() => null))).then((list) => {
+        if (torn) return 0;
+        const got = {}; list.forEach((x) => { if (x) got[x.n] = x; });
+        const first = list.find(Boolean); if (!first) return 0;
+        const map = first.mat.map; if (map) { map.anisotropy = 4; map.needsUpdate = true; }
+        const hiMat = new T.MeshStandardMaterial({ map, roughness: 0.72, metalness: 0.05 }), loMat = new T.MeshLambertMaterial({ map });
+        const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), pos = new T.Vector3(), scl = new T.Vector3();
+        let placed = 0;
+        Object.values(got).forEach((g) => {
+          const items = put.filter((p) => p.n === g.n); if (!items.length) return;
+          const im = new T.InstancedMesh(g.geo, loMat, items.length);
+          items.forEach((p, i) => {
+            const turned = Math.abs(Math.sin(p.rot)) > 0.5;            // model x/z swap when rotated 90°
+            const mw = turned ? g.size.z : g.size.x, md = turned ? g.size.x : g.size.z;
+            const s = Math.min(p.w / mw, p.d / md);
+            q.setFromAxisAngle(up, p.rot); pos.set(p.x, p.far ? 0 : 0.6, p.z); scl.set(s, s * p.hk, s);
+            m4.compose(pos, q, scl); im.setMatrixAt(i, m4); placed++;
+          });
+          im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+          scene.add(im); dual(im, hiMat); shadowify(im);
+        });
+        // hide the stand-in boxes only once every block has its model
+        const missing = put.some((p) => !p.far && !got[p.n]);
+        if (!missing) bldPlan.forEach((p) => { p.box.visible = false; });
+        if (quality !== "low") applyQuality();
+        return placed;
+      });
     }
 
     // ---- a few parked cars ----
@@ -1273,13 +1353,204 @@
       pickups.forEach((pu) => { if (pu.got) return; rg.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; rg.beginPath(); rg.arc(pu.spot.x, pu.spot.z, 3.2, 0, 7); rg.fill(); });
       vehicles.forEach((v) => { if (v === inCar) return; const pol = v.ai && v.ai.kind === "police"; rg.fillStyle = pol ? (wanted && Math.floor(simT * 6) % 2 ? "#ef4444" : "#3b82f6") : "rgba(220,226,235,.55)"; const r = pol ? 3 : 1.8; rg.fillRect(v.pos.x - r, v.pos.z - r, r * 2, r * 2); });
       cops.forEach((c) => { if (c.dead) return; rg.fillStyle = "#60a5fa"; rg.beginPath(); rg.arc(c.grp.position.x, c.grp.position.z, 1.8, 0, 7); rg.fill(); });
+      if (route.length > 1) { rg.strokeStyle = "#d946ef"; rg.lineWidth = 4; rg.lineJoin = "round"; rg.lineCap = "round"; rg.beginPath(); route.forEach((q, i) => (i ? rg.lineTo(q[0], q[1]) : rg.moveTo(q[0], q[1]))); rg.stroke(); }
       rg.restore();
+      if (wp) {                                   // waypoint pin, held at the rim when it's off the radar
+        const dx = wp.x - player.pos.x, dz = wp.z - player.pos.z; let sx = sc * (rx * dx + rz * dz), sy = -sc * (fx * dx + fz * dz);
+        const m = Math.hypot(sx, sy), lim = R - 9; if (m > lim) { sx *= lim / m; sy *= lim / m; }
+        rg.fillStyle = "#d946ef"; rg.strokeStyle = "#fff"; rg.lineWidth = 2; rg.beginPath(); rg.arc(R + sx, R + sy, 5.5, 0, 7); rg.fill(); rg.stroke();
+      }
       // player arrow (points where the player faces, relative to the camera)
       const py = player.yaw, ax = Math.sin(py) * rx + Math.cos(py) * rz, ay = -(Math.sin(py) * fx + Math.cos(py) * fz), ang = Math.atan2(ax, -ay);
       rg.setTransform(1, 0, 0, 1, R, R); rg.rotate(ang);
       rg.fillStyle = "#fff"; rg.strokeStyle = "rgba(0,0,0,.6)"; rg.lineWidth = 1.5; rg.beginPath(); rg.moveTo(0, -7); rg.lineTo(-5, 5); rg.lineTo(0, 2.5); rg.lineTo(5, 5); rg.closePath(); rg.fill(); rg.stroke();
       rg.setTransform(1, 0, 0, 1, 0, 0);
     }
+    // ==================== city map, waypoints and GPS ====================
+    // Full-screen map drawn from the game's own streets and buildings (opens with M, a tap on the radar, or the
+    // phone's Maps app). Tap to drop a waypoint; a GPS route along the streets shows here and on the radar.
+    const mapEl = host.querySelector("#gta-map"), mapCv = host.querySelector("#gta-map-cv"), mapG = mapCv.getContext("2d");
+    const wpdEl = host.querySelector("#gta-wpd"), mapInfo = host.querySelector("#gta-map-info");
+    const mapRects = [];                       // building footprints {x, z, w, d}, filled when the models load
+    let mapOpen = false, mapView = { x: 0, z: 0, k: 2 }, wp = null, route = [], routeT = 0;
+    const SHOP_PINS = [{ n: "Gun Store", key: "revolver", col: "#ffd23f" }, { n: "Army Surplus", key: "grenade", col: "#66ff88" }];
+    // GPS: Dijkstra over the street grid's intersections, entering and leaving at the nearest street point
+    function streetPoint(x, z) {
+      const lo = STREETS[0], hi = STREETS[STREETS.length - 1]; let best = null, bd = 1e9;
+      STREETS.forEach((S) => {
+        const a = [S, clamp(z, lo, hi), "x", S], b = [clamp(x, lo, hi), S, "z", S];
+        [a, b].forEach((c) => { const d = Math.hypot(c[0] - x, c[1] - z); if (d < bd) { bd = d; best = c; } });
+      });
+      return { x: best[0], z: best[1], axis: best[2], S: best[3] };
+    }
+    function neighbours(sp) {                   // the two intersections either side of a street point
+      const t = sp.axis === "x" ? sp.z : sp.x, out = [];
+      let below = null, above = null;
+      STREETS.forEach((C) => { if (C <= t + 0.01 && (below === null || C > below)) below = C; if (C >= t - 0.01 && (above === null || C < above)) above = C; });
+      [below, above].forEach((C) => { if (C === null) return; out.push(sp.axis === "x" ? [sp.S, C] : [C, sp.S]); });
+      return out;
+    }
+    function planRoute(fx, fz, tx, tz) {
+      const a = streetPoint(fx, fz), b = streetPoint(tx, tz);
+      if (Math.hypot(tx - fx, tz - fz) < 16) return [[fx, fz], [tx, tz]];
+      const key = (p) => Math.round(p[0]) + "," + Math.round(p[1]);
+      const nodes = {}, add = (p) => (nodes[key(p)] = nodes[key(p)] || { p, e: [] });
+      const link = (p, q) => { const A = add(p), B = add(q); if (A === B) return; const d = Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]); A.e.push([B, d]); B.e.push([A, d]); };
+      STREETS.forEach((X, i) => STREETS.forEach((Z, j) => { if (i + 1 < STREETS.length) { link([X, Z], [STREETS[i + 1], Z]); link([Z, X], [Z, STREETS[i + 1]]); } }));
+      const A = [a.x, a.z], B = [b.x, b.z];
+      neighbours(a).forEach((n) => link(A, n)); neighbours(b).forEach((n) => link(B, n));
+      if (a.axis === b.axis && a.S === b.S) link(A, B);           // same street: straight there
+      const start = add(A), goal = add(B), dist = new Map([[start, 0]]), prev = new Map(), open = [start];
+      while (open.length) {
+        open.sort((m, n) => dist.get(m) - dist.get(n)); const u = open.shift(); if (u === goal) break;
+        u.e.forEach(([v, d]) => { const nd = dist.get(u) + d; if (nd < (dist.has(v) ? dist.get(v) : 1e9)) { dist.set(v, nd); prev.set(v, u); if (!open.includes(v)) open.push(v); } });
+      }
+      const path = []; for (let u = goal; u; u = prev.get(u)) path.unshift(u.p);
+      return [[fx, fz]].concat(path, [[tx, tz]]);
+    }
+    const routeLen = () => { let L = 0; for (let i = 1; i < route.length; i++) L += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); return L; };
+    function setWaypoint(x, z, label, quiet) {
+      if (x == null) { const had = wp && wp.onArrive && courier; wp = null; route = []; wpdEl.hidden = true; if (had) endCourier(false, "Route cancelled, so the package went back. No pay."); if (mapOpen) drawBigMap(); return; }
+      const sp = openSpot(clamp(x, -146, 146), clamp(z, -146, 146));
+      wp = { x: sp[0], z: sp[1], label: label || "Waypoint" }; route = planRoute(player.pos.x, player.pos.z, wp.x, wp.z); routeT = 0;
+      if (!quiet) tone([700, 1050], 0.07, 0.04);
+      updateWaypoint(0); if (mapOpen) drawBigMap();
+    }
+    function updateWaypoint(dt) {
+      if (!wp) return;
+      routeT += dt; if (routeT > 0.6) { routeT = 0; route = planRoute(player.pos.x, player.pos.z, wp.x, wp.z); }
+      const d = Math.hypot(wp.x - player.pos.x, wp.z - player.pos.z);
+      if (d < 9) { const lbl = wp.label; const cb = wp.onArrive; wp.onArrive = null; setWaypoint(null); chime(); actionEl.textContent = "ARRIVED"; setTimeout(() => { if (actionEl.textContent === "ARRIVED") actionEl.textContent = ""; }, 1400); if (cb) cb(lbl); return; }
+      const ft = Math.round(routeLen() * 3.28);
+      wpdEl.hidden = false; wpdEl.innerHTML = `<i></i><span>${escP(wp.label)}</span><b>${ft >= 1000 ? (ft / 5280).toFixed(2) + " mi" : ft + " ft"}</b>${wp.timer != null ? `<em class="${wp.timer < 10 ? "low" : ""}">${Math.max(0, Math.ceil(wp.timer))}s</em>` : ""}`;
+    }
+    // the district you're in (shown in the HUD instead of a fixed city name)
+    let locT = 0; const locEl = host.querySelector("#gta-loc");
+    function updateLocation(dt) {
+      locT += dt; if (locT < 0.5) return; locT = 0;
+      let best = null, bd = 1e9; places().forEach((p) => { const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < bd) { bd = d; best = p; } });
+      if (best && locEl.textContent !== best.name) locEl.textContent = best.name;
+    }
+    // drawing
+    function mapToScreen(x, z) { const W = mapCv.width / mapDpr, H = mapCv.height / mapDpr; return [(x - mapView.x) * mapView.k + W / 2, (z - mapView.z) * mapView.k + H / 2]; }
+    function screenToMap(sx, sy) { const W = mapCv.width / mapDpr, H = mapCv.height / mapDpr; return [(sx - W / 2) / mapView.k + mapView.x, (sy - H / 2) / mapView.k + mapView.z]; }
+    let mapDpr = 1;
+    function sizeMap() {
+      mapDpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = mapEl.getBoundingClientRect(), w = Math.max(1, Math.round(r.width * mapDpr)), h = Math.max(1, Math.round(r.height * mapDpr));
+      if (mapCv.width !== w || mapCv.height !== h) { mapCv.width = w; mapCv.height = h; }
+    }
+    function pin(g, x, y, col, txt) {
+      g.fillStyle = col; g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x - 9, y - 11, x - 9, y - 22, x, y - 22); g.bezierCurveTo(x + 9, y - 22, x + 9, y - 11, x, y); g.fill(); g.stroke();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y - 15, 3.2, 0, 7); g.fill();
+      if (txt) { g.font = "700 12px system-ui"; g.textAlign = "center"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.7)"; g.strokeText(txt, x, y - 27); g.fillStyle = "#fff"; g.fillText(txt, x, y - 27); }
+    }
+    function drawBigMap() {
+      if (!mapOpen) return; sizeMap();
+      const g = mapG, W = mapCv.width / mapDpr, H = mapCv.height / mapDpr, k = mapView.k;
+      g.setTransform(mapDpr, 0, 0, mapDpr, 0, 0);
+      g.fillStyle = "#13263a"; g.fillRect(0, 0, W, H);                         // outside the city
+      g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.translate(-mapView.x, -mapView.z);
+      g.fillStyle = "#1c2a36"; g.fillRect(-250, -250, 500, 500);              // outskirts
+      g.fillStyle = "#2a3542"; g.fillRect(-150, -150, 300, 300);              // city ground
+      g.strokeStyle = "#465364"; g.lineWidth = ST_HALF * 2; g.lineCap = "butt";
+      STREETS.forEach((S) => { g.beginPath(); g.moveTo(S, -150); g.lineTo(S, 150); g.moveTo(-150, S); g.lineTo(150, S); g.stroke(); });
+      g.fillStyle = "#465364"; g.fillRect(-22, -22, 44, 44);                  // spawn plaza
+      if (k > 2.2) { g.strokeStyle = "rgba(244,213,74,.55)"; g.lineWidth = 0.5; g.setLineDash([3, 4]); STREETS.forEach((S) => { g.beginPath(); g.moveTo(S, -150); g.lineTo(S, 150); g.moveTo(-150, S); g.lineTo(150, S); g.stroke(); }); g.setLineDash([]); }
+      bldPlan.forEach((p) => { g.fillStyle = "#56616e"; g.fillRect(p.cx - p.hw - 3, p.cz - p.hd - 3, p.hw * 2 + 6, p.hd * 2 + 6); });
+      if (mapRects.length) mapRects.forEach((r) => { g.fillStyle = r.far ? "#2c3946" : "#8794a4"; g.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d); });
+      else bldPlan.forEach((p) => { g.fillStyle = "#8794a4"; g.fillRect(p.cx - p.hw, p.cz - p.hd, p.hw * 2, p.hd * 2); });
+      bldPlan.forEach((p) => { if (p.shop) { g.fillStyle = "#" + p.shop.col.toString(16).padStart(6, "0"); g.fillRect(p.cx - p.hw, p.cz - p.hd, p.hw * 2, p.hd * 2); } });
+      const blink = Math.floor(nowMs() / 300) % 2;
+      if (wanted > 0 && !heat.seen) { g.fillStyle = blink ? "rgba(239,68,68,.25)" : "rgba(59,130,246,.25)"; g.beginPath(); g.arc(heat.last.x, heat.last.z, zoneR(), 0, 7); g.fill(); }
+      if (route.length > 1) {
+        g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = Math.max(3.4, 7 / k); g.lineJoin = "round"; g.lineCap = "round";
+        g.beginPath(); route.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
+        g.strokeStyle = "#d946ef"; g.lineWidth = Math.max(2.2, 4.5 / k); g.stroke();
+      }
+      g.restore();
+      const S = (x, z) => mapToScreen(x, z);
+      // district names
+      g.textAlign = "center"; g.font = "800 13px system-ui"; g.lineJoin = "round";
+      places().forEach((pl) => { const [x, y] = S(pl.x, pl.z); g.lineWidth = 4; g.strokeStyle = "rgba(10,16,24,.8)"; g.strokeText(pl.name.toUpperCase(), x, y + 4); g.fillStyle = "rgba(226,232,240,.9)"; g.fillText(pl.name.toUpperCase(), x, y + 4); });
+      // shops
+      SHOP_PINS.forEach((sp) => { const at = pickupSpots[sp.key]; if (!at) return; const [x, y] = S(at.x, at.z); g.font = "700 11px system-ui"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.75)"; g.strokeText(sp.n, x, y - 10); g.fillStyle = sp.col; g.fillText(sp.n, x, y - 10); });
+      pickups.forEach((pu) => { if (pu.got) return; const [x, y] = S(pu.spot.x, pu.spot.z); g.fillStyle = pu.key === "revolver" ? "#ffd23f" : "#66ff88"; g.strokeStyle = "#000"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke(); });
+      vehicles.forEach((v) => { if (v === inCar) return; const [x, y] = S(v.pos.x, v.pos.z), pol = v.ai && v.ai.kind === "police"; g.fillStyle = pol ? (blink ? "#3b82f6" : "#ef4444") : v.owned ? "#22c55e" : "#e2e8f0"; const r = pol ? 5 : 3.5; g.fillRect(x - r, y - r, r * 2, r * 2); });
+      cops.forEach((c) => { if (c.dead) return; const [x, y] = S(c.grp.position.x, c.grp.position.z); g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); });
+      if (wp) { const [x, y] = S(wp.x, wp.z); pin(g, x, y, "#d946ef", wp.label); }
+      // you
+      const [px, py] = S(player.pos.x, player.pos.z), yaw = inCar ? inCar.yaw : player.yaw;
+      g.save(); g.translate(px, py); g.rotate(Math.PI - yaw);
+      g.fillStyle = "rgba(56,189,248,.22)"; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.fill();
+      g.fillStyle = "#38bdf8"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(-7.5, 8); g.lineTo(0, 4); g.lineTo(7.5, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
+      mapInfo.textContent = wp ? wp.label + " · " + Math.round(routeLen() * 3.28).toLocaleString("en-US") + " ft" : "";
+    }
+    function paintMapPlaces() {
+      const el = host.querySelector("#gta-map-places");
+      el.innerHTML = (wp ? `<button data-mpl="clear" class="clr">✕ Clear route</button>` : "") + places().map((p, i) => `<button data-mpl="${i}">${escP(p.name)}</button>`).join("") + SHOP_PINS.map((sp) => `<button data-mpl="s:${sp.key}">${sp.n}</button>`).join("");
+      el.querySelectorAll("[data-mpl]").forEach((b) => b.onclick = (e) => {
+        e.stopPropagation(); const v = b.dataset.mpl;
+        if (v === "clear") setWaypoint(null);
+        else if (v.startsWith("s:")) { const sp = SHOP_PINS.find((x) => x.key === v.slice(2)), at = pickupSpots[sp.key]; setWaypoint(at.x, at.z, sp.n); }
+        else { const p = places()[+v]; setWaypoint(p.x, p.z, p.name); mapView.x = (player.pos.x + p.x) / 2; mapView.z = (player.pos.z + p.z) / 2; }
+        paintMapPlaces(); drawBigMap();
+      });
+    }
+    function openMap(on) {
+      mapOpen = on === undefined ? !mapOpen : on; mapEl.hidden = !mapOpen; host.classList.toggle("map-open", mapOpen);
+      if (mapOpen) {
+        if (phoneOpen) togglePhone(false);
+        mapView.x = clamp(player.pos.x, -150, 150); mapView.z = clamp(player.pos.z, -150, 150);
+        const r = mapEl.getBoundingClientRect(); mapView.k = clamp(Math.min(r.width, r.height) / 330, 1, 6);
+        paintMapPlaces(); drawBigMap(); tone([520, 780], 0.05, 0.03);
+      } else { last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
+    }
+    function zoomMap(f, sx, sy) {
+      const W = mapCv.width / mapDpr, H = mapCv.height / mapDpr; if (sx == null) { sx = W / 2; sy = H / 2; }
+      const [wx, wz] = screenToMap(sx, sy); mapView.k = clamp(mapView.k * f, 0.8, 9);
+      mapView.x = wx - (sx - W / 2) / mapView.k; mapView.z = wz - (sy - H / 2) / mapView.k; clampView(); drawBigMap();
+    }
+    const clampView = () => { mapView.x = clamp(mapView.x, -250, 250); mapView.z = clamp(mapView.z, -250, 250); };
+    mapEl.querySelectorAll("[data-mp]").forEach((b) => b.onclick = (e) => {
+      e.stopPropagation(); const a = b.dataset.mp;
+      if (a === "close") openMap(false); if (a === "in") zoomMap(1.35); if (a === "out") zoomMap(1 / 1.35);
+      if (a === "me") { mapView.x = player.pos.x; mapView.z = player.pos.z; drawBigMap(); }
+    });
+    { // drag / pinch / wheel / tap on the map canvas
+      const pts = new Map(); let moved = 0, pinch0 = 0, k0 = 1;
+      const local = (e) => { const r = mapCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      mapCv.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, local(e)); try { mapCv.setPointerCapture(e.pointerId); } catch (_) {} moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); k0 = mapView.k; } e.preventDefault(); });
+      mapCv.addEventListener("pointermove", (e) => {
+        if (!pts.has(e.pointerId)) return; const p = local(e), o = pts.get(e.pointerId); pts.set(e.pointerId, p);
+        if (pts.size === 1) { moved += Math.abs(p[0] - o[0]) + Math.abs(p[1] - o[1]); mapView.x -= (p[0] - o[0]) / mapView.k; mapView.z -= (p[1] - o[1]) / mapView.k; clampView(); drawBigMap(); }
+        else if (pts.size === 2) { moved = 99; const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 > 0) zoomMap((k0 * d / pinch0) / mapView.k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+      });
+      const up = (e) => {
+        if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId); pts.delete(e.pointerId);
+        if (pts.size === 0 && moved < 8 && e.type === "pointerup") {
+          if (wp) { const [x, y] = mapToScreen(wp.x, wp.z); if (Math.hypot(x - p[0], y - 15 - p[1]) < 22) { setWaypoint(null); paintMapPlaces(); return; } }
+          const [wx, wz] = screenToMap(p[0], p[1]); if (Math.abs(wx) > 150 || Math.abs(wz) > 150) return;
+          setWaypoint(wx, wz, "Waypoint"); paintMapPlaces();
+        }
+        if (pts.size < 2) pinch0 = 0;
+      };
+      mapCv.addEventListener("pointerup", up); mapCv.addEventListener("pointercancel", up);
+      mapCv.addEventListener("wheel", (e) => { const p = local(e); zoomMap(e.deltaY < 0 ? 1.15 : 1 / 1.15, p[0], p[1]); e.preventDefault(); }, { passive: false });
+      radar.style.pointerEvents = "auto"; radar.style.cursor = "pointer"; radar.title = "Open map (M)";
+      radar.addEventListener("pointerdown", (e) => { e.stopPropagation(); }); radar.addEventListener("click", (e) => { e.stopPropagation(); if (!cine.active) openMap(true); });
+    }
+    function mapKey(k) {
+      if (k === "m" || k === "Escape") return openMap(false);
+      const step = 40 / mapView.k;
+      if (k === "ArrowLeft" || k === "a") mapView.x -= step; if (k === "ArrowRight" || k === "d") mapView.x += step;
+      if (k === "ArrowUp" || k === "w") mapView.z -= step; if (k === "ArrowDown" || k === "s") mapView.z += step;
+      if (k === "+" || k === "=") return zoomMap(1.35); if (k === "-") return zoomMap(1 / 1.35);
+      if (k === "Backspace" || k === "Delete" || k === "x") { setWaypoint(null); paintMapPlaces(); }
+      clampView(); drawBigMap();
+    }
+
     // siren (Web Audio): louder as police get closer
     let siren = null;
     function ensureAudio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (_) {} }
@@ -1626,6 +1897,8 @@
       npcs.forEach((n) => { if (!n.alive) return; g.fillStyle = "#94a3b8"; g.fillRect((n.grp.position.x - player.pos.x) * sc - 1.5, (n.grp.position.z - player.pos.z) * sc - 1.5, 3, 3); });
       const blink = Math.floor(nowMs() / 300) % 2;
       if (wanted > 0 && !heat.seen) { g.fillStyle = blink ? "rgba(239,68,68,.25)" : "rgba(59,130,246,.25)"; g.beginPath(); g.arc((heat.last.x - player.pos.x) * sc, (heat.last.z - player.pos.z) * sc, zoneR() * sc, 0, 7); g.fill(); }
+      if (route.length > 1) { g.strokeStyle = "#d946ef"; g.lineWidth = 3; g.lineJoin = "round"; g.beginPath(); route.forEach((q, i) => { const x = (q[0] - player.pos.x) * sc, y = (q[1] - player.pos.z) * sc; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); }
+      if (wp) { g.fillStyle = "#d946ef"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc((wp.x - player.pos.x) * sc, (wp.z - player.pos.z) * sc, 5, 0, 7); g.fill(); g.stroke(); }
       vehicles.forEach((v) => { if (v.ai && v.ai.kind === "police") { g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.fillRect((v.pos.x - player.pos.x) * sc - 4, (v.pos.z - player.pos.z) * sc - 4, 8, 8); } });
       cops.forEach((c) => { if (c.dead) return; g.fillStyle = blink ? "#3b82f6" : "#ef4444"; g.beginPath(); g.arc((c.grp.position.x - player.pos.x) * sc, (c.grp.position.z - player.pos.z) * sc, 3.5, 0, 7); g.fill(); });
       g.rotate(-player.yaw + Math.PI); g.fillStyle = "#38bdf8"; g.strokeStyle = "#fff"; g.lineWidth = 1.5;
@@ -1640,6 +1913,33 @@
       { id: "car", name: "Take a car", tip: "Walk up to a car and press E or ENTER.", pay: 400, done: () => stats.car },
       { id: "heat", name: "Shake off 3 stars", tip: "Get 3 stars, then lose them.", pay: 1000, done: () => stats.maxWanted >= 3 && wanted === 0 },
     ];
+
+    // ---- courier runs: a timed drive to a random place, paid by distance ----
+    let courier = null;
+    function startCourier() {
+      const far = places().filter((p) => Math.hypot(p.x - player.pos.x, p.z - player.pos.z) > 70);
+      const p = far[Math.floor(Math.random() * far.length)] || places()[1];
+      const L = (() => { const r = planRoute(player.pos.x, player.pos.z, p.x, p.z); let n = 0; for (let i = 1; i < r.length; i++) n += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); return n; })();
+      const time = Math.round(L / 11 + 25), pay = Math.round((120 + L * 1.1) / 10) * 10;
+      courier = { to: p.name, pay, time };
+      setWaypoint(p.x, p.z, p.name); wp.timer = time; wp.onArrive = () => endCourier(true);
+      addMsg("Dispatch", "Package for " + p.name + ". You've got " + time + " seconds. " + money(pay) + " if it's on time.");
+    }
+    function endCourier(ok, why) {
+      if (!courier) return; const c = courier; courier = null;
+      if (wp && wp.onArrive) setWaypoint(null);
+      if (ok) {
+        const left = Math.max(0, courierLeft), tip = Math.round(left * 4 / 10) * 10, total = c.pay + tip;
+        pset.courierRuns = (pset.courierRuns || 0) + 1; pset.courierBest = Math.max(pset.courierBest || 0, tip);
+        setCash(ps.cash + total, "Courier · " + c.to); addMsg("Dispatch", "Delivered to " + c.to + " with " + Math.round(left) + "s to spare. " + money(c.pay) + (tip ? " + " + money(tip) + " tip" : "") + " sent.");
+      } else addMsg("Dispatch", why || "Too slow. The customer cancelled. No pay this time.");
+    }
+    let courierLeft = 0;
+    function updateCourier(dt) {
+      if (!courier || !wp || wp.timer == null) return;
+      wp.timer -= dt; courierLeft = wp.timer;
+      if (wp.timer <= 0) endCourier(false);
+    }
 
     // ======== more phone apps (original names and designs) ========
     if (!pset.fit) pset.fit = { dist: 0, run: 0, kicks: 0, shots: 0, hits: 0, eaten: 0 };
@@ -1683,7 +1983,8 @@
       if (inCar) toggleCar();
       const ov = document.createElement("div"); ov.className = "gph-ride-ov"; ov.innerHTML = `<div>${svg("ride", 40)}<b>Riding to ${escP(p.name)}…</b><small>${rideType === "premium" ? "Premium" : "Standard"} ride</small></div>`; host.appendChild(ov);
       requestAnimationFrame(() => ov.classList.add("on"));
-      setTimeout(() => { player.pos.set(p.x, 0, p.z); }, 900);
+      if (courier) endCourier(false, "You took a ride instead of delivering it yourself. No pay.");
+      setTimeout(() => { player.pos.set(p.x, 0, p.z); if (wp && Math.hypot(wp.x - p.x, wp.z - p.z) < 12) setWaypoint(null); }, 900);
       setTimeout(() => { ov.classList.remove("on"); setTimeout(() => ov.remove(), 500); addMsg("Ride", "Thanks for riding! You were dropped off at " + p.name + ". " + money(cost) + " charged."); }, 2200);
     }
     // ---- Homes: garages for sale ----
@@ -1712,7 +2013,7 @@
       const d = new Date(), seed = hashStr(d.toDateString()), base = 74 + (seed % 9), hr = d.getHours();
       const cond = (k) => ((seed >> k) % 5 === 0 ? "cloud" : (seed >> k) % 7 === 0 ? "rain" : "sun");
       const hours = []; for (let i = 0; i < 5; i++) { const h = (hr + i + 1) % 24; hours.push({ h: (h % 12 || 12) + (h < 12 ? "am" : "pm"), t: Math.round(base + 4 * Math.sin((h - 9) / 24 * 6.28) - (h > 19 || h < 6 ? 6 : 0)), c: h > 19 || h < 6 ? "moon" : cond(i + 2) }); }
-      return { now: Math.round(base + 3 * Math.sin((hr - 9) / 24 * 6.28)), c: hr > 19 || hr < 6 ? "moon" : cond(1), hours, today: [base + 5, base - 6], tomorrow: [base + 4 - (seed % 3), base - 7], sunset: "6:" + String(5 + (seed % 20)).padStart(2, "0") + " PM" };
+      return { now: Math.round(base + 3 * Math.sin((hr - 9) / 24 * 6.28)), c: hr > 19 || hr < 6 ? "moon" : cond(1), hours, today: [base + 5, base - 6], tomorrow: [base + 4 - (seed % 3), base - 7], tc: ["sun", "cloud", "sun", "rain", "cloud"][(seed >> 5) % 5], sunset: "6:" + String(5 + (seed % 20)).padStart(2, "0") + " PM" };
     }
     const WX = {
       sun: '<circle cx="12" cy="12" r="4.5" fill="#fbbf24"/><g stroke="#fbbf24" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>',
@@ -1777,8 +2078,8 @@
       ride() {
         const ps2 = places();
         if (!rideTo) {
-          show("ride", bar("Ride") + `<div class="gph-sub">Where to?</div>` + ps2.map((p, i) => `<button class="gph-item" data-nav data-pl="${i}"><span class="gph-av" style="background:#e11d48">${svg("map", 16)}</span><span class="gph-inm">${escP(p.name)}<small>${escP(p.area)} · ${rideFt(p).toLocaleString("en-US")} ft</small></span><span class="gph-chev">›</span></button>`).join(""));
-          gphScreen.querySelectorAll("[data-pl]").forEach((b) => b.onclick = () => { rideTo = ps2[+b.dataset.pl]; EXTRA.ride(); });
+          show("ride", bar("Ride") + `<div class="gph-sub">Where to?</div>` + (wp ? `<button class="gph-item" data-nav data-pl="wp"><span class="gph-av" style="background:#d946ef">${svg("map", 16)}</span><span class="gph-inm">${escP(wp.label)}<small>Your map pin · ${rideFt(wp).toLocaleString("en-US")} ft</small></span><span class="gph-chev">›</span></button>` : "") + ps2.map((p, i) => `<button class="gph-item" data-nav data-pl="${i}"><span class="gph-av" style="background:#e11d48">${svg("map", 16)}</span><span class="gph-inm">${escP(p.name)}<small>${escP(p.area)} · ${rideFt(p).toLocaleString("en-US")} ft</small></span><span class="gph-chev">›</span></button>`).join(""));
+          gphScreen.querySelectorAll("[data-pl]").forEach((b) => b.onclick = () => { rideTo = b.dataset.pl === "wp" ? { name: wp.label, x: wp.x, z: wp.z, area: "Map pin" } : ps2[+b.dataset.pl]; EXTRA.ride(); });
           return;
         }
         const p = rideTo;
@@ -1827,7 +2128,7 @@
         show("weather", `<div class="gph-wx">${bar("Weather")}<div class="gph-wx-loc">${svg("map", 14)} Harbor County</div>
           <div class="gph-wx-now"><span><small>Now</small><b>${w.now}°</b><em>${{ sun: "Clear", cloud: "Partly cloudy", rain: "Showers", moon: "Clear night" }[w.c]}</em></span>${wx(w.c, 70)}</div>
           <div class="gph-wx-hours">${w.hours.map((h) => `<div><small>${h.h}</small>${wx(h.c, 26)}<b>${h.t}°</b></div>`).join("")}</div>
-          <div class="gph-wx-card"><div class="gph-wx-ttl">2-day forecast</div><div class="gph-wx-row"><span>Today</span>${wx("sun", 18)}<b>${w.today[0]}° / ${w.today[1]}°</b></div><div class="gph-wx-row"><span>Tomorrow</span>${wx("cloud", 18)}<b>${w.tomorrow[0]}° / ${w.tomorrow[1]}°</b></div></div>
+          <div class="gph-wx-card"><div class="gph-wx-ttl">2-day forecast</div><div class="gph-wx-row"><span>Today</span>${wx(w.c === "moon" ? w.hours[0].c === "moon" ? "sun" : w.hours[0].c : w.c, 18)}<b>${w.today[0]}° / ${w.today[1]}°</b></div><div class="gph-wx-row"><span>Tomorrow</span>${wx(w.tc, 18)}<b>${w.tomorrow[0]}° / ${w.tomorrow[1]}°</b></div></div>
           <div class="gph-wx-card gph-wx-row"><span>Sunset</span><b>${w.sunset}</b></div></div>`);
       },
     };
@@ -1863,9 +2164,17 @@
       }
       if (id === "gallery") return phoneGallery();
       if (id === "map") {
+        const dests = places().map((p, i) => ({ k: "p" + i, name: p.name, sub: p.area, x: p.x, z: p.z }))
+          .concat(SHOP_PINS.filter((sp) => pickupSpots[sp.key]).map((sp) => ({ k: "s" + sp.key, name: sp.n, sub: "Shop", x: pickupSpots[sp.key].x, z: pickupSpots[sp.key].z })));
         show("map", bar("Maps", `<button class="gph-zm" data-nav data-z="-1">−</button><button class="gph-zm" data-nav data-z="1">+</button>`) +
-          `<canvas id="gph-map" width="232" height="300"></canvas><div class="gph-legend"><span><i style="background:#38bdf8"></i>You</span><span><i style="background:#ffd23f"></i>Magnum</span><span><i style="background:#66ff88"></i>Grenades</span><span><i style="background:#f8fafc"></i>Cars</span><span><i style="background:#3b82f6"></i>Police</span></div>`);
+          `<canvas id="gph-map" width="232" height="230"></canvas>` +
+          (wp ? `<div class="gph-route"><span><i></i><b>${escP(wp.label)}</b><small>${Math.round(routeLen() * 3.28).toLocaleString("en-US")} ft by road</small></span><button data-nav data-wpclr>End</button></div>` : "") +
+          `<button class="gph-big" data-nav data-full>Open full map</button><div class="gph-sec">Get directions</div>` +
+          dests.map((d) => `<button class="gph-item" data-nav data-dst="${d.k}"><span class="gph-av" style="background:${wp && wp.label === d.name ? "#d946ef" : "#ea580c"}">${svg("map", 16)}</span><span class="gph-inm">${escP(d.name)}<small>${escP(d.sub)} · ${Math.round(Math.hypot(d.x - player.pos.x, d.z - player.pos.z) * 3.28).toLocaleString("en-US")} ft</small></span><span class="gph-chev">›</span></button>`).join(""), true);
         gphScreen.querySelectorAll(".gph-zm").forEach((b) => b.onclick = () => { mapZoom = clamp(mapZoom * (b.dataset.z > 0 ? 1.4 : 1 / 1.4), 0.25, 2.5); drawPhoneMap(); });
+        gphScreen.querySelector("[data-full]").onclick = () => openMap(true);
+        const clr = gphScreen.querySelector("[data-wpclr]"); if (clr) clr.onclick = () => { setWaypoint(null); phoneApp("map"); };
+        gphScreen.querySelectorAll("[data-dst]").forEach((b) => b.onclick = () => { const d = dests.find((x) => x.k === b.dataset.dst); setWaypoint(d.x, d.z, d.name); toast("map", "Maps", "Route set to " + d.name + ". Follow the purple line."); phoneApp("map"); });
         drawPhoneMap(); return;
       }
       if (id === "bank") {
@@ -1886,9 +2195,15 @@
         return show("news", bar("News") + items.map((x) => `<div class="gph-news" data-nav><span><b>${escP(x[3])}</b><small style="color:${x[1]}">● ${x[0]}</small></span><i style="background:linear-gradient(150deg,${x[1]}33,${x[1]})">${x[2]}</i></div>`).join(""));
       }
       if (id === "jobs") {
-        show("jobs", bar("Jobs") + JOBS.map((j) => { const claimed = !!pset.jobs[j.id], ok = j.done();
+        const cj = courier, best = pset.courierBest || 0;
+        const courierCard = cj
+          ? `<div class="gph-job ready"><span class="gph-inm">Courier: deliver to ${escP(cj.to)}<small>${Math.max(0, Math.ceil(wp && wp.timer != null ? wp.timer : 0))}s left · follow the purple route</small></span><button class="gph-pay" data-nav data-cour="quit">Quit</button></div>`
+          : `<div class="gph-job"><span class="gph-inm">Courier run<small>Get a package across town before the timer runs out. Pays more for longer trips.${pset.courierRuns ? " Done: " + pset.courierRuns + (best ? " · best tip " + money(best) : "") : ""}</small></span><button class="gph-pay" data-nav data-cour="go">Start</button></div>`;
+        show("jobs", bar("Jobs") + `<div class="gph-sec">Repeatable</div>` + courierCard + `<div class="gph-sec">One-time</div>` + JOBS.map((j) => { const claimed = !!pset.jobs[j.id], ok = j.done();
           return `<div class="gph-job ${claimed ? "claimed" : ok ? "ready" : ""}"><span class="gph-inm">${escP(j.name)}<small>${claimed ? "Paid" : ok ? "Done! Collect your pay." : escP(j.tip)}</small></span>${claimed ? `<span class="gph-pay done">✓</span>` : ok ? `<button class="gph-pay" data-nav data-job="${j.id}">${money(j.pay)}</button>` : `<span class="gph-pay off">${money(j.pay)}</span>`}</div>`; }).join(""));
         gphScreen.querySelectorAll("[data-job]").forEach((b) => b.onclick = () => { const j = JOBS.find((x) => x.id === b.dataset.job); if (!j || pset.jobs[j.id]) return; pset.jobs[j.id] = 1; setCash(ps.cash + j.pay, "Job · " + j.name); addMsg("Dispatch", "Nice work on \"" + j.name + "\". " + money(j.pay) + " sent to your account."); phoneApp("jobs"); });
+        const cbtn = gphScreen.querySelector("[data-cour]");
+        if (cbtn) cbtn.onclick = () => { if (cbtn.dataset.cour === "go") startCourier(); else endCourier(false, "You dropped the package. No pay."); phoneApp("jobs"); };
         return;
       }
       if (id === "cheats") {
@@ -1922,14 +2237,34 @@
       }
       phoneHome();
     }
+    // what people text back (services stay in character; bots like Ride or Dispatch don't reply)
+    const REPLIES = {
+      Dex: { "Where are you?": "Under a car. Where else.", "Need help": "Call me. Texting doesn't fix engines.", "Thanks!": "Pay me and we're square.", def: ["Yeah?", "Busy. Call if it's about a car."] },
+      "Dr. Reyes": { "Need help": "If you're bleeding, CALL. Don't text.", "Thanks!": "Just try not to need me again.", def: ["I'm with a patient.", "Drink some water."] },
+      Sol: { "Need help": "Call my office line. Texts are evidence.", "Where are you?": "Court. Always court.", def: ["Don't put anything in writing.", "We'll talk in person."] },
+      Moe: { "Need help": "Call me, I'll bring the goods.", def: ["Cash only.", "You didn't get it from me."] },
+      Kira: { "On my way": "Finally!! 🙌", "Where are you?": "Pier. Bring snacks.", "Thanks!": "Anytime 💕", "Can't talk": "rude 😤", def: ["lol", "Did you see the news today??", "We should get tacos."] },
+      Mom: { "On my way": "Drive safe, sweetie!", "Can't talk": "Too busy for your mother?", "Thanks!": "Love you!", "Where are you?": "At home. Where are YOU?", def: ["Did you eat?", "Call me later ❤️"] },
+    };
+    const QUICK = ["👍", "On my way", "Where are you?", "Need help", "Thanks!", "Can't talk"];
     function phoneThread(name) {
-      threadOf = name; const t = pset.threads[name] || [];
-      show("thread", bar(escP(name)) + `<div class="gph-bubbles">${t.map((m) => `<div class="gph-bub ${m.in ? "in" : "out"}">${escP(m.t)}</div>`).join("")}</div>` +
-        `<div class="gph-quick">${["👍", "On my way", "Can't talk"].map((q) => `<button data-nav data-q="${escP(q)}">${escP(q)}</button>`).join("")}</div>`);
-      const b = gphScreen.querySelector(".gph-bubbles"); gphScreen.scrollTop = gphScreen.scrollHeight;
-      gphScreen.querySelectorAll("[data-q]").forEach((x) => x.onclick = () => { t.push({ in: false, t: x.dataset.q }); pset.threads[name] = t; saveP(); tone([520], 0.06, 0.03); phoneThread(name); });
-      void b;
+      threadOf = name; const t = pset.threads[name] || [], c = byName(name), typing = threadTyping === name;
+      show("thread", bar(escP(name), c ? `<button class="gph-callbtn" data-nav data-callnow aria-label="Call">${svg("phone", 16)}</button>` : "") +
+        `<div class="gph-bubbles">${t.map((m) => `<div class="gph-bub ${m.in ? "in" : "out"}">${escP(m.t)}</div>`).join("")}${typing ? `<div class="gph-bub in typing"><i></i><i></i><i></i></div>` : ""}</div>` +
+        `<div class="gph-quick">${QUICK.map((q) => `<button data-nav data-q="${escP(q)}">${escP(q)}</button>`).join("")}</div>`, true);
+      gphScreen.scrollTop = gphScreen.scrollHeight;
+      const cb = gphScreen.querySelector("[data-callnow]"); if (cb) cb.onclick = () => phoneCall(name);
+      gphScreen.querySelectorAll("[data-q]").forEach((x) => x.onclick = () => {
+        const q = x.dataset.q; t.push({ in: false, t: q }); pset.threads[name] = t; saveP(); tone([520], 0.06, 0.03);
+        const r = REPLIES[name];
+        if (r) {
+          threadTyping = name; const tok = ++replyTok;
+          setTimeout(() => { if (tok !== replyTok) return; threadTyping = null; const opts = r[q] ? [r[q]] : r.def; addMsg(name, opts[Math.floor(Math.random() * opts.length)]); }, 1400 + Math.random() * 1400);
+        }
+        phoneThread(name);
+      });
     }
+    let threadTyping = null, replyTok = 0;
     let phTick = 0;
     function phoneFrame() {
       if (!phoneOpen) return;
@@ -1948,12 +2283,14 @@
     const kh = (e) => {
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       keys[k] = e.type === "keydown"; if (e.type === "keydown") ensureAudio();
+      if (mapOpen) { if (e.type === "keydown") { mapKey(k); e.preventDefault(); } return; }
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
       if (e.type === "keydown") {
         if (cine.active) { endCine(); e.preventDefault(); return; }   // any key skips a cutscene
         if (k === "f") fire();
         if (k === "r") startReload();
         if (k === "t") togglePhone();
+        if (k === "m") openMap(true);
         if (k === "g") throwGrenade();
         if (k === " " && !inCar) oneShot("kick");
         if (k === "e") toggleCar();                // enter / exit vehicle
@@ -1962,7 +2299,7 @@
         if (k === "shift") running = true;
       }
       if (e.type === "keyup" && k === "shift") running = false;
-      if ([" ", "w", "a", "s", "d", "e", "q", "c", "f", "g", "h", "r", "t", "Shift", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
+      if ([" ", "w", "a", "s", "d", "e", "q", "c", "f", "g", "h", "m", "r", "t", "Shift", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
     };
     dom.addEventListener("keydown", kh); dom.addEventListener("keyup", kh);
 
@@ -2006,7 +2343,7 @@
       for (const bd of buildings) { if (Math.abs(nx - bd.x) < bd.hw && Math.abs(nz - bd.z) < bd.hd) return true; }
       return false;
     }
-    let last = 0, raf = 0;
+    let last = 0, raf = 0, mapTick = 0;
     function frame(ts) {
       if (torn) return;
       if (!document.body.contains(host)) { teardown(); return; }
@@ -2019,6 +2356,8 @@
         if (composer) { composer.setPixelRatio(pr); composer.setSize(w, h); }
         camera.aspect = w / h; camera.updateProjectionMatrix();
       }
+
+      if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }   // the game waits while the map is open
 
       // ---- driving vs on-foot ----
       if (dead) {
@@ -2060,7 +2399,7 @@
       if (mixer) mixer.update(dt);
       updateNPCs(dt); updateTraffic(dt); updatePolice(dt); updateLooseCars(dt); updatePuffs(dt); drawDash();
       if (!cine.active && !dead) { updateCops(dt); updateHeat(dt); updateBust(dt); redLightCheck(); }
-      drawRadar(); updateSiren(dt); updateEffects(dt); if (!dead) checkPickups(); updateReload(dt);
+      updateCourier(dt); updateWaypoint(dt); updateLocation(dt); drawRadar(); updateSiren(dt); updateEffects(dt); if (!dead) checkPickups(); updateReload(dt);
       phoneFrame();
 
       // camera
@@ -2214,11 +2553,12 @@
     spawnNPCs();
     loadWeapons();
     loadVehicles();
+    cityModels = loadCityModels().then((n) => { cityPlaced = n; return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
