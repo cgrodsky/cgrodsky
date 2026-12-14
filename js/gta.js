@@ -538,8 +538,10 @@
     const props = [];        // {kind, x, z, yaw}
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
-      mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" } };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (kind !== "mart" && kind !== "pc") buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+      mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" } };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2 }, P_RAD = { mart: 4.5, bed: 3.4 };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
@@ -607,7 +609,121 @@
       buildings.push({ x: x + Math.sin(yaw) * -0.1, z: z + Math.cos(yaw) * -0.1, hw: 1.5, hd: 0.9, h: 3 });
       return g;
     }
+    // ==================== your house: an original Florida-style bungalow on the empty lot near the plaza ====================
+    const HOME = { x: -44, z: 45, hw: 11, hd: 7.5 };
+    const home = { roof: null, wallMats: [], inside: false, safeCash: [], rect: null };
+    let cashSrc = null;
+    function buildHouse() {
+      const g = new T.Group(); g.position.set(HOME.x, 0, HOME.z); scene.add(g);
+      const box = (w, h, d, x, y, z, col, opt) => { opt = opt || {}; const lo = new T.MeshLambertMaterial({ color: col, map: opt.map || null }), hi = new T.MeshStandardMaterial({ color: col, map: opt.map || null, roughness: opt.rough != null ? opt.rough : 0.8, metalness: opt.metal || 0 });
+        const m = new T.Mesh(opt.geo || new T.BoxGeometry(w, h, d), lo); m.position.set(x, y, z); (opt.parent || g).add(m); dual(m, hi); if (opt.wall) home.wallMats.push(lo, hi); return m; };
+      const solid = (x, z, hw, hd, h) => buildings.push({ x: HOME.x + x, z: HOME.z + z, hw, hd, h: h || 7 });
+      const H = 6.4, W = 22, D = 15, STUCCO = 0xf1e4cf, TRIM = 0xffffff;
+      // yard, path, porch
+      { const lawn = new T.Mesh(new T.PlaneGeometry(32, 32), new T.MeshLambertMaterial({ color: 0x4f7d3a })); lawn.rotation.x = -Math.PI / 2; lawn.position.set(0, 0.025, -1); g.add(lawn); dual(lawn, new T.MeshStandardMaterial({ color: 0x4f7d3a, roughness: 1 })); lawn.receiveShadow = true; }
+      box(3.2, 0.06, 7.5, 0, 0.05, -13.2, 0xd6cfc4);                                  // path to the sidewalk
+      box(9, 0.3, 3, 0, 0.15, -9, 0xd6cfc4);                                          // porch
+      [-4.2, 4.2].forEach((px) => box(0.4, H, 0.4, px, H / 2, -10.2, TRIM, { wall: true }));            // porch posts
+      // floor and walls (walls fade out while you are inside, so the camera can see in)
+      { const fl = new T.Mesh(new T.PlaneGeometry(W - 0.6, D - 0.6), new T.MeshLambertMaterial({ color: 0xb08a63 })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.04; g.add(fl); dual(fl, new T.MeshStandardMaterial({ color: 0xb08a63, roughness: 0.55 })); fl.receiveShadow = true; }
+      const wall = (w, h, d, x, y, z) => box(w, h, d, x, y, z, STUCCO, { wall: true });
+      wall(W, H, 0.5, 0, H / 2, D / 2); wall(0.5, H, D, -W / 2, H / 2, 0); wall(0.5, H, D, W / 2, H / 2, 0);
+      wall(9, H, 0.5, -6.5, H / 2, -D / 2); wall(9, H, 0.5, 6.5, H / 2, -D / 2); wall(4, 1.8, 0.5, 0, H - 0.9, -D / 2);
+      solid(0, D / 2, W / 2 + 0.5, 0.8); solid(-W / 2, 0, 0.8, D / 2 + 0.5); solid(W / 2, 0, 0.8, D / 2 + 0.5); solid(-6.5, -D / 2, 4.9, 0.8); solid(6.5, -D / 2, 4.9, 0.8);
+      // windows (front and back), door left open
+      [[-6.5, -D / 2 - 0.3], [6.5, -D / 2 - 0.3], [-5, D / 2 + 0.3], [5, D / 2 + 0.3]].forEach(([wx, wz]) => { box(3.6, 2.4, 0.12, wx, 3.4, wz, 0x7dd3fc, { rough: 0.1, metal: 0.4, wall: true }); box(3.9, 0.25, 0.3, wx, 2.1, wz, TRIM, { wall: true }); });
+      { const door = box(3.8, 4.5, 0.2, 0, 2.25, 0, 0x0f766e, { rough: 0.5, wall: true }); const hinge = new T.Group(); hinge.position.set(-2, 0, -D / 2); hinge.rotation.y = -1.9; g.add(hinge); g.remove(door); hinge.add(door); door.position.set(1.9, 2.25, 0); }
+      // roof: a low hip roof with tiles, hidden while you are inside
+      { const rg = new T.Group(); g.add(rg); home.roof = rg;
+        box(W + 2.4, 0.45, D + 2.4, 0, H + 0.1, 0, TRIM, { parent: rg });
+        const r = box(1, 1, 1, 0, H + 2.1, 0, 0xb4532a, { parent: rg, rough: 0.7, geo: new T.CylinderGeometry(0.02, 1, 1, 4, 1) }); r.rotation.y = Math.PI / 4; r.scale.set((W + 2.6) / 1.414, 3.6, (D + 2.6) / 1.414); }
+      // inside: TV (showing Sunset OS), couch, rug, bed, plant, lamp
+      box(5, 1.1, 1.2, -5.5, 0.55, -6.3, 0x3f3f46); solid(-5.5, -6.3, 3, 1.2, 2);
+      box(5.2, 2.9, 0.25, -5.5, 2.75, -6.6, 0x111827, { rough: 0.3 });
+      { if (!pcScreenTex) { pcScreenTex = new T.CanvasTexture(sunsetCanvas(512, 304)); canvasTex.push(pcScreenTex); } const tv = new T.Mesh(new T.PlaneGeometry(4.9, 2.6), glowMat(0xffffff, 1, { map: pcScreenTex })); tv.position.set(-5.5, 2.75, -6.46); g.add(tv); }
+      { const rug = new T.Mesh(new T.PlaneGeometry(7, 5), new T.MeshLambertMaterial({ color: 0xc2410c })); rug.rotation.x = -Math.PI / 2; rug.position.set(-5.5, 0.06, -1.5); g.add(rug); }
+      box(7, 1.2, 2.4, -5.5, 0.6, 4.6, 0x2563eb, { rough: 0.9 }); box(7, 1.7, 0.7, -5.5, 1.5, 5.75, 0x1d4ed8, { rough: 0.9 }); solid(-5.5, 4.9, 4, 1.8, 2);
+      box(5.6, 1.1, 8, 6.4, 0.55, 2.9, 0xe5e7eb, { rough: 0.9 }); box(5.6, 0.3, 6.2, 6.4, 1.2, 2.2, 0xf97316, { rough: 0.9 });   // bed with a blanket
+      box(4.4, 0.5, 1.4, 6.4, 1.3, 6.1, 0xffffff, { rough: 0.9 }); box(5.8, 3, 0.3, 6.4, 1.5, 7, 0x8a6a4a); solid(6.4, 3, 3.3, 4.6, 2);
+      box(1, 1, 1, 9.6, 0.5, -6.2, 0x92400e); { const pl = new T.Mesh(new T.IcosahedronGeometry(1.1, 0), new T.MeshLambertMaterial({ color: 0x15803d })); pl.position.set(9.6, 1.9, -6.2); g.add(pl); }
+      box(0.15, 3.6, 0.15, -9.8, 1.8, 6.2, 0x1f2937); { const sh = new T.Mesh(new T.ConeGeometry(0.7, 0.9, 16, 1, true), glowMat(0xfff1c1, 1.4, { side: T.DoubleSide })); sh.position.set(-9.8, 3.7, 6.2); g.add(sh); }
+      // the safe: steel, door swung open so you can see what is stacked inside
+      { const sg = new T.Group(); sg.position.set(-9.2, 0, -2.6); sg.rotation.y = Math.PI / 2; g.add(sg);
+        const steel = 0x374151;
+        box(2.4, 0.2, 2, 0, 0.1, 0, steel, { parent: sg, metal: 0.6, rough: 0.35 }); box(2.4, 0.2, 2, 0, 2.9, 0, steel, { parent: sg, metal: 0.6, rough: 0.35 });
+        box(0.2, 3, 2, -1.1, 1.5, 0, steel, { parent: sg, metal: 0.6, rough: 0.35 }); box(0.2, 3, 2, 1.1, 1.5, 0, steel, { parent: sg, metal: 0.6, rough: 0.35 }); box(2.4, 3, 0.2, 0, 1.5, -0.9, steel, { parent: sg, metal: 0.6, rough: 0.35 });
+        box(2, 0.08, 1.6, 0, 1.5, 0.05, 0x6b7280, { parent: sg, metal: 0.5 });
+        const hinge = new T.Group(); hinge.position.set(1.2, 0, 1); hinge.rotation.y = 1.9; sg.add(hinge);
+        box(2.4, 3, 0.3, -1.2, 1.5, 0.15, 0x4b5563, { parent: hinge, metal: 0.7, rough: 0.3 });
+        const dial = box(1, 1, 1, -1.2, 1.9, 0.38, 0xd1d5db, { parent: hinge, metal: 0.9, rough: 0.2, geo: new T.CylinderGeometry(0.32, 0.32, 0.12, 24) }); dial.rotation.x = Math.PI / 2;
+        box(0.12, 0.7, 0.12, -1.9, 1.3, 0.38, 0xd1d5db, { parent: hinge, metal: 0.9, rough: 0.2 });
+        home.safeGroup = sg; solid(-9.2, -2.6, 1.6, 1.8, 3); }
+      // pool out back, palms out front, a mailbox by the sidewalk
+      box(14, 0.3, 4.6, 0, 0.15, 11.2, 0xf8fafc); { const wtr = new T.Mesh(new T.PlaneGeometry(13, 3.8), glowMat(0x38bdf8, 0.9, { transparent: true, opacity: 0.92 })); wtr.rotation.x = -Math.PI / 2; wtr.position.set(0, 0.32, 11.2); g.add(wtr); } solid(0, 11.2, 7, 2.3, 1);
+      const palm = (px, pz, lean) => { const pg = new T.Group(); pg.position.set(px, 0, pz); pg.rotation.z = lean; g.add(pg);
+        box(1, 1, 1, 0, 5, 0, 0x8b6b4a, { parent: pg, geo: new T.CylinderGeometry(0.28, 0.45, 10, 8) });
+        for (let i = 0; i < 7; i++) { const lf = box(1, 1, 1, 0, 10, 0, 0x2f8f46, { parent: pg, geo: new T.ConeGeometry(0.7, 5.5, 4) }); lf.rotation.set(0, i / 7 * Math.PI * 2, 0); lf.rotateX(1.95); lf.translateY(-2.6); }
+        solid(px, pz, 0.7, 0.7, 10); };
+      palm(-13, -12, 0.08); palm(12.5, -13.5, -0.1); palm(14, 3, 0.05);
+      box(0.2, 2.4, 0.2, 5, 1.2, -16, 0x1f2937); box(1, 0.9, 1.6, 5, 2.6, -16, 0x1e40af, { metal: 0.3 });
+      { const c = document.createElement("canvas"); c.width = 256; c.height = 64; const x = c.getContext("2d"); x.fillStyle = "#0f766e"; x.fillRect(0, 0, 256, 64); x.fillStyle = "#fff"; x.font = "bold 34px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("12 PALM COURT", 128, 34);
+        const t = new T.CanvasTexture(c); canvasTex.push(t); const pl = new T.Mesh(new T.PlaneGeometry(2.8, 0.7), glowMat(0xffffff, 1, { map: t })); pl.position.set(-3.2, 4.4, -D / 2 - 0.27); pl.rotation.y = Math.PI; g.add(pl); home.wallMats.push(pl.material); }   // faces the street (-z)
+      home.wallMats.forEach((m) => { m.userData.baseOpacity = 1; });
+      shadowify(g);
+      home.rect = { x: HOME.x, z: HOME.z, w: W, d: D };
+      // what you can use inside
+      props.push({ kind: "safe", x: HOME.x - 9.2, z: HOME.z - 2.6, yaw: Math.PI / 2 });
+      props.push({ kind: "bed", x: HOME.x + 6.4, z: HOME.z + 2.9, yaw: -Math.PI / 2 });
+    }
+    function updateHome() {
+      const inside = !inCar && !inPlane && Math.abs(player.pos.x - HOME.x) < HOME.hw && Math.abs(player.pos.z - HOME.z) < HOME.hd;
+      if (inside === home.inside) return; home.inside = inside;
+      if (home.roof) home.roof.visible = !inside;
+      home.wallMats.forEach((m) => { m.transparent = inside; m.opacity = inside ? 0.16 : 1; m.depthWrite = !inside; m.needsUpdate = true; });
+    }
+    function fillSafe() {   // stack a bundle inside the safe for every $2,500 in it (up to 12)
+      if (!cashSrc || !home.safeGroup) return;
+      const n = Math.min(12, Math.ceil((pset.safe || 0) / 2500));
+      while (home.safeCash.length > n) home.safeGroup.remove(home.safeCash.pop());
+      while (home.safeCash.length < n) { const i = home.safeCash.length, m = normModel(cashSrc, 0.9); m.position.set(-0.45 + (i % 2) * 0.9, (i % 12 < 6 ? 0.28 : 1.62) + Math.floor((i % 6) / 2) * 0.12, 0.05); home.safeGroup.add(m); home.safeCash.push(m); }
+    }
+    // loose cash: bundles dropped on sidewalks around the city. Walk (or drive) over one to grab it; a new one turns up later.
+    const loot = [];
+    function lootSpot() {
+      const blocks = bldPlan.filter((p) => !p.shop);
+      for (let t = 0; t < 40; t++) {
+        const p = blocks[Math.floor(Math.random() * blocks.length)], [nx, nz] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)], along = (Math.random() * 2 - 1) * 0.8;
+        const x = p.cx + (nx ? nx * (p.hw + 2.2) : along * p.hw), z = p.cz + (nz ? nz * (p.hd + 2.2) : along * p.hd);
+        if (props.some((q) => Math.hypot(q.x - x, q.z - z) < 4) || loot.some((q) => q.live && Math.hypot(q.x - x, q.z - z) < 30)) continue;
+        return [x, z];
+      }
+      return null;
+    }
+    function placeLoot(l) {
+      const at = lootSpot(); if (!at) { l.t = 20; return; }
+      l.x = at[0]; l.z = at[1]; l.v = 40 + Math.round(Math.random() * 21) * 10; l.live = true; l.g.visible = true; l.g.position.set(l.x, 0.6, l.z);
+    }
+    function initLoot() {
+      for (let i = 0; i < 10; i++) {
+        const g = new T.Group(), m = normModel(cashSrc, 1.2); m.position.y = 0.9; m.rotation.z = 0.35; g.add(m); shadowify(m, true, false);
+        const ring = new T.Mesh(new T.TorusGeometry(0.85, 0.07, 6, 20), glowMat(0x4ade80, 2)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; g.add(ring);
+        scene.add(g); const l = { g, m, live: false, t: 0 }; loot.push(l); placeLoot(l);
+      }
+    }
+    function updateLoot(dt) {
+      const px = inCar ? inCar.pos.x : player.pos.x, pz = inCar ? inCar.pos.z : player.pos.z, r = inCar ? 3.6 : 2.2;
+      loot.forEach((l) => {
+        if (!l.live) { l.t -= dt; if (l.t <= 0) placeLoot(l); return; }
+        l.m.rotation.y += dt * 2;
+        if (!inPlane && Math.hypot(px - l.x, pz - l.z) < r) {
+          l.live = false; l.g.visible = false; l.t = 90 + Math.random() * 60; setCash(ps.cash + l.v, "Found cash"); fitAdd("cash", 1);
+          tone([988, 1319, 1568], 0.06, 0.04); actionEl.textContent = "+" + money(l.v); setTimeout(() => { if (actionEl.textContent === "+" + money(l.v)) actionEl.textContent = ""; }, 1100);
+        }
+      });
+    }
     function loadProps() {
+      buildHouse();
+      loadGLB("assets/models/gta/props/cash.glb").then((src) => { if (torn) return; cashSrc = src; initLoot(); fillSafe(); }).catch((e) => console.warn("[GTA] cash", e));
       planProps();
       props.filter((p) => p.kind === "mart").forEach((p) => { p.g = buildMart(p.x, p.z, p.yaw); });
       props.filter((p) => p.kind === "pc").forEach((p) => { p.g = buildPC(p.x, p.z, p.yaw); });
@@ -631,8 +747,8 @@
     }
     function nearProp() {
       let best = null, bd = 1e9;
-      props.forEach((p) => { const off = p.kind === "mart" ? 4.4 : 2.6, fx = p.x + Math.sin(p.yaw) * off, fz = p.z + Math.cos(p.yaw) * off, d = Math.hypot(player.pos.x - fx, player.pos.z - fz); if (d < bd) { bd = d; best = p; } });
-      return bd < (best && best.kind === "mart" ? 4.5 : 3) ? best : null;
+      props.forEach((p) => { const off = P_OFF[p.kind] || 2.6, fx = p.x + Math.sin(p.yaw) * off, fz = p.z + Math.cos(p.yaw) * off, d = Math.hypot(player.pos.x - fx, player.pos.z - fz); if (d < bd) { bd = d; best = p; } });
+      return best && bd < (P_RAD[best.kind] || 3) ? best : null;
     }
     // ---- the menu you get at an ATM, a FIZZ machine or the Corner Mart (the game waits while it is open) ----
     let shopOpen = null;
@@ -653,7 +769,16 @@
     function shopNote(t, bad) { const n = shopCard.querySelector(".gta-shop-note"); if (n) { n.textContent = t; n.classList.toggle("bad", !!bad); } }
     function renderShop() {
       const p = shopOpen; if (!p) return; const def = PROPS[p.kind]; let body = "";
-      if (p.kind === "atm") {
+      if (p.kind === "safe") {
+        body = `<div class="gta-shop-bal"><span>Cash<b>${money(ps.cash)}</b></span><span>In the safe<b>${money(pset.safe || 0)}</b></span></div>
+          <div class="gta-shop-sec">Put in <small>cash in your safe is safe from police fines</small></div>
+          <div class="gta-shop-row">${[100, 1000, "all"].map((a, i) => `<button data-atm="dep" data-amt="${a}"><kbd>${i + 1}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>
+          <div class="gta-shop-sec">Take out</div>
+          <div class="gta-shop-row">${[100, 1000, "all"].map((a, i) => `<button data-atm="wd" data-amt="${a}"><kbd>${i + 4}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>`;
+      } else if (p.kind === "bed") {
+        body = `<div class="gta-shop-bal one"><span>Health<b>${Math.round(health)}</b></span><span>Wanted<b>${wanted ? "\u2605".repeat(wanted) : "None"}</b></span></div>
+          <button class="gta-shop-it" data-buy="sleep"><kbd>1</kbd><i>\u{1F634}</i><span>Sleep<small>Full health, and you wake up here after being wasted or busted</small></span><b>Free</b></button>`;
+      } else if (p.kind === "atm") {
         body = `<div class="gta-shop-bal"><span>Cash<b>${money(ps.cash)}</b></span><span>Savings<b>${money(sav())}</b></span></div>
           <div class="gta-shop-sec">Deposit <small>money in savings is safe from police fines</small></div>
           <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="dep" data-amt="${a}"><kbd>${i + 1}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>
@@ -664,19 +789,26 @@
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${def.name}<small>${p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
     }
     function atmMove(dir, amt) {
-      const from = dir === "dep" ? ps.cash : sav(), a = amt === "all" ? from : Math.min(+amt, from);
-      if (a <= 0) return shopNote(dir === "dep" ? "No cash to deposit." : "Your savings are empty.", true);
-      if (dir === "dep") { pset.savings = sav() + a; setCash(ps.cash - a, "ATM deposit to savings"); }
-      else { pset.savings = sav() - a; setCash(ps.cash + a, "ATM withdrawal from savings"); }
-      tone([660, 990], 0.05, 0.03); renderShop(); shopNote((dir === "dep" ? "Deposited " : "Withdrew ") + money(a) + ".");
+      const safe = shopOpen.kind === "safe", key = safe ? "safe" : "savings", have = pset[key] || 0;
+      const from = dir === "dep" ? ps.cash : have, a = amt === "all" ? from : Math.min(+amt, from);
+      if (a <= 0) return shopNote(dir === "dep" ? "No cash to put in." : safe ? "The safe is empty." : "Your savings are empty.", true);
+      if (dir === "dep") { pset[key] = have + a; if (safe) { ps.cash -= a; setCash(ps.cash); } else setCash(ps.cash - a, "ATM deposit to savings"); }
+      else { pset[key] = have - a; if (safe) { ps.cash += a; setCash(ps.cash); } else setCash(ps.cash + a, "ATM withdrawal from savings"); }
+      if (safe) fillSafe();
+      tone([660, 990], 0.05, 0.03); renderShop(); shopNote((dir === "dep" ? (shopOpen.kind === "safe" ? "Put in " : "Deposited ") : (shopOpen.kind === "safe" ? "Took out " : "Withdrew ")) + money(a) + ".");
     }
     function buyItem(id) {
+      if (id === "sleep") {
+        if (wanted) return shopNote("You can't sleep with the police after you.", true);
+        setHealth(100); pset.homeSpawn = 1; saveP(); host.classList.add("sleeping"); setTimeout(() => host.classList.remove("sleeping"), 1400);
+        tone([392, 330, 262], 0.18, 0.03); renderShop(); return shopNote("You slept well. Full health, and you'll wake up here from now on.");
+      }
       const it = (shopOpen.kind === "vend" ? FIZZ : MART).find((x) => x.id === id); if (!it) return;
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
       setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
@@ -1077,7 +1209,7 @@
       cops.forEach((c) => scene.remove(c.grp)); cops.length = 0;
       if (inPlane) { inPlane = null; host.classList.remove("flying"); stopPlaneSound(); fltEl.hidden = true; }
       inCar = null; setDriving(false); if (char) char.visible = true;
-      player.pos.set(0, 0, 8); player.yaw = Math.PI;
+      if (pset.homeSpawn) { player.pos.set(HOME.x + 4, 0, HOME.z - 2); player.yaw = Math.PI; } else { player.pos.set(0, 0, 8); player.yaw = Math.PI; }
     }
     host.querySelector(".gta-respawn").onclick = respawn;
 
@@ -2300,6 +2432,7 @@
       ["ATM Machine", "local.yany (skfb.ly/pzPMD)", "CC BY 4.0 · textures resized, normals added"],
       ["Vending Machine", "Shivansh Singh (skfb.ly/o9DsS)", "CC BY 4.0 · logo replaced with the made-up FIZZ brand, textures resized"],
       ["Water bottle", "from the uploaded water-bottles pack", "label replaced with Harbor Spring, textures resized"],
+      ["Cash bundle", "Dekrayzis (skfb.ly/6TnEz)", "CC BY 4.0 · converted to GLB, texture resized"],
       ["Gun (Ranger rifle)", "Dries Deryckere (skfb.ly/CJTF)", "CC BY 4.0 · re-oriented, textures resized"],
       ["Character animations", "Mixamo", "Used under the Mixamo terms"],
     ];
@@ -2616,7 +2749,7 @@
     // ---- Ride: destinations around the city (nudged off buildings) ----
     function openSpot(x, z) { const ap = inAirport(x, z) && x > 152; for (let r = 0; r < 40; r += 3) for (let a = 0; a < 6.28; a += 0.8) { const nx = ap ? clamp(x + Math.cos(a) * r, 154, AP.x1 - 4) : clamp(x + Math.cos(a) * r, -140, 140), nz = ap ? clamp(z + Math.sin(a) * r, AP.z0 + 4, AP.z1 - 4) : clamp(z + Math.sin(a) * r, -140, 140); if (!nearestBlocked(nx, nz) && !nearestBlocked(nx + 1.5, nz) && !nearestBlocked(nx - 1.5, nz)) return [nx, nz]; } return [0, 8]; }
     let PLACES = null;
-    const places = () => PLACES || (PLACES = [["Downtown", 0, 8, "Center"], ["North End", 0, -110, "North"], ["South Pier", 0, 110, "Waterfront"], ["East Market", 110, 0, "East"], ["West Docks", -110, 0, "West"], ["Hilltop", 90, -90, "Uptown"], ["Old Town", -90, 90, "Historic"], ["Airport", 300, -12, "Harbor County Airport"]].map((p) => { const s = openSpot(p[1], p[2]); return { name: p[0], x: s[0], z: s[1], area: p[3] }; }));
+    const places = () => PLACES || (PLACES = [["Downtown", 0, 8, "Center"], ["North End", 0, -110, "North"], ["South Pier", 0, 110, "Waterfront"], ["East Market", 110, 0, "East"], ["West Docks", -110, 0, "West"], ["Hilltop", 90, -90, "Uptown"], ["Old Town", -90, 90, "Historic"], ["Airport", 300, -12, "Harbor County Airport"], ["Home", -44, 33, "12 Palm Court"]].map((p) => { const s = openSpot(p[1], p[2]); return { name: p[0], x: s[0], z: s[1], area: p[3] }; }));
     let rideTo = null, rideType = "standard";
     const rideFt = (p) => Math.round(Math.hypot(p.x - player.pos.x, p.z - player.pos.z) * 3.28);
     const rideCost = (p) => Math.max(6, Math.round((4 + rideFt(p) * 0.012) * (rideType === "premium" ? 1.8 : 1)));
@@ -3012,6 +3145,7 @@
       if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
       if (fireHeld && equipped === "rifle" && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + 110; fire(); }   // hold to keep firing
+      if (!dead) { updateLoot(dt); updateHome(); }
 
       // ---- driving vs on-foot ----
       if (dead) {
@@ -3215,12 +3349,12 @@
     loadVehicles();
     buildAirport();
     loadProps();
-    cityModels = loadCityModels().then((n) => { cityPlaced = n; return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
+    cityModels = loadCityModels().then((n) => { cityPlaced = n; if (home.rect) mapRects.push(home.rect); return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },

@@ -23,3 +23,8 @@ water.glb
   Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
   Changes: re-oriented so the barrel points forward with the grip at the origin, textures resized
   (16 MB -> 1.9 MB).
+
+cash.glb
+  "Cash bundle" (https://skfb.ly/6TnEz) by Dekrayzis
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted from FBX to GLB, texture resized to 512 px.

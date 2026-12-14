@@ -6429,3 +6429,5 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
   .sos-cash { display: none; }
 }
 .sos:focus { outline: none; }
+.gta.sleeping::after { content: ""; position: absolute; inset: 0; z-index: 11; background: #000; pointer-events: none; animation: gtaSleep 1.4s ease-in-out forwards; }
+@keyframes gtaSleep { 0% { opacity: 0; } 35%, 65% { opacity: 1; } 100% { opacity: 0; } }
