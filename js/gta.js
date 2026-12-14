@@ -136,6 +136,7 @@
         <div class="gta-map-legend"><span><i style="background:#38bdf8"></i>You</span><span><i style="background:#d946ef"></i>Route</span><span><i style="background:#ffd23f"></i>Magnum</span><span><i style="background:#66ff88"></i>Grenades</span><span><i style="background:#e2e8f0"></i>Cars</span><span><i style="background:#3b82f6"></i>Police</span></div>
         <div class="gta-map-hint">Tap the map to set a route · drag to move · pinch or scroll to zoom</div>
       </div>
+      <div class="gta-shop" id="gta-shop" hidden><div class="gta-shop-card" role="dialog" aria-modal="true"></div></div>
       <div class="gta-stick" id="gta-stick"><div class="gta-nub" id="gta-nub"></div></div>
       <div class="gta-carhint" id="gta-carhint"></div>
       <div class="gta-speed" id="gta-speed"></div>
@@ -529,6 +530,144 @@
       planes.push(p); return p;
     }
 
+    // ==================== street props: ATMs, FIZZ vending machines and the Corner Mart kiosk ====================
+    // Models (CC BY 4.0, credits in the phone's Settings): "ATM Machine" by local.yany, "Vending Machine" by Shivansh Singh
+    // (re-branded as the made-up FIZZ soda) and a water bottle model (re-labelled). Walk up and press E / ENTER to use them.
+    const props = [];        // {kind, x, z, yaw}
+    const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
+      vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
+      mart: { name: "Corner Mart", icon: "\u{1F6D2}" } };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (kind !== "mart") buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+    function planProps() {
+      // the kiosk on the plaza, facing where you start
+      addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
+      // more on the sidewalks around the city
+      const blocks = bldPlan.filter((p) => !p.shop), used = new Set();
+      const put = (kind, n) => { for (let i = 0, tries = 0; i < n && tries < 60; tries++) {
+        const p = blocks[Math.floor(Math.random() * blocks.length)], key = p.cx + "," + p.cz; if (used.has(key)) continue; used.add(key);
+        const [nx, nz] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)], along = (Math.random() < 0.5 ? -1 : 1) * 0.45;
+        const x = p.cx + (nx ? nx * (p.hw + 2.4) : along * p.hw), z = p.cz + (nz ? nz * (p.hd + 2.4) : along * p.hd);
+        addProp(kind, x, z, Math.atan2(nx, nz)); props[props.length - 1].onPad = true; i++;
+      } };
+      put("atm", 6); put("vend", 5);
+    }
+    function buildMart(x, z, yaw) {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; g.scale.setScalar(2); scene.add(g);   // built in metres, the world is ~2 units per metre
+      const box = (w, h, d, px, py, pz, col, opt) => { opt = opt || {}; const lo = new T.MeshLambertMaterial({ color: col, map: opt.map || null }), hi = new T.MeshStandardMaterial({ color: col, map: opt.map || null, roughness: opt.rough != null ? opt.rough : 0.6, metalness: opt.metal || 0 }); const m = new T.Mesh(opt.geo || new T.BoxGeometry(w, h, d), lo); m.position.set(px, py, pz); g.add(m); dual(m, hi); return m; };
+      box(4.6, 1.1, 0.9, 0, 0.55, 0.6, 0xe5e7eb);                         // counter
+      box(4.8, 0.08, 1.1, 0, 1.14, 0.62, 0x94a3b8, { metal: 0.4, rough: 0.3 });
+      box(4.6, 3.2, 0.25, 0, 1.6, -0.9, 0xcbd5e1);                        // back wall
+      [-2.25, 2.25].forEach((sx) => box(0.2, 3.2, 2, sx, 1.6, 0, 0xcbd5e1));
+      const stripe = document.createElement("canvas"); stripe.width = 128; stripe.height = 16; { const c = stripe.getContext("2d"); for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#ffffff" : "#16a34a"; c.fillRect(i * 16, 0, 16, 16); } }
+      const st = new T.CanvasTexture(stripe); st.wrapS = T.RepeatWrapping; st.repeat.set(2, 1); canvasTex.push(st);
+      const awn = box(5.2, 0.1, 2.2, 0, 3.35, 0.55, 0xffffff, { map: st }); awn.rotation.x = 0.18;
+      box(5.2, 0.5, 0.06, 0, 3.05, 1.65, 0xffffff, { map: st });
+      { const c = document.createElement("canvas"); c.width = 512; c.height = 96; const x2 = c.getContext("2d"); x2.fillStyle = "#14532d"; x2.fillRect(0, 0, 512, 96); x2.fillStyle = "#fef08a"; x2.font = "bold 58px system-ui"; x2.textAlign = "center"; x2.textBaseline = "middle"; x2.fillText("CORNER MART", 256, 52);
+        const t = new T.CanvasTexture(c); canvasTex.push(t); const sign = new T.Mesh(new T.PlaneGeometry(4.2, 0.8), glowMat(0xffffff, 1.2, { map: t })); sign.position.set(0, 3.9, -0.6); g.add(sign); box(4.4, 0.9, 0.1, 0, 3.9, -0.68, 0x0f172a); }
+      // cash register (simple, made here) and shelves behind
+      box(0.55, 0.22, 0.45, 1.3, 1.29, 0.55, 0x1f2937);
+      const scr = box(0.5, 0.26, 0.04, 1.3, 1.52, 0.42, 0x111827); scr.rotation.x = -0.35;
+      { const d = new T.Mesh(new T.PlaneGeometry(0.42, 0.18), glowMat(0x22c55e, 1.8)); d.position.set(1.3, 1.52, 0.445); d.rotation.x = -0.35; g.add(d); }
+      box(0.6, 0.08, 0.5, 1.3, 1.16, 0.55, 0x374151);
+      [0.9, 1.7, 2.5].forEach((y) => box(4.2, 0.06, 0.5, 0, y, -0.6, 0x9ca3af));
+      const goods = [0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xa855f7, 0xec4899];
+      [0.9, 1.7, 2.5].forEach((y, r) => { for (let i = 0; i < 12; i++) box(0.24, 0.32, 0.22, -1.9 + i * 0.345, y + 0.2, -0.6, goods[(i + r * 2) % goods.length], { rough: 0.5 }); });
+      shadowify(g);
+      buildings.push({ x, z: z - 0.2, hw: 5, hd: 2.4, h: 8 });
+      return g;
+    }
+    function loadProps() {
+      planProps();
+      props.filter((p) => p.kind === "mart").forEach((p) => { p.g = buildMart(p.x, p.z, p.yaw); });
+      loadGLB("assets/models/gta/props/water.glb").then((src) => { if (torn) return; const mart = props.find((p) => p.kind === "mart"); if (!mart) return;
+        for (let i = 0; i < 5; i++) { const b = normModel(src, 0.34); b.position.set(-1.6 + i * 0.26, 1.35, 0.45); mart.g.add(b); shadowify(b, true, false); } }).catch(() => {});
+      ["atm", "vend"].forEach((kind) => {
+        const def = PROPS[kind];
+        loadGLB(def.url).then((src) => {
+          if (torn) return;
+          src.traverse((o) => { if (o.isMesh && o.material && !o.userData.dualed) { o.userData.dualed = true; const hi = o.material, lo = new T.MeshLambertMaterial({ map: hi.map || null, color: hi.color || 0xffffff }); o.material = lo; o.userData.hiSrc = hi; } });
+          const box = new T.Box3().setFromObject(src), sz = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+          props.filter((p) => p.kind === kind).forEach((p) => {
+            const m = src.clone(true); m.position.set(-c.x, -box.min.y, -c.z);
+            const inner = new T.Group(); inner.add(m); inner.rotation.y = def.yaw0; inner.scale.setScalar(def.h / sz.y);
+            const g = new T.Group(); g.add(inner); g.position.set(p.x, p.onPad ? 0.6 : 0, p.z); g.rotation.y = p.yaw; scene.add(g);
+            m.traverse((o) => { if (o.isMesh && o.userData.hiSrc) dual(o, o.userData.hiSrc); }); shadowify(g); p.g = g;
+          });
+          if (quality !== "low") applyQuality();
+        }).catch((e) => console.warn("[GTA] prop " + kind, e));
+      });
+    }
+    function nearProp() {
+      let best = null, bd = 1e9;
+      props.forEach((p) => { const off = p.kind === "mart" ? 4.4 : 2.6, fx = p.x + Math.sin(p.yaw) * off, fz = p.z + Math.cos(p.yaw) * off, d = Math.hypot(player.pos.x - fx, player.pos.z - fz); if (d < bd) { bd = d; best = p; } });
+      return bd < (best && best.kind === "mart" ? 4.5 : 3) ? best : null;
+    }
+    // ---- the menu you get at an ATM, a FIZZ machine or the Corner Mart (the game waits while it is open) ----
+    let shopOpen = null;
+    const MART = [
+      { id: "water", n: "Harbor Spring water", d: "+12 health", p: 3, hp: 12, i: "\u{1F4A7}" },
+      { id: "snack", n: "Granola bar", d: "+15 health", p: 4, hp: 15, i: "\u{1F36B}" },
+      { id: "sand", n: "Turkey sandwich", d: "+30 health", p: 9, hp: 30, i: "\u{1F96A}" },
+      { id: "kit", n: "First-aid kit", d: "Full health", p: 25, hp: 100, i: "\u{1FA79}" },
+      { id: "lotto", n: "Scratch card", d: "Win up to $500", p: 5, i: "\u{1F3AB}" },
+    ];
+    const FIZZ = [
+      { id: "classic", n: "FIZZ Classic", d: "+8 health", p: 2, hp: 8, i: "\u{1F964}" },
+      { id: "zero", n: "FIZZ Zero", d: "+8 health", p: 2, hp: 8, i: "\u{1F9CA}" },
+      { id: "cherry", n: "FIZZ Cherry", d: "+10 health", p: 3, hp: 10, i: "\u{1F352}" },
+    ];
+    const shopEl = host.querySelector("#gta-shop"), shopCard = shopEl.querySelector(".gta-shop-card");
+    const sav = () => pset.savings || 0;
+    function shopNote(t, bad) { const n = shopCard.querySelector(".gta-shop-note"); if (n) { n.textContent = t; n.classList.toggle("bad", !!bad); } }
+    function renderShop() {
+      const p = shopOpen; if (!p) return; const def = PROPS[p.kind]; let body = "";
+      if (p.kind === "atm") {
+        body = `<div class="gta-shop-bal"><span>Cash<b>${money(ps.cash)}</b></span><span>Savings<b>${money(sav())}</b></span></div>
+          <div class="gta-shop-sec">Deposit <small>money in savings is safe from police fines</small></div>
+          <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="dep" data-amt="${a}"><kbd>${i + 1}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>
+          <div class="gta-shop-sec">Withdraw</div>
+          <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="wd" data-amt="${a}"><kbd>${i + 4}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>`;
+      } else {
+        const list = p.kind === "vend" ? FIZZ : MART;
+        body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
+          list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
+      }
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${def.name}<small>${p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
+      shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
+      shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
+    }
+    function atmMove(dir, amt) {
+      const from = dir === "dep" ? ps.cash : sav(), a = amt === "all" ? from : Math.min(+amt, from);
+      if (a <= 0) return shopNote(dir === "dep" ? "No cash to deposit." : "Your savings are empty.", true);
+      if (dir === "dep") { pset.savings = sav() + a; setCash(ps.cash - a, "ATM deposit to savings"); }
+      else { pset.savings = sav() - a; setCash(ps.cash + a, "ATM withdrawal from savings"); }
+      tone([660, 990], 0.05, 0.03); renderShop(); shopNote((dir === "dep" ? "Deposited " : "Withdrew ") + money(a) + ".");
+    }
+    function buyItem(id) {
+      const it = (shopOpen.kind === "vend" ? FIZZ : MART).find((x) => x.id === id); if (!it) return;
+      if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
+      setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
+      let note = "";
+      if (it.id === "lotto") {
+        const r = Math.random(), win = r < 0.02 ? 500 : r < 0.08 ? 100 : r < 0.25 ? 10 : r < 0.4 ? 5 : 0;
+        if (win) { setCash(ps.cash + win, "Scratch card win"); chime(); } note = win ? "Scratch, scratch… you won " + money(win) + "!" : "Scratch, scratch… no luck this time.";
+      } else { const was = health; setHealth(health + it.hp); note = it.n + (health > was ? " · +" + Math.round(health - was) + " health" : " · already at full health"); }
+      tone(shopOpen.kind === "vend" ? [180, 120] : [880, 1320], 0.06, 0.035); renderShop(); shopNote(note);
+    }
+    function openShop(p) {
+      shopOpen = p; if (phoneOpen) togglePhone(false); keys.w = keys.a = keys.s = keys.d = false;
+      renderShop(); shopEl.hidden = false; host.classList.add("shop-open"); tone([520, 780], 0.05, 0.03);
+      if (p.g) player.yaw = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
+    }
+    function closeShop() { if (!shopOpen) return; shopOpen = null; shopEl.hidden = true; host.classList.remove("shop-open"); last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
+    function shopKey(k) {
+      if (k === "Escape" || k === "e" || k === "Backspace") return closeShop();
+      const n = parseInt(k, 10); if (!(n >= 1)) return;
+      const btn = shopCard.querySelectorAll("[data-atm],[data-buy]")[n - 1]; if (btn) btn.click();
+    }
+    shopEl.addEventListener("pointerdown", (e) => { if (e.target === shopEl) closeShop(); });
+
     // ---- a few parked cars ----
     function car(x, z, rot, color) {
       const g = new T.Group();
@@ -602,7 +741,7 @@
     }
 
     // ---- load skeleton + all animation clips ----
-    const CLIPS = { idle: "greeting", walk: "drunkwalk", strafe: "strafe", kick: "kick", nod: "acknowledge" };
+    const CLIPS = { idle: "greeting", walk: "drunkwalk", strafe: "strafe", kick: "kick", nod: "acknowledge", fire: "gunplay" };
     loadFBX("assets/models/gta/greeting.fbx").then((root) => {
       buildCharacter(root);
       char = new T.Group();
@@ -623,7 +762,7 @@
       return Promise.all(rest.map(([k, f]) => loadFBX("assets/models/gta/" + f + ".fbx").then((o) => add(k, o.animations[0])).catch(() => {})));
     }).then(() => {
       // one-shots
-      ["kick", "nod", "wave"].forEach((k) => { if (actions[k]) { actions[k].setLoop(T.LoopOnce); actions[k].clampWhenFinished = true; } });
+      ["kick", "nod", "wave", "fire"].forEach((k) => { if (actions[k]) { actions[k].setLoop(T.LoopOnce); actions[k].clampWhenFinished = true; } });
       if (actions.idle) actions.idle.play();
       current = actions.idle;
       mixer.addEventListener("finished", () => { fadeTo(player.moving ? "walk" : "idle", 0.25); });
@@ -643,6 +782,7 @@
       actions[key].reset().setEffectiveWeight(1).fadeIn(0.12).play();
       if (current && current !== actions[key]) current.fadeOut(0.12);
       current = actions[key];
+      if (key === "fire") return;
       actionEl.textContent = key === "kick" ? "KICK!" : key === "nod" ? "S'up" : "";
       setTimeout(() => { actionEl.textContent = ""; }, 900);
     }
@@ -805,7 +945,7 @@
     function fire() { if (dead) return;
       if (equipped !== "revolver" || !char || reloading) return;
       if (ammo <= 0) { startReload(); return; }
-      if (!cheat.ammo) ammo--; fitAdd("shots", 1); updateWeaponHUD(); recoil = 0.05; shake = Math.max(shake, 0.22); muzzle();
+      if (!cheat.ammo) ammo--; fitAdd("shots", 1); updateWeaponHUD(); recoil = 0.05; shake = Math.max(shake, 0.22); muzzle(); if (!inCar && !inPlane) oneShot("fire");
       const origin = new T.Vector3(player.pos.x, 3.4, player.pos.z);
       const dir = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).normalize();
       tracer(origin.clone().addScaledVector(dir, 2), origin.clone().addScaledVector(dir, 120));
@@ -908,6 +1048,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
+      if (!inCar) { const pr = nearProp(); if (pr) return openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (inCar) {
         const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true;
@@ -1950,6 +2091,13 @@
     }
     setCash(ps.cash);
 
+    const CREDITS = [
+      ["City buildings", "Kenney (City Kit Commercial)", "CC0 1.0"],
+      ["ATM Machine", "local.yany (skfb.ly/pzPMD)", "CC BY 4.0 · textures resized, normals added"],
+      ["Vending Machine", "Shivansh Singh (skfb.ly/o9DsS)", "CC BY 4.0 · logo replaced with the made-up FIZZ brand, textures resized"],
+      ["Water bottle", "from the uploaded water-bottles pack", "label replaced with Harbor Spring, textures resized"],
+      ["Character animations", "Mixamo", "Used under the Mixamo terms"],
+    ];
     const WALLS = [
       { n: "Sunset", bg: "radial-gradient(120% 60% at 50% 100%,#ffb36b 0%,transparent 60%),linear-gradient(170deg,#ff7a59 0%,#c2417a 45%,#3b1d60 100%)" },
       { n: "Ocean", bg: "radial-gradient(90% 50% at 20% 10%,#67e8f9aa,transparent 60%),linear-gradient(165deg,#22d3ee,#2563eb 55%,#1e1b4b)" },
@@ -2458,7 +2606,7 @@
         drawPhoneMap(); return;
       }
       if (id === "bank") {
-        html = bar("Bank") + `<div class="gph-card"><small>Checking · Coastline Bank</small><b>${money(ps.cash)}</b><span>•••• 4720</span></div><div class="gph-sec">Recent activity</div>` +
+        html = bar("Bank") + `<div class="gph-card"><small>Checking · Coastline Bank</small><b>${money(ps.cash)}</b><span>•••• 4720</span></div><div class="gph-card sv"><small>Savings · safe from police fines</small><b>${money(pset.savings || 0)}</b><span>Deposit or withdraw at any ATM</span></div><div class="gph-sec">Recent activity</div>` +
           (pset.bank.length ? pset.bank.map((t) => `<div class="gph-tx" data-nav><span>${escP(t.t)}<small>${new Date(t.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small></span><b class="${t.a < 0 ? "neg" : "pos"}">${t.a < 0 ? "−" : "+"}${money(Math.abs(t.a))}</b></div>`).join("") : `<div class="gph-empty small">No activity yet. Finish a job to get paid.</div>`);
         return show("bank", html);
       }
@@ -2507,7 +2655,8 @@
           `<button class="gph-item gph-tog" data-nav data-set="sound"><span class="gph-inm">Sounds<small>Ringtone and alerts</small></span><span class="gph-sw ${pset.sound ? "on" : ""}"><i></i></span></button>` +
           `<button class="gph-item" data-nav data-set="cheats"><span class="gph-inm">Cheats<small>God mode, infinite ammo and more</small></span><span class="gph-chev">›</span></button>` +
           `<div class="gph-sec">Ringtone</div><div class="gph-seg wrap">${Object.keys(RINGS).map((r) => `<button data-nav data-ring="${r}" class="${pset.ringtone === r ? "on" : ""}">${r[0].toUpperCase() + r.slice(1)}</button>`).join("")}</div>` +
-          `<div class="gph-sec">Wallpaper</div><div class="gph-walls">${WALLS.map((w, i) => `<button class="gph-wl ${i === pset.wall ? "on" : ""}" data-nav data-wall="${i}" style="background:${w.bg}" aria-label="${w.n}"><span>${w.n}</span></button>`).join("")}</div>`, true);
+          `<div class="gph-sec">Wallpaper</div><div class="gph-walls">${WALLS.map((w, i) => `<button class="gph-wl ${i === pset.wall ? "on" : ""}" data-nav data-wall="${i}" style="background:${w.bg}" aria-label="${w.n}"><span>${w.n}</span></button>`).join("")}</div>` +
+          `<div class="gph-sec">Credits</div><div class="gph-credits">${CREDITS.map((c) => `<p><b>${escP(c[0])}</b> by ${escP(c[1])}<small>${escP(c[2])}</small></p>`).join("")}</div>`, true);
         gphScreen.querySelector('[data-set="gfx"]').onclick = () => { setQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length]); phoneApp("settings"); };
         gphScreen.querySelector('[data-set="cheats"]').onclick = () => phoneApp("cheats");
         gphScreen.querySelectorAll("[data-ring]").forEach((b) => b.onclick = () => { pset.ringtone = b.dataset.ring; saveP(); const was = pset.sound; pset.sound = true; ring(); pset.sound = was; phoneApp("settings"); });
@@ -2564,6 +2713,7 @@
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       keys[k] = e.type === "keydown"; if (e.type === "keydown") ensureAudio();
       if (mapOpen) { if (e.type === "keydown") { mapKey(k); e.preventDefault(); } return; }
+      if (shopOpen) { if (e.type === "keydown") { shopKey(k); e.preventDefault(); } return; }
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
       if (e.type === "keydown") {
         if (cine.active) { endCine(); e.preventDefault(); return; }   // any key skips a cutscene
@@ -2638,7 +2788,8 @@
         camera.aspect = w / h; camera.updateProjectionMatrix();
       }
 
-      if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }   // the game waits while the map is open
+      if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }
+      if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop   // the game waits while the map is open
 
       // ---- driving vs on-foot ----
       if (dead) {
@@ -2669,15 +2820,16 @@
 
         fitTrack(spd * dt, running);   // phone Fitness app
         player.yaw = lerpAngle(player.yaw, dir, clamp(dt * 10, 0, 1));
-        if (current !== actions.kick && current !== actions.nod) fadeTo("walk", 0.2);
-      } else if (charReady && current !== actions.kick && current !== actions.nod && current !== actions.wave) {
+        if (current !== actions.kick && current !== actions.nod && current !== actions.fire) fadeTo("walk", 0.2);
+      } else if (charReady && current !== actions.kick && current !== actions.nod && current !== actions.wave && current !== actions.fire) {
         fadeTo("idle", 0.3);
       }
       if (actions.walk) actions.walk.setEffectiveTimeScale(running ? 1.6 : 1.0);
       if (char) { char.visible = true; char.position.set(player.pos.x, 0, player.pos.z); char.rotation.y = player.yaw + faceOffset; }
       // proximity hint for stealing a car
       const nv = nearestVehicle(), np = nearestPlane();
-      carHintEl.textContent = np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
+      const npr = nearProp();
+      carHintEl.textContent = npr ? PROPS[npr.kind].icon + "  Use the " + PROPS[npr.kind].name + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
       }
 
       if (mixer) mixer.update(dt);
@@ -2840,12 +2992,13 @@
     loadWeapons();
     loadVehicles();
     buildAirport();
+    loadProps();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },

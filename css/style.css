@@ -6298,3 +6298,37 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gta-flt em { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); font: 800 18px Impact, system-ui; font-style: normal; letter-spacing: 2px; color: #fbbf24; text-shadow: 0 2px 8px rgba(0,0,0,.8); white-space: nowrap; animation: gtaFltBlink .7s steps(2) infinite; }
 @keyframes gtaFltBlink { 50% { opacity: .35; } }
 @media (max-height: 520px) { .gta-flt { gap: 10px; padding: 6px 10px; } .gta-flt b { font-size: 17px; } .gta-flt > div { min-width: 50px; } }
+
+/* ---- GTA: ATM / FIZZ machine / Corner Mart menu ---- */
+.gta-shop { position: absolute; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 10, 18, .45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.gta-shop[hidden] { display: none; }
+.gta-shop-card { width: min(380px, 100%); max-height: calc(100% - 8px); overflow-y: auto; border-radius: 20px; padding: 14px; color: #e2e8f0; font: 500 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; background: linear-gradient(170deg, rgba(23, 33, 48, .97), rgba(11, 17, 27, .97)); border: 1px solid rgba(148, 163, 184, .22); box-shadow: 0 24px 60px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 8px; }
+.gta-shop-top { display: flex; align-items: center; gap: 10px; }
+.gta-shop-top > i { font-style: normal; font-size: 26px; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: rgba(148, 163, 184, .14); }
+.gta-shop-top span { flex: 1; font: 700 18px/1.1 system-ui, -apple-system, sans-serif; }
+.gta-shop-top small, .gta-shop-it small, .gta-shop-sec small { display: block; font: 500 11px/1.3 system-ui, sans-serif; opacity: .65; margin-top: 2px; }
+.gta-shop-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(148, 163, 184, .18); color: inherit; font-size: 15px; cursor: pointer; }
+.gta-shop-bal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gta-shop-bal span { padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #0f766e, #134e4a); font: 600 10px/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.gta-shop-bal span + span { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); }
+.gta-shop-bal b { display: block; margin-top: 6px; font: 700 20px/1 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.gta-shop-sec { margin-top: 4px; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: .04em; }
+.gta-shop-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gta-shop-row button, .gta-shop-it { position: relative; border: 1px solid rgba(148, 163, 184, .2); background: rgba(148, 163, 184, .1); color: inherit; border-radius: 12px; cursor: pointer; font: 700 15px/1 system-ui, sans-serif; transition: background .15s, transform .1s; }
+.gta-shop-row button { min-height: 48px; }
+.gta-shop-row button:active, .gta-shop-it:active { transform: scale(.97); }
+.gta-shop-row button:hover, .gta-shop-it:hover { background: rgba(148, 163, 184, .2); }
+.gta-shop-it { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 12px 8px 10px; text-align: left; }
+.gta-shop-it > i { font-style: normal; font-size: 24px; }
+.gta-shop-it span { flex: 1; font: 600 14px/1.2 system-ui, sans-serif; }
+.gta-shop-it b { color: #86efac; }
+.gta-shop kbd { position: absolute; top: 4px; left: 6px; font: 600 9px/1 ui-monospace, monospace; opacity: .45; }
+.gta-shop-it kbd { position: static; width: 14px; }
+.gta-shop-note { min-height: 16px; font: 600 12px/1.3 system-ui, sans-serif; color: #86efac; text-align: center; }
+.gta-shop-note.bad { color: #fca5a5; }
+.gta-shop-hint { font: 500 10px/1 system-ui, sans-serif; opacity: .45; text-align: center; }
+@media (hover: none) { .gta-shop kbd, .gta-shop-hint { display: none; } }
+.gta.shop-open .gta-stick, .gta.shop-open .gta-btns, .gta.shop-open .gta-carhint { visibility: hidden; }
+.gph-card.sv { background: linear-gradient(135deg, #1d4ed8, #1e3a8a 60%, #172554); margin-top: 8px; }
+.gph-credits p { margin: 0 0 8px; font: 500 12px/1.35 system-ui, sans-serif; }
+.gph-credits small { display: block; opacity: .6; font-size: 11px; }
