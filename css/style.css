@@ -6437,7 +6437,7 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 @media (max-width: 640px) { .gta-line { font-size: 13px; bottom: 2%; } }
 .gta.in-cine .gta-hud, .gta.in-cine .gta-tl, .gta.in-cine .gta-weapon, .gta.in-cine .gta-btns, .gta.in-cine .gta-stick, .gta.in-cine .gta-carhint, .gta.in-cine .gta-flash, .gta.in-cine .gta-flt, .gta.in-cine .gta-dash, .gta.in-cine .gta-wpd, .gta.in-cine .gta-obj, .gta.in-cine .gta-action { visibility: hidden; }
 /* story missions: objective bar + passed/failed banner */
-.gta-obj { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 12px; max-width: min(92%, 560px); padding: 8px 16px; border-radius: 12px; background: rgba(8,10,20,.72); color: #f1f5f9; font: 600 15px/1.3 system-ui; text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.gta-obj { position: absolute; top: max(46px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 12px; max-width: min(92%, 560px); padding: 8px 16px; border-radius: 12px; background: rgba(8,10,20,.72); color: #f1f5f9; font: 600 15px/1.3 system-ui; text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
 .gta-obj[hidden] { display: none; }
 .gta-obj b { color: #fbbf24; }
 .gta-obj i { color: #94a3b8; font-style: normal; margin-left: 4px; }
