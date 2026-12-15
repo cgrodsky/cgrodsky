@@ -2644,7 +2644,7 @@
     function showRings() { rings.forEach((r, i) => { r.visible = i >= mis.ringI && i <= mis.ringI + 1; r.scale.setScalar(i === mis.ringI ? 1 : 0.8); r.material.opacity = i === mis.ringI ? 0.95 : 0.35; }); const r = rings[mis.ringI]; if (r) misWaypoint(r.position.x, r.position.z, "Ring " + (mis.ringI + 1)); }
     function updateMission(dt) {
       // mission markers: bob the letter, hide finished or locked ones, start one when you step in
-      MISSIONS.forEach((m) => { if (!m.marker) return; const on = !mis && misOpen(m); m.marker.visible = on; if (on) m.spr.position.y = 5.5 + Math.sin(nowMs() / 400) * 0.35; });
+      MISSIONS.forEach((m) => { if (!m.marker) return; const on = !mis && !cine.active && misOpen(m); m.marker.visible = on; if (on) m.spr.position.y = 5.5 + Math.sin(nowMs() / 400) * 0.35; });
       if (!mis) {
         if (misBlock) { const b = MISSIONS.find((m) => m.id === misBlock); if (!b || Math.hypot(player.pos.x - b.at[0], player.pos.z - b.at[1]) > 8) misBlock = null; }
         if (cine.active || dead || wanted || inPlane) return;
