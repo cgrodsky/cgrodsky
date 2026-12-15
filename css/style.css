@@ -6454,3 +6454,21 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gta-mres.pass em { color: #4ade80; font-size: 22px; }
 @keyframes gtaMres { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: none; } }
 @media (max-width: 600px) { .gta-mres b { font-size: 34px; } .gta-obj { font-size: 13px; } }
+/* BuckMe phone app */
+.gph-card.buck { background: linear-gradient(135deg, #65a30d, #15803d 55%, #14532d); }
+.buck-friends { display: flex; gap: 10px; justify-content: space-around; padding: 4px 0 6px; }
+.buck-fr { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; color: inherit; font: 600 12px var(--gph-f); cursor: pointer; padding: 4px 8px; border-radius: 12px; }
+.buck-fr .gph-av { width: 46px; height: 46px; font-size: 19px; }
+.buck-fr.kb { background: rgba(255,255,255,.1); }
+.buck-who { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 2px; font: 700 15px var(--gph-f); }
+.buck-who .gph-av { width: 54px; height: 54px; font-size: 22px; }
+.buck-amt { text-align: center; font: 800 44px/1.1 var(--gph-f); color: #4ade80; margin: 6px 0 10px; letter-spacing: -1px; }
+.buck-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+.buck-chip { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; border-radius: 999px; padding: 6px 11px; font: 600 12px var(--gph-f); cursor: pointer; }
+.buck-chip.on { background: #22c55e; border-color: #22c55e; color: #052e16; }
+.buck-chips.notes .buck-chip { font-size: 11px; padding: 5px 9px; }
+.buck-btns { display: flex; gap: 8px; margin-top: 6px; }
+.buck-go { flex: 1; border: 0; border-radius: 14px; padding: 12px; font: 800 15px var(--gph-f); background: #22c55e; color: #052e16; cursor: pointer; }
+.buck-go.ask { background: rgba(255,255,255,.12); color: #fff; }
+.buck-go:disabled { opacity: .45; cursor: default; }
+.buck-go.kb, .buck-chip.kb { outline: 2px solid #fff; outline-offset: 1px; }

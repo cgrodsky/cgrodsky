@@ -2618,7 +2618,7 @@
     function spawnThugs(n, at) {
       for (let i = 0; i < n; i++) {
         const g = makePed(0x7f1d1d), band = new T.Mesh(new T.BoxGeometry(0.74, 0.18, 0.74), new T.MeshLambertMaterial({ color: 0xdc2626 })); band.position.y = 3.62; g.add(band);
-        const ang = player.yaw + (i - 1.5) * 0.45, o = openSpot(player.pos.x + Math.sin(ang) * 26, player.pos.z + Math.cos(ang) * 26); g.position.set(o[0], 0, o[1]); scene.add(g); shadowify(g, true, false);
+        let o = null; for (let k = 0; k < 16 && !o; k++) { const ang = i * 1.57 + k * 0.4, r = 18 + (k % 3) * 4, x = clamp(at[0] + Math.sin(ang) * r, -132, 132), z = clamp(at[1] + Math.cos(ang) * r, -132, 132); if (!nearestBlocked(x, z)) o = [x, z]; } o = o || openSpot(at[0], at[1]); g.position.set(o[0], 0, o[1]); scene.add(g); shadowify(g, true, false);
         thugs.push({ grp: g, alive: true, cd: 1.5 + Math.random(), phase: Math.random() * 6 });
       }
     }
@@ -2752,6 +2752,7 @@
       buzz: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 13.5s-3-1.8-3-3.6a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.8-3 3.6-3 3.6z"/>',
       weather: '<circle cx="9" cy="9" r="3.2"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1"/><path d="M8 20h9a3.5 3.5 0 0 0 .5-7 5 5 0 0 0-9.4 1.5A2.8 2.8 0 0 0 8 20z"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+      buckme: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
     };
     const svg = (k, s) => `<svg viewBox="0 0 24 24" width="${s || 24}" height="${s || 24}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
     const APPS = {
@@ -2772,8 +2773,9 @@
       fitness: { name: "Fitness", bg: "linear-gradient(160deg,#1f2937,#030712)" },
       buzz: { name: "Buzz", bg: "linear-gradient(160deg,#fde047,#f97316 50%,#db2777)" },
       weather: { name: "Weather", bg: "linear-gradient(160deg,#7dd3fc,#2563eb)" },
+      buckme: { name: "BuckMe", bg: "linear-gradient(160deg,#a3e635,#16a34a 55%,#14532d)" },
     };
-    const GRID = ["carscan", "valet", "ride", "homes", "bank", "fitness", "buzz", "gallery", "news", "weather", "jobs", "settings"], DOCK = ["phone", "messages", "camera", "map"];
+    const GRID = ["carscan", "valet", "ride", "homes", "bank", "fitness", "buzz", "gallery", "news", "weather", "jobs", "buckme", "settings"], DOCK = ["phone", "messages", "camera", "map"];
 
     // sounds (tiny synth beeps; off in Settings)
     let actx = null;
@@ -2838,6 +2840,7 @@
       if (phoneView === "photo") return phoneApp("gallery");
       if (phoneView === "call") { callTok++; return phoneApp("phone"); }
       if (phoneView === "cheats") return phoneApp("settings");
+      if (phoneView === "buckpay") return phoneApp("buckme");
       if (phoneView !== "home") return phoneHome();
       togglePhone(false);
     }
@@ -3112,7 +3115,62 @@
       camera.lookAt(player.pos.x, 3.5, player.pos.z); return true;
     }
 
+    // ---- BuckMe: send and request money with your contacts ----
+    const BUCK = {
+      Mom: { col: "#ec4899", max: 60, yes: 0.75, ok: ["Here you go, sweetie. Spend it wisely! 💕", "Fine. But you owe me a phone call.", "Sent. Did you eat today?"], no: ["Money doesn't grow on trees, honey.", "Ask me after you clean your room.", "Not this time. I love you though!"], thx: ["You didn't have to do that! Thank you ❤️", "My kid is the best kid.", "Aww. I'm buying myself a coffee with this."] },
+      Kira: { col: "#f97316", max: 40, yes: 0.5, ok: ["ugh fine. you owe me a smoothie", "sent 💸 don't make it weird", "only because you drove me to the beach"], no: ["lol no", "I'm broke too!!", "ask Dex, he's always got cash"], thx: ["wait really?? ty!!", "omg smoothie money 🥤", "you're the best (don't tell anyone I said that)"] },
+      Dex: { col: "#22c55e", max: 150, yes: 0.4, ok: ["Consider it an advance. Don't make me regret it.", "Sent. Now go earn it back.", "You're lucky I'm in a good mood."], no: ["I'm not a bank, kid.", "Do a job for me first.", "Nope. Try again later."], thx: ["Huh. Didn't see that coming. Thanks.", "Respect. I'll remember this.", "Keep it up and you'll get the good jobs."] },
+    };
+    const NOTES = ["🍕 Pizza", "⛽ Gas", "🎮 Games", "🎁 Gift", "🥤 Smoothie", "🏖️ Beach"];
+    let buckWho = null, buckAmt = 20, buckNote = 0;
+    const buckFeed = () => pset.buck || (pset.buck = []);
+    function buckLog(who, a, note, kind) { const f = buckFeed(); f.unshift({ who, a, note, kind, at: Date.now() }); if (f.length > 20) f.length = 20; saveP(); }
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    function buckSend(who, amt) {
+      if (ps.cash < amt) { toast("buckme", "BuckMe", "Not enough cash. You have " + money(ps.cash) + "."); return false; }
+      setCash(ps.cash - amt, "BuckMe · to " + who); buckLog(who, -amt, NOTES[buckNote], "sent");
+      const k = pset.buckLove || (pset.buckLove = {}); k[who] = (k[who] || 0) + amt; saveP();
+      tone([660, 990, 1320], 0.08, 0.05); toast("buckme", "Sent " + money(amt), "to " + who + " · " + NOTES[buckNote]);
+      setTimeout(() => { if (!torn) addMsg(who, pick(BUCK[who].thx)); }, 2500);
+      return true;
+    }
+    function buckRequest(who, amt) {
+      const cd = pset.buckCd || (pset.buckCd = {}), wait = (cd[who] || 0) - Date.now();
+      if (wait > 0) { toast("buckme", "BuckMe", who + " needs a break. Try again in " + Math.ceil(wait / 60000) + " min."); return false; }
+      cd[who] = Date.now() + 3 * 60000; saveP();
+      const b = BUCK[who], love = (pset.buckLove || {})[who] || 0, cap = b.max + Math.min(200, Math.floor(love / 2));
+      const yes = amt <= cap && Math.random() < Math.min(0.95, b.yes + love / 1000);
+      buckLog(who, 0, NOTES[buckNote], "asked " + money(amt));
+      toast("buckme", "Request sent", "Asked " + who + " for " + money(amt));
+      setTimeout(() => {
+        if (torn) return;
+        if (yes) { setCash(ps.cash + amt, "BuckMe · from " + who); buckLog(who, amt, NOTES[buckNote], "got"); tone([523, 784, 1046], 0.09, 0.05); addMsg(who, pick(b.ok)); }
+        else { buckLog(who, 0, "", "declined"); addMsg(who, amt > cap ? "That's way too much! Ask for less." : pick(b.no)); }
+        if (phoneOpen && (phoneView === "buckme" || phoneView === "buckpay")) phoneApp(phoneView === "buckpay" ? "buckpay" : "buckme");
+      }, 3000 + Math.random() * 2500);
+      return true;
+    }
     const EXTRA = {
+      buckme() {
+        const f = buckFeed(), when = (t) => new Date(t).toLocaleString("en-US", { hour: "numeric", minute: "2-digit" });
+        const html = bar("BuckMe") + `<div class="gph-card buck"><small>BuckMe balance</small><b>${money(ps.cash)}</b><span>Send or ask friends for money</span></div>
+          <div class="gph-sec">Friends</div><div class="buck-friends">${Object.keys(BUCK).map((w) => `<button class="buck-fr" data-nav data-buck="${w}"><span class="gph-av" style="background:${BUCK[w].col}">${w[0]}</span>${w}</button>`).join("")}</div>
+          <div class="gph-sec">Activity</div>` + (f.length ? f.map((t) => `<div class="gph-tx" data-nav><span>${t.kind === "sent" ? "You paid " + escP(t.who) : t.kind === "got" ? escP(t.who) + " paid you" : t.kind === "declined" ? escP(t.who) + " said no" : "You " + escP(t.kind) + " from " + escP(t.who)}<small>${escP(t.note || "")} ${when(t.at)}</small></span>${t.a ? `<b class="${t.a < 0 ? "neg" : "pos"}">${t.a < 0 ? "−" : "+"}${money(Math.abs(t.a))}</b>` : `<b>·</b>`}</div>`).join("") : `<div class="gph-empty small">No activity yet. Tap a friend to send or ask for money.</div>`);
+        show("buckme", html, true);
+        gphScreen.querySelectorAll("[data-buck]").forEach((b) => b.onclick = () => { buckWho = b.dataset.buck; EXTRA.buckpay(); });
+      },
+      buckpay() {
+        const w = buckWho || "Mom", b = BUCK[w], cd = ((pset.buckCd || {})[w] || 0) - Date.now();
+        const html = bar("Pay " + w) + `<div class="buck-who"><span class="gph-av" style="background:${b.col}">${w[0]}</span><b>${w}</b></div>
+          <div class="buck-amt">${money(buckAmt)}</div>
+          <div class="buck-chips">${[5, 20, 50, 100, 250].map((a) => `<button class="buck-chip ${a === buckAmt ? "on" : ""}" data-nav data-amt="${a}">$${a}</button>`).join("")}</div>
+          <div class="buck-chips notes">${NOTES.map((n, i) => `<button class="buck-chip ${i === buckNote ? "on" : ""}" data-nav data-note="${i}">${n}</button>`).join("")}</div>
+          <div class="buck-btns"><button class="buck-go ask" data-nav data-do="ask" ${cd > 0 ? "disabled" : ""}>${cd > 0 ? "Wait " + Math.ceil(cd / 60000) + "m" : "Request"}</button><button class="buck-go" data-nav data-do="pay">Pay</button></div>`;
+        show("buckpay", html, true);
+        gphScreen.querySelectorAll("[data-amt]").forEach((x) => x.onclick = () => { buckAmt = +x.dataset.amt; EXTRA.buckpay(); });
+        gphScreen.querySelectorAll("[data-note]").forEach((x) => x.onclick = () => { buckNote = +x.dataset.note; EXTRA.buckpay(); });
+        gphScreen.querySelectorAll("[data-do]").forEach((x) => x.onclick = () => { const ok = x.dataset.do === "pay" ? buckSend(w, buckAmt) : buckRequest(w, buckAmt); if (ok) EXTRA.buckme(); });
+      },
       carscan() {
         const near = vehicles.map((v) => ({ v, d: v.pos.distanceTo(player.pos) })).filter((x) => x.v !== inCar).sort((a, b) => a.d - b.d);
         const t = near[0] && near[0].d < 14 ? near[0].v : null;
