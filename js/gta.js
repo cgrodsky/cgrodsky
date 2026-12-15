@@ -175,6 +175,7 @@
         <div class="gta-bar top"></div><div class="gta-bar bot"></div>
         <div class="gta-title" id="gta-title"></div>
         <div class="gta-sub" id="gta-sub"></div>
+        <div class="gta-line" id="gta-line"></div>
         <div class="gta-skip">tap to skip ▸</div>
       </div>
       <div class="gta-load" id="gta-load">Loading Los Santos…</div>
@@ -293,7 +294,7 @@
       }));
     }
     // themed shops: revolver at the gun store, grenade at the army-surplus store
-    const SHOPS = { "1,0": { key: "revolver", sign: "HARBOR ARMS", col: 0x6e2020, front: [-1, 0] }, "0,-1": { key: "grenade", sign: "ARMY SURPLUS", col: 0x3c4a28, front: [0, 1] } };
+    const SHOPS = { "1,0": { key: "revolver", sign: "AMMU-NATION", col: 0x6e2020, front: [-1, 0] }, "0,-1": { key: "grenade", sign: "ARMY SURPLUS", col: 0x3c4a28, front: [0, 1] } };
     const pickupSpots = {};
     const buildings = []; // AABBs for collision {x,z,hw,hd}
     let cityModels = null, cityPlaced = -1; const skyObs = [];   // skyline buildings outside the map (only planes can reach them)
@@ -677,9 +678,7 @@
     }
     function updateHome() {
       const inside = !inCar && !inPlane && Math.abs(player.pos.x - HOME.x) < HOME.hw && Math.abs(player.pos.z - HOME.z) < HOME.hd;
-      if (inside === home.inside) return; home.inside = inside;
-      if (home.roof) home.roof.visible = !inside;
-      home.wallMats.forEach((m) => { m.transparent = inside; m.opacity = inside ? 0.16 : 1; m.depthWrite = !inside; m.needsUpdate = true; });
+      if (inside === home.inside || cine.active) return; home.inside = inside; sceneCut(false);
     }
     function fillSafe() {   // stack a bundle inside the safe for every $2,500 in it (up to 12)
       if (!cashSrc || !home.safeGroup) return;
@@ -716,7 +715,7 @@
         if (!l.live) { l.t -= dt; if (l.t <= 0) placeLoot(l); return; }
         l.m.rotation.y += dt * 2;
         if (!inPlane && Math.hypot(px - l.x, pz - l.z) < r) {
-          l.live = false; l.g.visible = false; l.t = 90 + Math.random() * 60; setCash(ps.cash + l.v, "Found cash"); fitAdd("cash", 1);
+          l.live = false; l.g.visible = false; l.t = 90 + Math.random() * 60; setCash(ps.cash + l.v, "Found cash"); fitAdd("cash", 1); queueScene("cash");
           tone([988, 1319, 1568], 0.06, 0.04); actionEl.textContent = "+" + money(l.v); setTimeout(() => { if (actionEl.textContent === "+" + money(l.v)) actionEl.textContent = ""; }, 1100);
         }
       });
@@ -1400,6 +1399,7 @@
           npcs.push({ grp: d, dir: Math.atan2(d.position.z - player.pos.z, d.position.x - player.pos.x), spd: 5, phase: 0, alive: true, deadT: 0 });
           crime(pol ? 2 : 1, pol ? "You stole a police car." : "Carjacking reported.");
         } else carStolen(v);
+        if (!v.owned) queueScene("car");
         inCar = v; stats.car = true; carVel(v); v.speed = 0; v.vx = v.vz = 0; v._spd = 0; ownTail(v); if (char) char.visible = false; carHintEl.textContent = ""; setDriving(true);
       }
     }
@@ -1670,6 +1670,7 @@
       inPlane = p; p.thr = 0; if (char) char.visible = false; carHintEl.textContent = ""; camYaw = p.yaw; camMode = 0;
       setDriving(true); host.classList.add("flying"); stats.plane = true;
       flash(isTouch ? "Hold GAS · stick up to climb" : "Hold W · then ↑ to climb");
+      queueScene("flight");
     }
     function exitPlane(force) {
       const p = inPlane; if (!p) return;
@@ -2385,19 +2386,100 @@
 
     // -- cutscenes --
     const nowMs = () => (window.performance && performance.now ? performance.now() : Date.now());
-    function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); }
-    function endCine() { if (!cine.active) return; cine.active = false; cineEl.classList.remove("on"); titleEl.textContent = ""; subEl.textContent = ""; }
+    function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); host.classList.add("in-cine"); }
+    function endCine() { if (!cine.active) return; cine.active = false; cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
+      if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.onEnd) sc.onEnd(); } }
     function startIntro() {
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
       setTimeout(() => { if (cine.mode === "intro" && cine.active) { titleEl.textContent = "GRAND THEFT AUTO"; subEl.textContent = ""; } }, 3200);
     }
-    function pickupCine(key) { startCine("pickup", 2.2); titleEl.textContent = key === "revolver" ? ".357 MAGNUM" : key === "rifle" ? "RANGER RIFLE" : "GRENADES"; subEl.textContent = "ACQUIRED"; }
+    // ---- story cutscenes: each plays once (first time you get somewhere or do something), all can be replayed from the phone ----
+    const lineEl = host.querySelector("#gta-line");
+    const ease = (k) => k * k * (3 - 2 * k), mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    const WHO = { Mom: "#f9a8d4", Kira: "#fdba74", Dex: "#86efac", Tower: "#7dd3fc", Security: "#fca5a5", You: "#fde047" };
+    // a shot either flies the camera from p0 to p1 looking from l0 to l1 (world or relative to the anchor), or uses cam(k, A)
+    const orbit = (r, y, a0, a1, ly) => (k, A) => { const a = A.yaw + a0 + (a1 - a0) * k; return { p: [A.x + Math.sin(a) * r, y, A.z + Math.cos(a) * r], l: [A.x, ly, A.z] }; };
+    const SCENES = {
+      home: { name: "New place", title: "12 PALM COURT", sub: "HOME", where: "house",
+        shots: [
+          { d: 4.2, p0: [-30, 40, -46], p1: [-15, 17, -31], l0: [0, 3, 0], l1: [0, 3, -5] },
+          { d: 4.2, p0: [-17, 4, -23], p1: [7, 5.5, -21], l0: [-13, 8, -12], l1: [0, 3.2, -7.5] },
+          { d: 4.6, cut: true, p0: [7, 10, -3], p1: [-3, 10, 3], l0: [-9, 1.5, -2.6], l1: [6.4, 1, 3] },
+          { d: 3.6, cam: (k) => orbit(7.5, 4.6, 2.6, 3.6, 3.2)(k, { x: player.pos.x, z: player.pos.z, yaw: player.yaw }) } ],
+        lines: [[0.4, "Mom", "Is that the new place? Palm Court? Fancy!"], [3.6, "You", "It's small, Mom. But it's mine."],
+          [6.8, "Mom", "There's a safe in the living room. Keep your money in it, not in your pockets."], [10.6, "You", "And I got a bed."],
+          [12.6, "Mom", "Sleep in it! If anything happens to you, that's where you'll wake up."], [15.4, "You", "Love you too, Mom."]] },
+      airport: { name: "Airport", title: "HARBOR COUNTY", sub: "AIRPORT", where: "airport",
+        shots: [
+          { d: 4.6, p0: [205, 60, 92], p1: [335, 44, 96], l0: [300, 0, 62], l1: [405, 0, 62] },
+          { d: 4.2, p0: [356, 28, -28], p1: [404, 46, -38], l0: [382, 36, -64], l1: [382, 41, -64] },
+          { d: 4.4, p0: [400, 9, 2], p1: [472, 12, 6], l0: [425, 2.5, -24], l1: [455, 2.5, -24] } ],
+        lines: [[0.4, "Tower", "Harbor County Tower to anyone on the ground: welcome to the airport."], [4.7, "Tower", "Two Skylarks are fuelled up by the hangars. Walk up to one and press E."],
+          [9, "Kira", "Wait, you can FLY now? Take me to the beach first!"]] },
+      flight: { name: "First flight", where: "plane",
+        shots: [ { d: 4.2, cam: orbit(15, 4.5, 0.6, 2.4, 2) }, { d: 3.6, cam: (k, A) => ({ p: [A.x + Math.sin(A.yaw) * (12 - k * 3), 2.2 + k, A.z + Math.cos(A.yaw) * (12 - k * 3)], l: [A.x, 2.2, A.z] }) } ],
+        lines: [[0.3, "Tower", "Skylark, you're cleared for the runway. Full throttle, pull up once you're fast enough."], [4, "You", "How hard can it be?"], [5.9, "Tower", "Please don't land on the terminal."]] },
+      cash: { name: "Loose cash", where: "player", title: "LOOSE CASH", sub: "PICKED UP",
+        shots: [ { d: 5, cam: orbit(6.5, 3.8, 0.4, 1.9, 2.6) } ],
+        lines: [[0.4, "Dex", "Money just lying on the sidewalk? Finders keepers."], [2.8, "Dex", "There's more all over the city. Keep your eyes open."]] },
+      rifle: { name: "The rifle case", where: "player", title: "RANGER RIFLE", sub: "ACQUIRED",
+        shots: [ { d: 3, cam: orbit(6.5, 4.2, 0, 1.4, 3.2) }, { d: 3, cam: orbit(4.2, 3.6, 2, 2.6, 3.4) } ],
+        lines: [[0.5, "Security", "Hey! That case belongs to... you know what? It's yours now."], [3.4, "You", "Thirty rounds. Fully automatic. Nice."]] },
+      car: { name: "First ride", where: "car",
+        shots: [ { d: 3.4, cam: orbit(10, 3.2, 0.5, 1.7, 1.2) }, { d: 3, cam: orbit(7, 2, 3, 3.5, 1.4) } ],
+        lines: [[0.3, "Dex", "Nice wheels. Not yours, but nice."], [3.3, "Dex", "Need a car later? Call me and I'll drop one off."]] },
+    };
+    const SCENE_ORDER = ["home", "airport", "flight", "cash", "rifle", "car"];
+    let sceneQ = null;
+    function sceneSeen(id) { return !!(pset.scenes && pset.scenes[id]); }
+    function queueScene(id) { if (!sceneSeen(id)) sceneQ = id; }
+    function sceneCut(on) {   // the house roof/walls cut away during inside shots
+      const c = on || home.inside; if (home.roof) home.roof.visible = !c;
+      home.wallMats.forEach((m) => { m.transparent = c; m.opacity = c ? 0.16 : 1; m.depthWrite = !c; m.needsUpdate = true; });
+    }
+    function playScene(id, replay) {
+      const sc = SCENES[id]; if (!sc) return false;
+      if (!replay && sceneSeen(id)) return false;
+      (pset.scenes || (pset.scenes = {}))[id] = 1; saveP();
+      if (phoneOpen) togglePhone(false); if (cine.active) endCine(); fireHeld = false;
+      if (inCar) { inCar.speed = inCar._spd = 0; inCar.vx = inCar.vz = 0; }
+      const src = sc.where === "house" ? { x: HOME.x, z: HOME.z, yaw: 0 } : sc.where === "airport" ? { x: 0, z: 0, yaw: 0 }
+        : sc.where === "plane" && inPlane ? { x: inPlane.pos.x, z: inPlane.pos.z, yaw: inPlane.yaw } : sc.where === "car" && inCar ? { x: inCar.pos.x, z: inCar.pos.z, yaw: inCar.yaw }
+        : { x: player.pos.x, z: player.pos.z, yaw: player.yaw };
+      cine.scene = Object.assign({ A: src, id }, sc); cine.lineAt = -1;
+      startCine("scene", sc.shots.reduce((t, x) => t + x.d, 0));
+      titleEl.textContent = sc.title || ""; subEl.textContent = sc.sub || ""; lineEl.innerHTML = ""; lineEl.classList.remove("on");
+      if (sc.title) setTimeout(() => { if (cine.active && cine.scene && cine.scene.id === id) { titleEl.textContent = ""; subEl.textContent = ""; } }, 2800);
+      return true;
+    }
+    function sceneCamera() {
+      const sc = cine.scene; if (!sc) return; const A = sc.A, rel = sc.where === "house";
+      let t = cine.t, i = 0; while (i < sc.shots.length - 1 && t > sc.shots[i].d) { t -= sc.shots[i].d; i++; }
+      const sh = sc.shots[i], k = ease(clamp(t / sh.d, 0, 1)); let p, l;
+      if (sh.cam) { const r = sh.cam(k, A); p = r.p; l = r.l; }
+      else { p = mix3(sh.p0, sh.p1, k); l = mix3(sh.l0, sh.l1, k); if (rel) { p = [p[0] + A.x, p[1], p[2] + A.z]; l = [l[0] + A.x, l[1], l[2] + A.z]; } }
+      camera.position.set(p[0], p[1], p[2]); camera.lookAt(l[0], l[1], l[2]);
+      if (sc.where === "house") sceneCut(!!sh.cut);
+      let li = -1; sc.lines.forEach((x, j) => { if (cine.t >= x[0]) li = j; });
+      if (li !== cine.lineAt) { cine.lineAt = li; if (li >= 0) { const [, who, text] = sc.lines[li]; lineEl.innerHTML = `<b style="color:${WHO[who] || "#fff"}">${who === "Security" ? "Airport Security" : who}</b> ${escP(text)}`; lineEl.classList.add("on"); } }
+    }
+    function sceneTriggers() {   // called every frame outside cutscenes
+      if (cine.active || dead || wanted || shopOpen || osOpen) return;
+      if (sceneQ) { const id = sceneQ; sceneQ = null; playScene(id); return; }
+      if (inPlane) return;
+      const x = inCar ? inCar.pos.x : player.pos.x, z = inCar ? inCar.pos.z : player.pos.z;
+      if (!sceneSeen("home") && !inCar && Math.abs(x - HOME.x) < 17 && Math.abs(z - HOME.z) < 17) return playScene("home");
+      if (!sceneSeen("airport") && x > 196 && inAirport(x, z)) return playScene("airport");
+    }
+    function pickupCine(key) { if (key === "rifle" && !sceneSeen("rifle")) { playScene("rifle"); return; } startCine("pickup", 2.2); titleEl.textContent = key === "revolver" ? ".357 MAGNUM" : key === "rifle" ? "RANGER RIFLE" : "GRENADES"; subEl.textContent = "ACQUIRED"; }
     function cineCamera(dt) {
       cine.t = (nowMs() - cine.start) / 1000;   // wall-clock, so cutscenes run the same length regardless of frame rate
       const cx0 = player.pos.x, cz0 = player.pos.z;
       if (cine.mode === "intro") {
         const k = clamp(cine.t / cine.dur, 0, 1), a = k * 2.4 + 0.6, r = lerp(120, 16, k), y = lerp(78, 6, k * k);
         camera.position.set(cx0 + Math.cos(a) * r, y, cz0 + Math.sin(a) * r); camera.lookAt(cx0, 3, cz0);
+      } else if (cine.mode === "scene") {
+        sceneCamera();
       } else { // pickup close-up orbit
         const a = cine.t * 2.2 + player.yaw, r = 6.5;
         camera.position.set(cx0 + Math.sin(a) * r, 4.2, cz0 + Math.cos(a) * r); camera.lookAt(cx0, 3.2, cz0);
@@ -3006,9 +3088,11 @@
           `<button class="gph-item" data-nav data-set="cheats"><span class="gph-inm">Cheats<small>God mode, infinite ammo and more</small></span><span class="gph-chev">›</span></button>` +
           `<div class="gph-sec">Ringtone</div><div class="gph-seg wrap">${Object.keys(RINGS).map((r) => `<button data-nav data-ring="${r}" class="${pset.ringtone === r ? "on" : ""}">${r[0].toUpperCase() + r.slice(1)}</button>`).join("")}</div>` +
           `<div class="gph-sec">Wallpaper</div><div class="gph-walls">${WALLS.map((w, i) => `<button class="gph-wl ${i === pset.wall ? "on" : ""}" data-nav data-wall="${i}" style="background:${w.bg}" aria-label="${w.n}"><span>${w.n}</span></button>`).join("")}</div>` +
+          `<div class="gph-sec">Cutscenes</div>${SCENE_ORDER.map((id) => `<button class="gph-item" data-nav data-scene="${id}"><span class="gph-inm">${SCENES[id].name}<small>${sceneSeen(id) ? "Watch again" : "Not seen yet · watch now"}</small></span><span class="gph-chev">\u25B6</span></button>`).join("")}` +
           `<div class="gph-sec">Credits</div><div class="gph-credits">${CREDITS.map((c) => `<p><b>${escP(c[0])}</b> by ${escP(c[1])}<small>${escP(c[2])}</small></p>`).join("")}</div>`, true);
         gphScreen.querySelector('[data-set="gfx"]').onclick = () => { setQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length]); phoneApp("settings"); };
         gphScreen.querySelector('[data-set="cheats"]').onclick = () => phoneApp("cheats");
+        gphScreen.querySelectorAll("[data-scene]").forEach((b) => b.onclick = () => { togglePhone(false); playScene(b.dataset.scene, true); });
         gphScreen.querySelectorAll("[data-ring]").forEach((b) => b.onclick = () => { pset.ringtone = b.dataset.ring; saveP(); const was = pset.sound; pset.sound = true; ring(); pset.sound = was; phoneApp("settings"); });
         gphScreen.querySelector('[data-set="sound"]').onclick = () => { pset.sound = !pset.sound; saveP(); phoneApp("settings"); };
         gphScreen.querySelectorAll("[data-wall]").forEach((b) => b.onclick = () => { pset.wall = +b.dataset.wall; applyWall(); saveP(); phoneApp("settings"); });
@@ -3145,7 +3229,7 @@
       if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
       if (fireHeld && equipped === "rifle" && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + 110; fire(); }   // hold to keep firing
-      if (!dead) { updateLoot(dt); updateHome(); }
+      if (!dead) { updateLoot(dt); updateHome(); sceneTriggers(); }
 
       // ---- driving vs on-foot ----
       if (dead) {
@@ -3354,7 +3438,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },

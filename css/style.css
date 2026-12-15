@@ -6431,3 +6431,8 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .sos:focus { outline: none; }
 .gta.sleeping::after { content: ""; position: absolute; inset: 0; z-index: 11; background: #000; pointer-events: none; animation: gtaSleep 1.4s ease-in-out forwards; }
 @keyframes gtaSleep { 0% { opacity: 0; } 35%, 65% { opacity: 1; } 100% { opacity: 0; } }
+.gta-line { position: absolute; left: 50%; bottom: 3.2%; transform: translateX(-50%); width: min(720px, calc(100% - 32px)); text-align: center; color: #fff; font: 600 16px/1.35 system-ui, -apple-system, sans-serif; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity .25s; }
+.gta-line.on { opacity: 1; }
+.gta-line b { margin-right: 6px; font-weight: 800; }
+@media (max-width: 640px) { .gta-line { font-size: 13px; bottom: 2%; } }
+.gta.in-cine .gta-hud, .gta.in-cine .gta-tl, .gta.in-cine .gta-weapon, .gta.in-cine .gta-btns, .gta.in-cine .gta-stick, .gta.in-cine .gta-carhint, .gta.in-cine .gta-flash, .gta.in-cine .gta-flt, .gta.in-cine .gta-dash, .gta.in-cine .gta-wpd { visibility: hidden; }
