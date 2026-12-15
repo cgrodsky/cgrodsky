@@ -1,0 +1,30 @@
+Street props used in the game
+
+atm.glb
+  "ATM Machine" (https://skfb.ly/pzPMD) by local.yany
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted from FBX to GLB, normals generated, textures resized to 512 px.
+
+vending.glb
+  "Vending Machine Coca Cola" (https://skfb.ly/o9DsS) by Shivansh Singh
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted to GLB, the soft-drink logo panel repainted with a made-up "FIZZ" brand,
+  textures resized.
+
+water.glb
+  Water bottle from the uploaded "water-bottles" pack (author/credit line not supplied).
+  Changes: one bottle kept, label replaced with a made-up "Harbor Spring" label, converted to GLB.
+
+../gunplay.fbx
+  "Gunplay" character animation from Mixamo (https://www.mixamo.com), used under the Mixamo terms.
+
+../rifle.glb  (the "Ranger rifle")
+  "Gun" (https://skfb.ly/CJTF) by Dries Deryckere
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: re-oriented so the barrel points forward with the grip at the origin, textures resized
+  (16 MB -> 1.9 MB).
+
+cash.glb
+  "Cash bundle" (https://skfb.ly/6TnEz) by Dekrayzis
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted from FBX to GLB, texture resized to 512 px.
