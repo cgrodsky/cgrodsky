@@ -136,6 +136,8 @@
         <div class="gta-map-legend"><span><i style="background:#38bdf8"></i>You</span><span><i style="background:#d946ef"></i>Route</span><span><i style="background:#ffd23f"></i>Magnum</span><span><i style="background:#66ff88"></i>Grenades</span><span><i style="background:#ff8a3d"></i>Rifle</span><span><i style="background:#e2e8f0"></i>Cars</span><span><i style="background:#3b82f6"></i>Police</span></div>
         <div class="gta-map-hint">Tap the map to set a route · drag to move · pinch or scroll to zoom</div>
       </div>
+      <div class="gta-obj" id="gta-obj" hidden></div>
+      <div class="gta-mres" id="gta-mres" hidden></div>
       <div class="gta-os" id="gta-os" hidden></div>
       <div class="gta-shop" id="gta-shop" hidden><div class="gta-shop-card" role="dialog" aria-modal="true"></div></div>
       <div class="gta-stick" id="gta-stick"><div class="gta-nub" id="gta-nub"></div></div>
@@ -1288,7 +1290,10 @@
       npcs.forEach((n) => { if (!n.alive) return; const to = new T.Vector3(n.grp.position.x - origin.x, 0, n.grp.position.z - origin.z); const d = to.length(); if (d > 95) return; to.normalize(); if (to.dot(dir) > 0.985 && d < bd) { bd = d; best = n; } });
       let bestCop = null;
       cops.forEach((c) => { if (c.dead) return; const to = new T.Vector3(c.grp.position.x - origin.x, 0, c.grp.position.z - origin.z); const d = to.length(); if (d > 95) return; to.normalize(); if (to.dot(dir) > 0.985 && d < bd) { bd = d; bestCop = c; } });
-      if (bestCop) { setTimeout(() => killCop(bestCop), 50); addWanted(wanted < 2 ? 2 - wanted : 1); fitAdd("hits", 1); }
+      let bestThug = null;
+      thugs.forEach((t) => { if (!t.alive) return; const to = new T.Vector3(t.grp.position.x - origin.x, 0, t.grp.position.z - origin.z); const d = to.length(); if (d > 95) return; to.normalize(); if (to.dot(dir) > (d < 12 ? 0.9 : 0.96) && d < bd + 3) { bd = d; bestThug = t; } });
+      if (bestThug) { setTimeout(() => killThug(bestThug), 50); fitAdd("hits", 1); }
+      else if (bestCop) { setTimeout(() => killCop(bestCop), 50); addWanted(wanted < 2 ? 2 - wanted : 1); fitAdd("hits", 1); }
       else if (best) { setTimeout(() => killNPC(best), 50); addWanted(1); fitAdd("hits", 1); }
       else if (!wanted) crime(1, "Shots fired.");
       if ((rifle ? rAmmo : ammo) <= 0) startReload();
@@ -1326,6 +1331,7 @@
       const smoke = new T.Mesh(new T.SphereGeometry(1, 12, 10), new T.MeshBasicMaterial({ color: 0x333333, transparent: true, opacity: 0.6 }));
       smoke.position.copy(pos); scene.add(smoke); explosions.push({ mesh: smoke, t: -0.1, blast: true, smoke: true });
       let hit = false; npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(pos) < 13) { killNPC(n); hit = true; } });
+      thugs.forEach((t) => { if (t.alive && t.grp.position.distanceTo(pos) < 13) killThug(t); });
       cops.forEach((c) => { if (!c.dead && c.grp.position.distanceTo(pos) < 13) { killCop(c); hit = true; } });
       vehicles.forEach((v) => { if (v.wreck) return; const d = v.pos.distanceTo(pos); if (v.ai && d < 9) { v.ai.bump = 4; v.speed = 0; } else if (!v.ai && d < 8) { carVel(v); v.hp = Math.max(0, v.hp - 70); } });
       if (hit) addWanted(2); else crime(1, "An explosion was reported.");
@@ -1505,6 +1511,7 @@
       updateEngine(dt, thr, sp, hb || DRV.slip > 5);
       // run over pedestrians
       if (sp > 6) npcs.forEach((n) => { if (n.alive && n.grp.position.distanceTo(v.pos) < 2.6) { killNPC(n); addWanted(1); } });
+      if (sp > 6) thugs.forEach((t) => { if (t.alive && t.grp.position.distanceTo(v.pos) < 2.8) killThug(t); });
     }
     function endDrift() {
       if (DRV.drift > 150) { const pay = Math.round(DRV.drift / 10); setCash(ps.cash + pay, "Drift bonus"); driftEl.textContent = "DRIFT BONUS  +" + money(pay); setTimeout(() => { if (!DRV.drift) driftEl.classList.remove("on"); }, 1400); }
@@ -2100,6 +2107,8 @@
       apMap.blds.forEach((b) => { rg.fillStyle = "#6b7685"; rg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); });
       if (wanted > 0 && !heat.seen) { rg.fillStyle = Math.floor(simT * 3) % 2 ? "rgba(239,68,68,.28)" : "rgba(59,130,246,.28)"; rg.beginPath(); rg.arc(heat.last.x, heat.last.z, zoneR(), 0, 7); rg.fill(); }
       pickups.forEach((pu) => { if (pu.got) return; rg.fillStyle = puCss(pu.key); rg.beginPath(); rg.arc(pu.spot.x, pu.spot.z, 3.2, 0, 7); rg.fill(); });
+      if (!mis) MISSIONS.forEach((m) => { if (!misOpen(m)) return; rg.fillStyle = CONTACT[m.who].css; rg.strokeStyle = "#fff"; rg.lineWidth = 1.5; rg.beginPath(); rg.arc(m.at[0], m.at[1], 4.6, 0, 7); rg.fill(); rg.stroke(); });
+      thugs.forEach((t) => { if (!t.alive) return; rg.fillStyle = "#ef4444"; rg.beginPath(); rg.arc(t.grp.position.x, t.grp.position.z, 2.2, 0, 7); rg.fill(); });
       vehicles.forEach((v) => { if (v === inCar) return; const pol = v.ai && v.ai.kind === "police"; rg.fillStyle = pol ? (wanted && Math.floor(simT * 6) % 2 ? "#ef4444" : "#3b82f6") : "rgba(220,226,235,.55)"; const r = pol ? 3 : 1.8; rg.fillRect(v.pos.x - r, v.pos.z - r, r * 2, r * 2); });
       cops.forEach((c) => { if (c.dead) return; rg.fillStyle = "#60a5fa"; rg.beginPath(); rg.arc(c.grp.position.x, c.grp.position.z, 1.8, 0, 7); rg.fill(); });
       if (route.length > 1) { rg.strokeStyle = "#d946ef"; rg.lineWidth = 4; rg.lineJoin = "round"; rg.lineCap = "round"; rg.beginPath(); route.forEach((q, i) => (i ? rg.lineTo(q[0], q[1]) : rg.moveTo(q[0], q[1]))); rg.stroke(); }
@@ -2231,6 +2240,7 @@
       g.textAlign = "center"; g.font = "800 13px system-ui"; g.lineJoin = "round";
       places().forEach((pl) => { const [x, y] = S(pl.x, pl.z); g.lineWidth = 4; g.strokeStyle = "rgba(10,16,24,.8)"; g.strokeText(pl.name.toUpperCase(), x, y + 4); g.fillStyle = "rgba(226,232,240,.9)"; g.fillText(pl.name.toUpperCase(), x, y + 4); });
       // shops
+      if (!mis) MISSIONS.forEach((m) => { if (!misOpen(m)) return; const [x, y] = S(m.at[0], m.at[1]); pin(g, x, y, CONTACT[m.who].css, m.who[0] + " · " + m.name); });
       SHOP_PINS.forEach((sp) => { const at = pickupSpots[sp.key]; if (!at) return; const [x, y] = S(at.x, at.z); g.font = "700 11px system-ui"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.75)"; g.strokeText(sp.n, x, y - 10); g.fillStyle = sp.col; g.fillText(sp.n, x, y - 10); });
       pickups.forEach((pu) => { if (pu.got) return; const [x, y] = S(pu.spot.x, pu.spot.z); g.fillStyle = puCss(pu.key); g.strokeStyle = "#000"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke(); });
       vehicles.forEach((v) => { if (v === inCar) return; const [x, y] = S(v.pos.x, v.pos.z), pol = v.ai && v.ai.kind === "police"; g.fillStyle = pol ? (blink ? "#3b82f6" : "#ef4444") : v.owned ? "#22c55e" : "#e2e8f0"; const r = pol ? 5 : 3.5; g.fillRect(x - r, y - r, r * 2, r * 2); });
@@ -2388,7 +2398,7 @@
     const nowMs = () => (window.performance && performance.now ? performance.now() : Date.now());
     function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); host.classList.add("in-cine"); }
     function endCine() { if (!cine.active) return; cine.active = false; cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
-      if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.onEnd) sc.onEnd(); } }
+      if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.actorObj) scene.remove(sc.actorObj); if (sc && sc.onEnd) sc.onEnd(); if (sc && sc.cb) sc.cb(); } }
     function startIntro() {
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
       setTimeout(() => { if (cine.mode === "intro" && cine.active) { titleEl.textContent = "GRAND THEFT AUTO"; subEl.textContent = ""; } }, 3200);
@@ -2437,16 +2447,19 @@
       const c = on || home.inside; if (home.roof) home.roof.visible = !c;
       home.wallMats.forEach((m) => { m.transparent = c; m.opacity = c ? 0.16 : 1; m.depthWrite = !c; m.needsUpdate = true; });
     }
-    function playScene(id, replay) {
+    function playScene(id, replay, cb) {
       const sc = SCENES[id]; if (!sc) return false;
       if (!replay && sceneSeen(id)) return false;
       (pset.scenes || (pset.scenes = {}))[id] = 1; saveP();
       if (phoneOpen) togglePhone(false); if (cine.active) endCine(); fireHeld = false;
       if (inCar) { inCar.speed = inCar._spd = 0; inCar.vx = inCar.vz = 0; }
+      if (sc.actor && inCar) toggleCar();                                            // talk scenes happen on foot
+      if (sc.actor && inPlane && inPlane.onGround && inPlane.speed < 4) exitPlane(true);
       const src = sc.where === "house" ? { x: HOME.x, z: HOME.z, yaw: 0 } : sc.where === "airport" ? { x: 0, z: 0, yaw: 0 }
         : sc.where === "plane" && inPlane ? { x: inPlane.pos.x, z: inPlane.pos.z, yaw: inPlane.yaw } : sc.where === "car" && inCar ? { x: inCar.pos.x, z: inCar.pos.z, yaw: inCar.yaw }
         : { x: player.pos.x, z: player.pos.z, yaw: player.yaw };
-      cine.scene = Object.assign({ A: src, id }, sc); cine.lineAt = -1;
+      cine.scene = Object.assign({ A: src, id, cb }, sc); cine.lineAt = -1;
+      if (sc.actor) spawnActor(cine.scene);
       startCine("scene", sc.shots.reduce((t, x) => t + x.d, 0));
       titleEl.textContent = sc.title || ""; subEl.textContent = sc.sub || ""; lineEl.innerHTML = ""; lineEl.classList.remove("on");
       if (sc.title) setTimeout(() => { if (cine.active && cine.scene && cine.scene.id === id) { titleEl.textContent = ""; subEl.textContent = ""; } }, 2800);
@@ -2461,6 +2474,8 @@
       camera.position.set(p[0], p[1], p[2]); camera.lookAt(l[0], l[1], l[2]);
       if (sc.where === "house") sceneCut(!!sh.cut);
       let li = -1; sc.lines.forEach((x, j) => { if (cine.t >= x[0]) li = j; });
+      if (sc.actorObj) { const u = sc.actorObj.userData, talk = li >= 0 && sc.lines[li][1] === sc.actor; u.armR.rotation.x = talk ? -0.7 + Math.sin(cine.t * 7) * 0.4 : 0; u.armL.rotation.x = talk ? Math.sin(cine.t * 5) * 0.2 : 0; }
+      if (li !== cine.lineAt && li >= 0 && sc.lines[li][1] === "You") oneShot("nod");
       if (li !== cine.lineAt) { cine.lineAt = li; if (li >= 0) { const [, who, text] = sc.lines[li]; lineEl.innerHTML = `<b style="color:${WHO[who] || "#fff"}">${who === "Security" ? "Airport Security" : who}</b> ${escP(text)}`; lineEl.classList.add("on"); } }
     }
     function sceneTriggers() {   // called every frame outside cutscenes
@@ -2470,6 +2485,198 @@
       const x = inCar ? inCar.pos.x : player.pos.x, z = inCar ? inCar.pos.z : player.pos.z;
       if (!sceneSeen("home") && !inCar && Math.abs(x - HOME.x) < 17 && Math.abs(z - HOME.z) < 17) return playScene("home");
       if (!sceneSeen("airport") && x > 196 && inAirport(x, z)) return playScene("airport");
+    }
+    // ==================== story missions (Mom, Kira and Dex), each with an intro and an ending cutscene ====================
+    const objEl = host.querySelector("#gta-obj"), mresEl = host.querySelector("#gta-mres");
+    const CONTACT = { Mom: { css: "#ec4899", ped: 0xdb2777, hat: 0x6b4423 }, Kira: { css: "#f97316", ped: 0xf97316, hat: 0x111111 }, Dex: { css: "#22c55e", ped: 0x166534, hat: 0x0f172a } };
+    function spawnActor(sc) {   // the character you're talking to steps in front of you
+      const A = sc.A; let ax = 0, az = 0;
+      for (const da of [0, 0.9, -0.9, 1.8, -1.8, Math.PI]) { const a = player.yaw + da; ax = player.pos.x + Math.sin(a) * 4.2; az = player.pos.z + Math.cos(a) * 4.2; if (!nearestBlocked(ax, az)) break; }
+      const c = CONTACT[sc.actor] || CONTACT.Dex, g = makePed(c.ped);
+      if (sc.actor === "Mom") { const bun = new T.Mesh(new T.SphereGeometry(0.32, 10, 8), new T.MeshLambertMaterial({ color: c.hat })); bun.position.set(0, 4.0, -0.25); g.add(bun); }
+      if (sc.actor === "Kira") { const sh = new T.Mesh(new T.BoxGeometry(0.74, 0.16, 0.1), new T.MeshLambertMaterial({ color: c.hat })); sh.position.set(0, 3.58, 0.37); g.add(sh); }
+      if (sc.actor === "Dex") { const cap = new T.Mesh(new T.BoxGeometry(0.78, 0.22, 0.95), new T.MeshLambertMaterial({ color: c.hat })); cap.position.set(0, 3.94, 0.1); g.add(cap); }
+      g.position.set(ax, 0, az); g.rotation.y = Math.atan2(player.pos.x - ax, player.pos.z - az); scene.add(g); shadowify(g, true, false);
+      player.yaw = Math.atan2(ax - player.pos.x, az - player.pos.z);
+      sc.actorObj = g; A.x = player.pos.x; A.z = player.pos.z; A.ax = ax; A.az = az;
+    }
+    // camera moves for talking scenes: a slow two-shot, then over each shoulder
+    const twoShot = (a0, a1) => (k, A) => { const mx = (A.x + A.ax) / 2, mz = (A.z + A.az) / 2, d = Math.atan2(A.ax - A.x, A.az - A.z), a = d + Math.PI / 2 + a0 + (a1 - a0) * k;
+      return { p: [mx + Math.sin(a) * 9, 4.4, mz + Math.cos(a) * 9], l: [mx, 2.9, mz] }; };
+    const overShoulder = (toActor) => (k, A) => { const fx = toActor ? A.x : A.ax, fz = toActor ? A.z : A.az, tx = toActor ? A.ax : A.x, tz = toActor ? A.az : A.z, d = Math.atan2(tx - fx, tz - fz);
+      return { p: [fx - Math.sin(d) * (3.4 + k * 0.6) + Math.sin(d + Math.PI / 2) * 1.3, 4.5, fz - Math.cos(d) * (3.4 + k * 0.6) + Math.cos(d + Math.PI / 2) * 1.3], l: [tx, 3.1, tz] }; };
+    function dialog(name, who, lines, opt) {
+      opt = opt || {}; const end = lines[lines.length - 1][0] + 3.4;
+      if (opt.phone) return { name, where: "player", title: opt.title, sub: opt.sub, lines, shots: [{ d: end, cam: orbit(7, 4, 0.3, 1.6, 3) }] };
+      const d = end / 3;
+      return { name, where: "player", actor: who, title: opt.title, sub: opt.sub, lines, shots: [{ d, cam: twoShot(-0.25, 0.25) }, { d, cam: overShoulder(true) }, { d, cam: overShoulder(false) }] };
+    }
+    const MS = {}; let MISSIONS = [];
+    function initMissions() {
+      const spot = (x, z) => openSpot(x, z);
+      MS.momAt = [HOME.x - 6, HOME.z - 15]; MS.mart = [0, -8.6]; MS.kiraAt = spot(96, 28); MS.pier = spot(0, 112); MS.dexAt = spot(-110, 8);
+      MS.mclaren = spot(96, -84); MS.north = spot(0, -112); MS.skyAt = [432, -8];
+      MISSIONS = [
+        { id: "m1", name: "Grocery Run", who: "Mom", at: MS.momAt, pay: 500,
+          intro: dialog("Grocery Run", "Mom", [[0.3, "Mom", "Oh good, you're here. I'm making dinner and I'm out of everything."], [3.8, "You", "Everything?"], [5.4, "Mom", "Everything! Run to the Corner Mart on the plaza and grab a bag of groceries."], [9.4, "Mom", "And hurry. The water's already boiling."]], { title: "GROCERY RUN" }),
+          steps: [{ go: MS.mart, label: "Corner Mart", text: "Get groceries at the <b>Corner Mart</b>.", time: 85 }, { flash: "GOT THE GROCERIES" },
+            { go: MS.momAt, label: "Mom", text: "Bring the groceries back to <b>Mom</b>.", time: 85 }],
+          outro: dialog("Grocery Run", "Mom", [[0.3, "Mom", "My hero! The water only boiled over a little."], [3.6, "You", "You're welcome, Mom."], [5.4, "Mom", "Here, take some money. Spend it on something that isn't soda."]]),
+          after: ["Mom", "Thank you for the groceries, sweetie. Call your mother more!"] },
+        { id: "m2", name: "Beach Day", who: "Kira", at: MS.kiraAt, pay: 800,
+          intro: dialog("Beach Day", "Kira", [[0.3, "Kira", "Finally! You promised me a ride to the beach. Weeks ago."], [3.8, "You", "I did say that..."], [5.4, "Kira", "So get us a car. Something fast. South Pier, before the sun goes down."]], { title: "BEACH DAY" }),
+          steps: [{ car: true, text: "Get a <b>car</b> for Kira." }, { flash: "KIRA HOPPED IN" },
+            { go: MS.pier, car: true, label: "South Pier", text: "Drive Kira to <b>South Pier</b>.", time: 110 }],
+          outro: dialog("Beach Day", "Kira", [[0.3, "Kira", "Look at that water! Okay, you're forgiven."], [3.4, "You", "Told you I'd get you here."], [5.2, "Kira", "Gas money. Don't spend it all at the FIZZ machine."]]),
+          after: ["Kira", "best beach day ever 🌊 also the airport is doing a sky race, you should enter"] },
+        { id: "m3", name: "Hot Wheels", who: "Dex", at: MS.dexAt, pay: 1500,
+          intro: dialog("Hot Wheels", "Dex", [[0.3, "Dex", "A guy owes me a lot of money. He drives a McLaren, parked up in Hilltop."], [4.2, "Dex", "Bring it here. The owner will call the cops, so lose them first."], [8, "You", "Steal a supercar and outrun the police. Sure."]], { title: "HOT WHEELS" }),
+          steps: [{ steal: MS.mclaren, text: "Steal the <b>McLaren</b> in Hilltop." }, { lose: true, text: "Lose the <b>cops</b>." },
+            { go: MS.dexAt, needCar: true, label: "Dex", text: "Bring the McLaren to <b>Dex</b> at West Docks." }],
+          outro: dialog("Hot Wheels", "Dex", [[0.3, "Dex", "Beautiful. Not a scratch on it... mostly."], [3.4, "Dex", "Here's your cut. I might have another job soon."]]),
+          after: ["Dex", "Some clowns are messing with my garage. Come see me at the docks."] },
+        { id: "m4", name: "Garage Trouble", who: "Dex", at: MS.dexAt, pay: 2000, needs: "m3",
+          intro: dialog("Garage Trouble", "Dex", [[0.3, "Dex", "Four guys from North End keep spray-painting my garage."], [3.8, "Dex", "Go up there and make them stop. Here, you'll need this."], [7.6, "You", "Got it."]], { title: "GARAGE TROUBLE" }),
+          steps: [{ give: "revolver" }, { go: MS.north, label: "North End", text: "Go to <b>North End</b>." }, { thugs: 4, text: "Take out the <b>vandals</b>." }],
+          outro: dialog("Garage Trouble", "Dex", [[0.3, "Dex", "(on the phone) I heard. They won't be back. Probably."], [3.6, "You", "They're not painting anything for a while."], [5.6, "Dex", "Money's in your account. Nice work."]], { phone: true }),
+          after: ["Dex", "My walls have never looked cleaner. Thanks."] },
+        { id: "m5", name: "Sky Race", who: "Kira", at: MS.skyAt, pay: 3000, needs: "m2",
+          intro: dialog("Sky Race", "Kira", [[0.3, "Kira", "The tower set up a sky race over the city. Six rings, one plane, you."], [4, "Kira", "Fly through every ring, then land back on the runway."], [7.6, "You", "Easy. I have flown before."], [9.2, "Kira", "Once. You flew once."]], { title: "SKY RACE" }),
+          steps: [{ plane: true, text: "Get in a <b>Skylark</b> by the hangars." },
+            { rings: [[150, 40, 62], [40, 75, 44], [-66, 80, -22], [22, 80, -110], [110, 75, -66], [190, 45, 62]], text: "Fly through the <b>rings</b>", time: 240 },
+            { land: true, text: "Land on the <b>runway</b> and stop." }],
+          outro: dialog("Sky Race", "Kira", [[0.3, "Kira", "You went through one ring upside down. On purpose?"], [3.6, "You", "...Yes."], [5, "Kira", "Sure. The prize money is yours, pilot."]]),
+          after: ["Kira", "you're officially the best pilot I know (you're the only pilot I know)"] },
+      ];
+      MISSIONS.forEach((m) => { SCENES[m.id + "a"] = m.intro; SCENES[m.id + "b"] = m.outro; });
+      // a glowing marker with the contact's letter where each mission starts
+      MISSIONS.forEach((m) => {
+        const c = CONTACT[m.who], g = new T.Group(); g.position.set(m.at[0], 0, m.at[1]); scene.add(g);
+        const beam = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, 16, 20, 1, true), new T.MeshBasicMaterial({ color: c.css, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false })); beam.position.y = 8; g.add(beam);
+        const ring = new T.Mesh(new T.TorusGeometry(1.6, 0.12, 6, 28), glowMat(new T.Color(c.css).getHex(), 2.4)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; g.add(ring);
+        const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d"); x.fillStyle = c.css; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.lineWidth = 8; x.strokeStyle = "#fff"; x.stroke();
+        x.fillStyle = "#fff"; x.font = "800 70px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(m.who[0], 64, 68);
+        const tex = new T.CanvasTexture(cv); canvasTex.push(tex); const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, depthWrite: false })); spr.scale.set(2.4, 2.4, 1); spr.position.y = 5.5; g.add(spr);
+        m.marker = g; m.spr = spr;
+      });
+      if (!pset.misMsg) { pset.misMsg = 1; setTimeout(() => { if (!torn) addMsg("Mom", "I'm at your new place on Palm Court. Come see me, I need a favour! (Look for the M on your map.)"); }, 9000); }
+    }
+    const misDone = (id) => !!(pset.missions && pset.missions[id]);
+    const misOpen = (m) => !misDone(m.id) && (!m.needs || misDone(m.needs));
+    let mis = null, misBlock = null, misT = 0;
+    const thugs = [], rings = [];
+    function setObj(html, timer) { if (!html) { objEl.hidden = true; return; } objEl.hidden = false; objEl.innerHTML = `<span>${html}</span>${timer != null ? `<b class="${timer < 15 ? "low" : ""}">${Math.floor(timer / 60)}:${String(Math.max(0, Math.floor(timer % 60))).padStart(2, "0")}</b>` : ""}`; }
+    function banner(pass, title, sub) {
+      mresEl.className = "gta-mres " + (pass ? "pass" : "fail"); mresEl.innerHTML = `<b>${pass ? "MISSION PASSED" : "MISSION FAILED"}</b><span>${escP(title)}</span>${sub ? `<em>${escP(sub)}</em>` : ""}`; mresEl.hidden = false;
+      if (pass) tone([523, 659, 784, 1046, 1319], 0.13, 0.05); else tone([392, 330, 262, 196], 0.18, 0.05);
+      clearTimeout(banner.t); banner.t = setTimeout(() => { mresEl.hidden = true; }, 4800);
+    }
+    function startMission(m, replay) {
+      if (mis || cine.active) return; if (courier) endCourier(false, "You dropped the package to do something else.");
+      if (inCar) { inCar.speed = inCar._spd = 0; inCar.vx = inCar.vz = 0; }
+      mis = { m, step: -1, timer: null, replay: !!replay, car: null, ringI: 0 }; misBlock = m.id;
+      playScene(m.id + "a", true, () => nextStep());
+    }
+    function cleanupMission() {
+      thugs.forEach((t) => scene.remove(t.grp)); thugs.length = 0; rings.forEach((r) => scene.remove(r)); rings.length = 0;
+      if (mis && mis.carMark) { mis.carMark.parent && mis.carMark.parent.remove(mis.carMark); }
+      setObj(null); if (wp && wp.mis) setWaypoint(null);
+    }
+    function failMission(why) { if (!mis) return; const m = mis.m; cleanupMission(); mis = null; banner(false, m.name, why); }
+    function passMission() {
+      const m = mis.m, pay = mis.replay && misDone(m.id) ? Math.round(m.pay / 2) : m.pay;
+      cleanupMission();
+      playScene(m.id + "b", true, () => {
+        if (mis && mis.car) { const v = mis.car; if (inCar === v) toggleCar(); removeAI(v); }
+        const first = !misDone(m.id); (pset.missions || (pset.missions = {}))[m.id] = 1;
+        mis = null; setCash(ps.cash + pay, "Mission · " + m.name); banner(true, m.name, "+" + money(pay)); saveP();
+        if (first && m.after) setTimeout(() => { if (!torn) addMsg(m.after[0], m.after[1]); }, 5200);
+      });
+    }
+    function misWaypoint(x, z, label) { setWaypoint(x, z, label, true); if (wp) wp.mis = true; }
+    function nextStep() {
+      if (!mis) return; mis.step++; const st = mis.m.steps[mis.step];
+      if (!st) return passMission();
+      mis.timer = st.time != null ? st.time : mis.timer;
+      if (st.flash) { flash(st.flash); chime(); return nextStep(); }
+      if (st.give) { if (!inv.revolver) { inv.revolver = true; ammo = 6; } if (!equipped) equip("revolver"); updateWeaponHUD(); flash("DEX GAVE YOU A .357"); return nextStep(); }
+      if (st.go) misWaypoint(st.go[0], st.go[1], st.label);
+      if (st.steal) {
+        mis.carT = 0;
+        loadFBX(CARS.mclaren.url).then((mdl) => {
+          if (!mis || mis.m.steps[mis.step] !== st) return;
+          const v = placeVehicle(mdl, CARS.mclaren, st.steal[0], st.steal[1], Math.PI / 2); v.hp = 100; mis.car = v;
+          const mk = new T.Mesh(new T.ConeGeometry(0.8, 1.6, 4), glowMat(0x38bdf8, 2.5)); mk.rotation.x = Math.PI; mk.position.y = 5; v.g.add(mk); mis.carMark = mk;
+          misWaypoint(st.steal[0], st.steal[1], "McLaren");
+        }).catch(() => failMission("The car never showed up."));
+      }
+      if (st.thugs) spawnThugs(st.thugs, mis.m.steps[mis.step - 1].go);
+      if (st.rings) spawnRings(st.rings);
+      if (st.plane) misWaypoint(425, -30, "Skylark");
+      if (st.land) misWaypoint(330, 62, "Runway");
+    }
+    function spawnThugs(n, at) {
+      for (let i = 0; i < n; i++) {
+        const g = makePed(0x7f1d1d), band = new T.Mesh(new T.BoxGeometry(0.74, 0.18, 0.74), new T.MeshLambertMaterial({ color: 0xdc2626 })); band.position.y = 3.62; g.add(band);
+        const ang = player.yaw + (i - 1.5) * 0.45, o = openSpot(player.pos.x + Math.sin(ang) * 26, player.pos.z + Math.cos(ang) * 26); g.position.set(o[0], 0, o[1]); scene.add(g); shadowify(g, true, false);
+        thugs.push({ grp: g, alive: true, cd: 1.5 + Math.random(), phase: Math.random() * 6 });
+      }
+    }
+    function killThug(t) { if (!t.alive) return; t.alive = false; t.grp.rotation.set(0, t.grp.rotation.y, Math.PI / 2); t.grp.position.y = 0.6; }
+    function updateThugs(dt) {
+      thugs.forEach((t) => {
+        if (!t.alive) return; const p = t.grp.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz) || 1;
+        const spd = d < 50 && d > 2.2 ? 5.2 : 0, nx = p.x + dx / d * spd * dt, nz = p.z + dz / d * spd * dt;
+        if (!nearestBlocked(nx, nz)) { p.x = nx; p.z = nz; } else if (!nearestBlocked(nx, p.z)) p.x = nx; else if (!nearestBlocked(p.x, nz)) p.z = nz;
+        t.grp.rotation.y = Math.atan2(dx, dz); t.phase += dt * (spd ? 10 : 3); const sw = Math.sin(t.phase) * 0.6, u = t.grp.userData;
+        u.legL.rotation.x = spd ? sw : 0; u.legR.rotation.x = spd ? -sw : 0; u.armL.rotation.x = -sw; u.armR.rotation.x = d < 3 ? -1.3 + Math.sin(t.phase * 2) * 0.5 : sw;
+        t.cd -= dt; if (d < 2.8 && t.cd <= 0 && !inCar) { t.cd = 1.5; setHealth(health - 5); shake = Math.max(shake, 0.3); }
+      });
+    }
+    function spawnRings(pts) {
+      pts.forEach((q, i) => {
+        const nx = pts[i + 1] || pts[i - 1], dir = Math.atan2(nx[0] - q[0], nx[2] - q[2]) + (pts[i + 1] ? 0 : Math.PI);
+        const r = new T.Mesh(new T.TorusGeometry(11, 0.7, 8, 40), glowMat(0xffb020, 2.2, { transparent: true, opacity: 0.9 })); r.position.set(q[0], q[1], q[2]); r.rotation.y = dir; scene.add(r); rings.push(r);
+      });
+      mis.ringI = 0; showRings();
+    }
+    function showRings() { rings.forEach((r, i) => { r.visible = i >= mis.ringI && i <= mis.ringI + 1; r.scale.setScalar(i === mis.ringI ? 1 : 0.8); r.material.opacity = i === mis.ringI ? 0.95 : 0.35; }); const r = rings[mis.ringI]; if (r) misWaypoint(r.position.x, r.position.z, "Ring " + (mis.ringI + 1)); }
+    function updateMission(dt) {
+      // mission markers: bob the letter, hide finished or locked ones, start one when you step in
+      MISSIONS.forEach((m) => { if (!m.marker) return; const on = !mis && misOpen(m); m.marker.visible = on; if (on) m.spr.position.y = 5.5 + Math.sin(nowMs() / 400) * 0.35; });
+      if (!mis) {
+        if (misBlock) { const b = MISSIONS.find((m) => m.id === misBlock); if (!b || Math.hypot(player.pos.x - b.at[0], player.pos.z - b.at[1]) > 8) misBlock = null; }
+        if (cine.active || dead || wanted || inPlane) return;
+        const px = inCar ? inCar.pos.x : player.pos.x, pz = inCar ? inCar.pos.z : player.pos.z;
+        const m = MISSIONS.find((q) => misOpen(q) && q.id !== misBlock && Math.hypot(px - q.at[0], pz - q.at[1]) < (inCar ? 5 : 3.2));
+        if (m) startMission(m);
+        return;
+      }
+      if (cine.active) return;
+      if (dead) return failMission(wastedEl.classList.contains("busted") ? "You got busted." : "You got wasted.");
+      const st = mis.m.steps[mis.step]; if (!st) return;
+      if (mis.timer != null && st.time != null) { mis.timer -= dt; if (mis.timer <= 0) return failMission("Out of time."); }
+      if (mis.car && mis.car.wreck) return failMission("The McLaren got wrecked.");
+      const px = inCar ? inCar.pos.x : inPlane ? inPlane.pos.x : player.pos.x, pz = inCar ? inCar.pos.z : inPlane ? inPlane.pos.z : player.pos.z;
+      let txt = st.text || "";
+      if (st.go) {
+        const needCar = st.needCar && mis.car, wrongCar = needCar && inCar !== mis.car;
+        if (st.car && !inCar) txt = "Get back in a <b>car</b>.";
+        else if (wrongCar) { txt = "Get back in the <b>McLaren</b>."; }
+        else if (Math.hypot(px - st.go[0], pz - st.go[1]) < 9) { if (inCar && st.car) { inCar.speed = inCar._spd = 0; inCar.vx = inCar.vz = 0; } if (wp && wp.mis) setWaypoint(null); return nextStep(); }
+      }
+      if (st.car && !st.go && inCar) return nextStep();
+      if (st.steal && mis.car && inCar === mis.car) { if (mis.carMark) { mis.car.g.remove(mis.carMark); mis.carMark = null; } if (wp && wp.mis) setWaypoint(null); addWanted(Math.max(0, 2 - wanted)); flash("THE OWNER CALLED THE COPS"); return nextStep(); }
+      if (st.lose) { if (inCar !== mis.car) txt = "Get back in the <b>McLaren</b>."; else if (!wanted) { flash("YOU LOST THEM"); return nextStep(); } }
+      if (st.thugs) { updateThugs(dt); const left = thugs.filter((t) => t.alive).length; txt = st.text + ` <i>${left} left</i>`; if (!left) return nextStep(); }
+      if (st.plane && inPlane) { if (wp && wp.mis) setWaypoint(null); return nextStep(); }
+      if (st.rings) {
+        if (!inPlane) txt = "Get back in the <b>plane</b>.";
+        else { txt = st.text + ` <i>${mis.ringI}/${rings.length}</i>`; rings.forEach((r) => { r.rotation.z += dt * 0.6; });
+          const r = rings[mis.ringI]; if (r && inPlane.pos.distanceTo(r.position) < 12.5) { mis.ringI++; tone([880, 1175], 0.06, 0.05); flash("RING " + mis.ringI + "/" + rings.length); r.visible = false; if (mis.ringI >= rings.length) { rings.forEach((q) => scene.remove(q)); rings.length = 0; return nextStep(); } showRings(); } }
+      }
+      if (st.land) { if (inPlane && inPlane.onGround && inPlane.speed < 2 && inAirport(inPlane.pos.x, inPlane.pos.z)) { if (wp && wp.mis) setWaypoint(null); return nextStep(); } if (!inPlane) txt = "Get back in the <b>plane</b>."; }
+      setObj(txt, st.time != null ? mis.timer : null);
     }
     function pickupCine(key) { if (key === "rifle" && !sceneSeen("rifle")) { playScene("rifle"); return; } startCine("pickup", 2.2); titleEl.textContent = key === "revolver" ? ".357 MAGNUM" : key === "rifle" ? "RANGER RIFLE" : "GRENADES"; subEl.textContent = "ACQUIRED"; }
     function cineCamera(dt) {
@@ -3059,9 +3266,15 @@
         const courierCard = cj
           ? `<div class="gph-job ready"><span class="gph-inm">Courier: deliver to ${escP(cj.to)}<small>${Math.max(0, Math.ceil(wp && wp.timer != null ? wp.timer : 0))}s left · follow the purple route</small></span><button class="gph-pay" data-nav data-cour="quit">Quit</button></div>`
           : `<div class="gph-job"><span class="gph-inm">Courier run<small>Get a package across town before the timer runs out. Pays more for longer trips.${pset.courierRuns ? " Done: " + pset.courierRuns + (best ? " · best tip " + money(best) : "") : ""}</small></span><button class="gph-pay" data-nav data-cour="go">Start</button></div>`;
-        show("jobs", bar("Jobs") + `<div class="gph-sec">Repeatable</div>` + courierCard + `<div class="gph-sec">One-time</div>` + JOBS.map((j) => { const claimed = !!pset.jobs[j.id], ok = j.done();
+        const storyCards = MISSIONS.map((m) => { const done = misDone(m.id), open = misOpen(m), act = mis && mis.m === m, c = CONTACT[m.who];
+          return `<div class="gph-job ${act ? "ready" : done ? "claimed" : ""}"><span class="gph-inm"><span style="color:${c.css}">\u25CF</span> ${escP(m.name)}<small>${act ? "In progress" : done ? "Passed · replay for half pay" : open ? "From " + m.who + " · " + money(m.pay) : "Locked · finish " + escP((MISSIONS.find((q) => q.id === m.needs) || {}).name || "") + " first"}</small></span>${act ? `<button class="gph-pay" data-nav data-mis="quit">Quit</button>` : open ? `<button class="gph-pay" data-nav data-mis="gps:${m.id}">GPS</button>` : done && !mis ? `<button class="gph-pay" data-nav data-mis="play:${m.id}">Replay</button>` : ""}</div>`; }).join("");
+        show("jobs", bar("Jobs") + `<div class="gph-sec">Story missions</div>` + storyCards + `<div class="gph-sec">Repeatable</div>` + courierCard + `<div class="gph-sec">One-time</div>` + JOBS.map((j) => { const claimed = !!pset.jobs[j.id], ok = j.done();
           return `<div class="gph-job ${claimed ? "claimed" : ok ? "ready" : ""}"><span class="gph-inm">${escP(j.name)}<small>${claimed ? "Paid" : ok ? "Done! Collect your pay." : escP(j.tip)}</small></span>${claimed ? `<span class="gph-pay done">✓</span>` : ok ? `<button class="gph-pay" data-nav data-job="${j.id}">${money(j.pay)}</button>` : `<span class="gph-pay off">${money(j.pay)}</span>`}</div>`; }).join(""));
         gphScreen.querySelectorAll("[data-job]").forEach((b) => b.onclick = () => { const j = JOBS.find((x) => x.id === b.dataset.job); if (!j || pset.jobs[j.id]) return; pset.jobs[j.id] = 1; setCash(ps.cash + j.pay, "Job · " + j.name); addMsg("Dispatch", "Nice work on \"" + j.name + "\". " + money(j.pay) + " sent to your account."); phoneApp("jobs"); });
+        gphScreen.querySelectorAll("[data-mis]").forEach((b) => b.onclick = () => { const [a, id] = b.dataset.mis.split(":"), m = MISSIONS.find((q) => q.id === id);
+          if (a === "quit") { failMission("You quit."); phoneApp("jobs"); return; }
+          if (a === "gps" && m) { setWaypoint(m.at[0], m.at[1], m.name); togglePhone(false); return; }
+          if (a === "play" && m) { togglePhone(false); startMission(m, true); } });
         const cbtn = gphScreen.querySelector("[data-cour]");
         if (cbtn) cbtn.onclick = () => { if (cbtn.dataset.cour === "go") startCourier(); else endCourier(false, "You dropped the package. No pay."); phoneApp("jobs"); };
         return;
@@ -3088,7 +3301,7 @@
           `<button class="gph-item" data-nav data-set="cheats"><span class="gph-inm">Cheats<small>God mode, infinite ammo and more</small></span><span class="gph-chev">›</span></button>` +
           `<div class="gph-sec">Ringtone</div><div class="gph-seg wrap">${Object.keys(RINGS).map((r) => `<button data-nav data-ring="${r}" class="${pset.ringtone === r ? "on" : ""}">${r[0].toUpperCase() + r.slice(1)}</button>`).join("")}</div>` +
           `<div class="gph-sec">Wallpaper</div><div class="gph-walls">${WALLS.map((w, i) => `<button class="gph-wl ${i === pset.wall ? "on" : ""}" data-nav data-wall="${i}" style="background:${w.bg}" aria-label="${w.n}"><span>${w.n}</span></button>`).join("")}</div>` +
-          `<div class="gph-sec">Cutscenes</div>${SCENE_ORDER.map((id) => `<button class="gph-item" data-nav data-scene="${id}"><span class="gph-inm">${SCENES[id].name}<small>${sceneSeen(id) ? "Watch again" : "Not seen yet · watch now"}</small></span><span class="gph-chev">\u25B6</span></button>`).join("")}` +
+          `<div class="gph-sec">Cutscenes</div>${SCENE_ORDER.concat(MISSIONS.flatMap((m) => [m.id + "a", m.id + "b"]).filter(sceneSeen)).map((id) => `<button class="gph-item" data-nav data-scene="${id}"><span class="gph-inm">${SCENES[id].name}${/^m\d[ab]$/.test(id) ? (id.endsWith("a") ? " · start" : " · ending") : ""}<small>${sceneSeen(id) ? "Watch again" : "Not seen yet · watch now"}</small></span><span class="gph-chev">\u25B6</span></button>`).join("")}` +
           `<div class="gph-sec">Credits</div><div class="gph-credits">${CREDITS.map((c) => `<p><b>${escP(c[0])}</b> by ${escP(c[1])}<small>${escP(c[2])}</small></p>`).join("")}</div>`, true);
         gphScreen.querySelector('[data-set="gfx"]').onclick = () => { setQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length]); phoneApp("settings"); };
         gphScreen.querySelector('[data-set="cheats"]').onclick = () => phoneApp("cheats");
@@ -3230,6 +3443,7 @@
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
       if (fireHeld && equipped === "rifle" && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + 110; fire(); }   // hold to keep firing
       if (!dead) { updateLoot(dt); updateHome(); sceneTriggers(); }
+      updateMission(dt);
 
       // ---- driving vs on-foot ----
       if (dead) {
@@ -3433,12 +3647,13 @@
     loadVehicles();
     buildAirport();
     loadProps();
+    initMissions();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; if (home.rect) mapRects.push(home.rect); return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },

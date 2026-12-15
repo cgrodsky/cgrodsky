@@ -6435,4 +6435,22 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gta-line.on { opacity: 1; }
 .gta-line b { margin-right: 6px; font-weight: 800; }
 @media (max-width: 640px) { .gta-line { font-size: 13px; bottom: 2%; } }
-.gta.in-cine .gta-hud, .gta.in-cine .gta-tl, .gta.in-cine .gta-weapon, .gta.in-cine .gta-btns, .gta.in-cine .gta-stick, .gta.in-cine .gta-carhint, .gta.in-cine .gta-flash, .gta.in-cine .gta-flt, .gta.in-cine .gta-dash, .gta.in-cine .gta-wpd { visibility: hidden; }
+.gta.in-cine .gta-hud, .gta.in-cine .gta-tl, .gta.in-cine .gta-weapon, .gta.in-cine .gta-btns, .gta.in-cine .gta-stick, .gta.in-cine .gta-carhint, .gta.in-cine .gta-flash, .gta.in-cine .gta-flt, .gta.in-cine .gta-dash, .gta.in-cine .gta-wpd, .gta.in-cine .gta-obj, .gta.in-cine .gta-action { visibility: hidden; }
+/* story missions: objective bar + passed/failed banner */
+.gta-obj { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 12px; max-width: min(92%, 560px); padding: 8px 16px; border-radius: 12px; background: rgba(8,10,20,.72); color: #f1f5f9; font: 600 15px/1.3 system-ui; text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.gta-obj[hidden] { display: none; }
+.gta-obj b { color: #fbbf24; }
+.gta-obj i { color: #94a3b8; font-style: normal; margin-left: 4px; }
+.gta-obj > b { font: 800 18px ui-monospace, monospace; color: #fff; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.2); }
+.gta-obj > b.low { color: #f87171; animation: gtaObjBlink .6s steps(2) infinite; }
+@keyframes gtaObjBlink { 50% { opacity: .35; } }
+.gta-mres { position: absolute; left: 0; right: 0; top: 30%; z-index: 8; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; background: linear-gradient(90deg, transparent, rgba(0,0,0,.7) 20%, rgba(0,0,0,.7) 80%, transparent); pointer-events: none; animation: gtaMres .5s ease-out; }
+.gta-mres[hidden] { display: none; }
+.gta-mres b { font: 800 46px Impact, system-ui; letter-spacing: 2px; text-shadow: 0 3px 12px rgba(0,0,0,.8); }
+.gta-mres.pass b { color: #fbbf24; }
+.gta-mres.fail b { color: #ef4444; }
+.gta-mres span { color: #fff; font: 700 18px system-ui; }
+.gta-mres em { color: #cbd5e1; font: 600 16px system-ui; font-style: normal; }
+.gta-mres.pass em { color: #4ade80; font-size: 22px; }
+@keyframes gtaMres { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) { .gta-mres b { font-size: 34px; } .gta-obj { font-size: 13px; } }
