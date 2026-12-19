@@ -544,11 +544,13 @@
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
       safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" },
-      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
+      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
-      ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+      ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
+      body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
+      library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
     function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
@@ -668,6 +670,10 @@
       box(2.6, 0.9, 1.5, -5.5, 0.45, 1.3, 0x6b4f35, { rough: 0.6 }); solid(-5.5, 1.3, 1.5, 0.9, 1.5);                 // coffee table (the projector sits on it)
       box(2.2, 2.1, 1.3, 2, 1.05, 6.6, 0xe7e5e4, { rough: 0.5 }); box(2.3, 0.12, 1.4, 2, 2.15, 6.6, 0x57534e, { rough: 0.4 }); solid(2, 6.6, 1.3, 0.9, 2);   // little counter for the to-do list
       solid(-0.5, 6.7, 1.1, 0.9, 4);                                                                                 // fridge spot
+      { const sh = new T.Group(); sh.position.set(-10.2, 0, 1.4); sh.rotation.y = Math.PI / 2; g.add(sh); box(3, 4.2, 0.7, 0, 2.1, -0.1, 0x6b4f35, { parent: sh });     // bookshelf with your 5 books
+        [0.9, 2.2, 3.5].forEach((y) => box(2.7, 0.1, 0.6, 0, y - 0.45, 0.05, 0x8a6a4a, { parent: sh }));
+        [0x1e3a8a, 0x7c3aed, 0x15803d, 0x991b1b, 0xd97706].forEach((c, i) => { const b = box(0.32, 1 - (i % 2) * 0.12, 0.5, -0.9 + i * 0.36, 1.0 + 0.5, 0.1, c, { parent: sh }); b.position.y = 0.5 + b.geometry.parameters.height / 2 + 0.03; if (i === 4) b.rotation.z = 0.25; });
+        solid(-10.2, 1.4, 0.6, 1.6, 4); }
       { const rug = new T.Mesh(new T.PlaneGeometry(7, 5), new T.MeshLambertMaterial({ color: 0xc2410c })); rug.rotation.x = -Math.PI / 2; rug.position.set(-5.5, 0.06, -1.5); g.add(rug); }
       box(7, 1.2, 2.4, -5.5, 0.6, 4.6, 0x2563eb, { rough: 0.9 }); box(7, 1.7, 0.7, -5.5, 1.5, 5.75, 0x1d4ed8, { rough: 0.9 }); solid(-5.5, 4.9, 4, 1.8, 2);
       box(5.6, 1.1, 8, 6.4, 0.55, 2.9, 0xe5e7eb, { rough: 0.9 }); box(5.6, 0.3, 6.2, 6.4, 1.2, 2.2, 0xf97316, { rough: 0.9 });   // bed with a blanket
@@ -704,6 +710,7 @@
       props.push({ kind: "fridge", x: HOME.x - 0.5, z: HOME.z + 6.7, yaw: Math.PI });
       props.push({ kind: "movie", x: HOME.x - 5.5, z: HOME.z + 1.3, yaw: 0 });
       props.push({ kind: "todo", x: HOME.x + 2, z: HOME.z + 6.6, yaw: Math.PI });
+      props.push({ kind: "shelf", x: HOME.x - 10.2, z: HOME.z + 1.4, yaw: Math.PI / 2 });
     }
     function updateHome() {
       const inside = !inCar && !inPlane && Math.abs(player.pos.x - HOME.x) < HOME.hw && Math.abs(player.pos.z - HOME.z) < HOME.hd;
@@ -753,14 +760,14 @@
     // ==================== new places and people (models: credits in the phone's Settings) ====================
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
-    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
-      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"]];
-    function todoDone(k) { if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
+    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
+      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"]];
+    function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
     let voices = [];
     function loadVoices() { try { voices = (window.speechSynthesis && speechSynthesis.getVoices() || []).filter((v) => /^en/i.test(v.lang)); } catch (_) {} }
     try { if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; } } catch (_) {}
-    const VOICE = { Sam: [1.75, 1.08, 0], Mom: [1.2, 0.95, 1], Kira: [1.35, 1.06, 2], Dex: [0.75, 1.0, 3], Tower: [0.9, 1.12, 4], Security: [0.7, 1.0, 5], You: [1.0, 1.02, 6] };
+    const VOICE = { Riley: [1.15, 1.0, 9], Person: [1.0, 1.0, 10], Narrator: [1.0, 0.95, 8], Sam: [1.75, 1.08, 0], Mom: [1.2, 0.95, 1], Kira: [1.35, 1.06, 2], Dex: [0.75, 1.0, 3], Tower: [0.9, 1.12, 4], Security: [0.7, 1.0, 5], You: [1.0, 1.02, 6] };
     function speak(text, who) {
       try { if (!window.speechSynthesis || pset.voice === false || !pset.sound) return; const V = VOICE[who] || [1, 1, 7];
         const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "")); u.pitch = V[0]; u.rate = V[1]; u.volume = 0.9;
@@ -785,7 +792,7 @@
     function wground(x, z, w, d, col) { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); scene.add(m); dual(m, new T.MeshStandardMaterial({ color: col, roughness: 1 })); m.receiveShadow = true; return m; }
     const wsolid = (x, z, hw, hd, h) => buildings.push({ x, z, hw, hd, h: h || 6 });
     const PARK = [44, -44], WHEEL = [88, -88], BANK = [-88, 88], STATIONS = [{ x: 88, z: 128, name: "NORTH STATION" }, { x: -88, z: -128, name: "SOUTH STATION" }];
-    const world = { ferris: null, bankRoof: null, metroCars: [] };
+    const world = { ferris: null, bankRoof: null, metroCars: [], halls: [] };
     function buildWorld() {
       // ---- Harbor Park: grass, paths, a fountain, benches and maple trees
       { const [px, pz] = PARK; wground(px, pz, 32, 32, 0x4d7c2f); wground(px, pz, 32, 3.2, 0xd6cfc4).position.y = 0.04; wground(px, pz, 3.2, 32, 0xd6cfc4).position.y = 0.045;
@@ -851,13 +858,12 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid();
+      makeKid(); makeMate(); buildLibrary(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
     function makeKid() {
-      const g = makePed(0x06b6d4); g.scale.setScalar(0.6);
-      const hair = new T.Mesh(new T.BoxGeometry(0.78, 0.26, 0.78), new T.MeshLambertMaterial({ color: 0x3b2314 })); hair.position.set(0, 3.92, -0.02); g.add(hair);
+      const g = makePed(0x06b6d4, CONTACT.Sam.look); g.scale.setScalar(0.6);
       const pack = new T.Mesh(new T.BoxGeometry(0.8, 0.9, 0.35), new T.MeshLambertMaterial({ color: 0xf59e0b })); pack.position.set(0, 2.5, -0.45); g.add(pack);
       scene.add(g); shadowify(g, true, false); kid.g = g; kid.prop = { kind: "kid", x: kid.x, z: kid.z, yaw: 0 }; props.push(kid.prop);
     }
@@ -962,11 +968,282 @@
       if (metro.moved) { titleEl.textContent = metro.to.name; subEl.textContent = "WELCOME"; }
     }
     function endMetro() { fadeEl.classList.remove("on"); if (metro) { STATIONS.forEach((st, j) => { const c = world.metroCars[j]; if (c) c.position.x = st.x; }); if (!metro.moved) { player.pos.set(metro.to.x + 3, 0, metro.to.z); } } metro = null; }
+
+    // ==================== books: the Harbor County Library (100 books) and the shelf at home (5 books) ====================
+    const ALLBOOKS = (window.GTA_BOOKS || []).concat(window.GTA_BOOKS_MORE || []);
+    const HOMEBOOKS = ALLBOOKS.slice(0, 4).concat(ALLBOOKS.slice(4, 5));
+    const ENDS = { best: "\u2B50 BEST ENDING", good: "\u{1F44D} GOOD ENDING", funny: "\u{1F602} FUNNY ENDING", bad: "\u{1F480} BAD ENDING" };
+    const bookUI = { open: false, src: "library", view: "grid", book: null, page: null, hist: [], genre: "All", q: "" };
+    const bookEl = document.createElement("div"); bookEl.className = "gta-book"; bookEl.hidden = true; host.appendChild(bookEl);
+    bookEl.addEventListener("keydown", (e) => { if (e.target && e.target.classList && e.target.classList.contains("gb-q") && e.key !== "Escape") return; bookKey(e.key); e.preventDefault(); e.stopPropagation(); });
+    const coverCache = {};
+    function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+    function coverURL(b) {
+      if (coverCache[b.id]) return coverCache[b.id];
+      const c = document.createElement("canvas"); c.width = 240; c.height = 360; const x = c.getContext("2d"), W = 240, H = 360; let seed = hashStr(b.id); const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822519) >>> 0) % 10000) / 10000;
+      const g = x.createLinearGradient(0, 0, W * 0.4, H); g.addColorStop(0, b.color || "#1e3a8a"); g.addColorStop(1, shade(b.color || "#1e3a8a", -0.45)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.save(); x.globalAlpha = 0.35; x.strokeStyle = x.fillStyle = b.color2 || "#fbbf24"; x.lineWidth = 3;
+      const m = b.motif || "dots";
+      if (m === "waves") for (let y = 130; y < H; y += 22) { x.beginPath(); for (let i = 0; i <= W; i += 8) x.lineTo(i, y + Math.sin(i / 22 + y) * 7); x.stroke(); }
+      else if (m === "stars") for (let i = 0; i < 40; i++) { const sx = rnd() * W, sy = rnd() * H, r = 1 + rnd() * 3; x.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, rr = k % 2 ? r : r * 2.4; x.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } x.fill(); }
+      else if (m === "grid") { for (let i = 0; i < W; i += 24) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); } for (let i = 0; i < H; i += 24) { x.beginPath(); x.moveTo(0, i); x.lineTo(W, i); x.stroke(); } }
+      else if (m === "rays") { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; x.beginPath(); x.moveTo(W / 2, H * 0.58); x.lineTo(W / 2 + Math.cos(a) * 400, H * 0.58 + Math.sin(a) * 400); x.lineWidth = 9; x.stroke(); } }
+      else if (m === "stripes") { x.lineWidth = 14; for (let i = -H; i < W + H; i += 34) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); } }
+      else for (let i = 12; i < W; i += 26) for (let j = 12; j < H; j += 26) { x.beginPath(); x.arc(i, j, 4, 0, 7); x.fill(); }
+      x.restore();
+      x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(0, 0, 10, H); x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(10, 0, 2, H);
+      x.beginPath(); x.arc(W / 2, H * 0.58, 62, 0, 7); x.fillStyle = "rgba(255,255,255,.16)"; x.fill();
+      x.font = "84px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(b.emoji || "\u{1F4D6}", W / 2, H * 0.59);
+      x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, 18, W, 92);
+      x.fillStyle = "#fff"; x.font = "800 23px Georgia, serif"; const lines = wrapText(x, b.title.toUpperCase(), W - 34).slice(0, 3); lines.forEach((l, i) => x.fillText(l, W / 2 + 4, 64 - (lines.length - 1) * 13 + i * 26));
+      x.fillStyle = b.color2 || "#fbbf24"; x.font = "600 14px system-ui"; x.fillText(b.author || "", W / 2 + 4, H - 26);
+      return (coverCache[b.id] = c.toDataURL("image/jpeg", 0.82));
+    }
+    function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 + k)))); return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")"; }
+    function wrapText(x, t, w) { const out = []; let line = ""; t.split(" ").forEach((wd) => { const tst = line ? line + " " + wd : wd; if (x.measureText(tst).width > w && line) { out.push(line); line = wd; } else line = tst; }); if (line) out.push(line); return out; }
+    function bookState(b) { const st = pset.books || (pset.books = {}); return st[b.id] || (st[b.id] = { p: null, h: [], ends: {} }); }
+    function openBooks(src) { if (phoneOpen) togglePhone(false); bookUI.open = true; bookUI.src = src; bookUI.view = "grid"; bookEl.hidden = false; host.classList.add("shop-open"); keys.w = keys.a = keys.s = keys.d = false; renderBooks(); tone([520, 780], 0.05, 0.03); }
+    function closeBooks() { bookUI.open = false; bookEl.hidden = true; host.classList.remove("shop-open"); hush(); last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
+    function bookBack() { hush(); if (bookUI.view === "read") { bookUI.view = "book"; renderBooks(); } else if (bookUI.view === "book") { bookUI.view = "grid"; renderBooks(); } else closeBooks(); }
+    function bookKey(k) {
+      if (k === "Escape" || k === "Backspace") return bookBack(); if (k === "e" && bookUI.view === "grid") return closeBooks();
+      if (bookUI.view === "read") { const pg = bookUI.book.pages[bookUI.page]; if ((k === "ArrowRight" || k === "Enter" || k === " ") && pg.next) turnPage(pg.next); else if (/^[1-4]$/.test(k) && pg.choices && pg.choices[+k - 1]) turnPage(pg.choices[+k - 1][1]); else if (k === "ArrowLeft") pageBack(); }
+    }
+    function startBook(b, fresh) { const st = bookState(b); if (fresh || !st.p || !b.pages[st.p]) { st.p = b.start; st.h = []; } bookUI.book = b; bookUI.page = st.p; bookUI.view = "read"; saveP(); renderBooks(); }
+    function turnPage(id) { const b = bookUI.book, st = bookState(b); if (!b.pages[id]) return; st.h.push(bookUI.page); st.p = id; bookUI.page = id; hush(); tone([1500], 0.02, 0.02);
+      const pg = b.pages[id]; if (pg.end) { st.ends[pg.end] = 1; pdone("book"); } saveP(); renderBooks(); }
+    function pageBack() { const st = bookState(bookUI.book); if (!st.h.length) return; bookUI.page = st.p = st.h.pop(); hush(); saveP(); renderBooks(); }
+    function renderBooks() {
+      const list = bookUI.src === "shelf" ? HOMEBOOKS : ALLBOOKS, src = bookUI.src === "shelf" ? "Your bookshelf" : "Harbor County Library";
+      const top = (title, sub) => `<div class="gb-top"><button class="gb-back" data-b="back" aria-label="Back">\u2039</button><div><b>${escP(title)}</b><small>${escP(sub)}</small></div><button class="gb-x" data-b="close" aria-label="Close">\u2715</button></div>`;
+      let html = "";
+      if (bookUI.view === "grid") {
+        const genres = ["All"].concat([...new Set(list.map((b) => b.genre || "Big reads"))]);
+        const q = bookUI.q.toLowerCase(), shown = list.filter((b) => (bookUI.genre === "All" || (b.genre || "Big reads") === bookUI.genre) && (!q || (b.title + " " + b.author).toLowerCase().includes(q)));
+        html = top(src, list.length + " books \u00b7 free to read") +
+          (list.length > 8 ? `<div class="gb-tools"><input class="gb-q" type="search" placeholder="Search books" value="${escP(bookUI.q)}"><div class="gb-chips">${genres.map((g) => `<button class="gb-chip ${g === bookUI.genre ? "on" : ""}" data-g="${escP(g)}">${escP(g)}</button>`).join("")}</div></div>` : "") +
+          `<div class="gb-grid">${shown.map((b) => { const st = (pset.books || {})[b.id], n = Object.keys(b.pages).length, done = st && Object.keys(st.ends || {}).length; return `<button class="gb-cv" data-id="${escP(b.id)}"><img alt="" src="${coverURL(b)}"><span>${escP(b.title)}</span><small>${n} pages${done ? " \u00b7 \u2714 read" : st && st.p ? " \u00b7 reading" : ""}</small></button>`; }).join("") || `<p class="gb-none">No books match.</p>`}</div>`;
+      } else if (bookUI.view === "book") {
+        const b = bookUI.book, st = bookState(b), n = Object.keys(b.pages).length, ends = Object.keys(st.ends || {}), all = [...new Set(Object.values(b.pages).filter((p) => p.end).map((p) => p.end))];
+        html = top(b.title, b.author) + `<div class="gb-detail"><img alt="" src="${coverURL(b)}"><div><h3>${escP(b.title)}</h3><p class="gb-by">by ${escP(b.author)}${b.genre ? " \u00b7 " + escP(b.genre) : ""} \u00b7 ${n} pages</p><p>${escP(b.blurb || "")}</p>
+          <p class="gb-ends">Endings found: ${ends.length} of ${all.length} ${ends.map((e) => `<i>${ENDS[e] || e}</i>`).join(" ")}</p>
+          <div class="gb-acts">${st.p && st.p !== b.start && !(b.pages[st.p] || {}).end ? `<button class="gb-go" data-b="cont">Keep reading</button><button class="gb-go alt" data-b="fresh">Start over</button>` : `<button class="gb-go" data-b="fresh">Read it</button>`}</div></div></div>`;
+      } else {
+        const b = bookUI.book, pg = b.pages[bookUI.page], st = bookState(b), num = st.h.length + 1;
+        html = top(b.title, "Page " + num) + `<div class="gb-page">${String(pg.text).split("\n\n").map((t) => `<p>${escP(t)}</p>`).join("")}</div><div class="gb-nav">` +
+          (pg.end ? `<div class="gb-end ${escP(pg.end)}">${ENDS[pg.end] || "THE END"}</div><button class="gb-go" data-b="fresh">Read again (try another path)</button><button class="gb-go alt" data-b="shelf">Pick another book</button>`
+            : pg.choices ? `<div class="gb-ch">What do you do?</div>` + pg.choices.map((c, i) => `<button class="gb-choice" data-to="${escP(c[1])}"><kbd>${i + 1}</kbd>${escP(c[0])}</button>`).join("")
+            : `<button class="gb-go" data-to="${escP(pg.next)}">Next page \u203A</button>`) +
+          `<div class="gb-row">${st.h.length ? `<button class="gb-mini" data-b="prev">\u2039 Previous page</button>` : "<span></span>"}<button class="gb-mini" data-b="aloud">\u{1F50A} Read it to me</button></div></div>`;
+      }
+      bookEl.innerHTML = `<div class="gb-card ${bookUI.view}">${html}</div>`;
+      bookEl.querySelectorAll("[data-b]").forEach((el) => el.onclick = () => { const a = el.dataset.b;
+        if (a === "close") closeBooks(); else if (a === "back") bookBack(); else if (a === "cont") startBook(bookUI.book, false); else if (a === "fresh") startBook(bookUI.book, true);
+        else if (a === "shelf") { bookUI.view = "grid"; renderBooks(); } else if (a === "prev") pageBack(); else if (a === "aloud") speak(bookUI.book.pages[bookUI.page].text.replace(/\n+/g, " "), "Narrator"); });
+      bookEl.querySelectorAll("[data-to]").forEach((el) => el.onclick = () => turnPage(el.dataset.to));
+      bookEl.querySelectorAll("[data-id]").forEach((el) => el.onclick = () => { bookUI.book = ALLBOOKS.find((b) => b.id === el.dataset.id); bookUI.view = "book"; renderBooks(); });
+      bookEl.querySelectorAll("[data-g]").forEach((el) => el.onclick = () => { bookUI.genre = el.dataset.g; renderBooks(); });
+      const qi = bookEl.querySelector(".gb-q"); if (qi) { qi.oninput = () => { bookUI.q = qi.value; const pos = qi.selectionStart; renderBooks(); const n = bookEl.querySelector(".gb-q"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} }; qi.onkeydown = (e) => e.stopPropagation(); }
+      const pgEl = bookEl.querySelector(".gb-page"); if (pgEl) pgEl.scrollTop = 0;
+    }
+    function buildLibrary() {
+      const bx = -132, bz = -88, W = 26, D = 20, H = 11, g = new T.Group(); g.position.set(bx, 0, bz); scene.add(g);
+      wground(bx, bz, W, D, 0x9a7b5b).position.y = 0.05; const C = 0xc9b8a0;
+      wbox(g, W, H, 0.6, 0, H / 2, D / 2, C); wbox(g, 0.6, H, D, -W / 2, H / 2, 0, C); wbox(g, 0.6, H, D, W / 2, H / 2, 0, C);
+      wbox(g, 8, H, 0.6, -9, H / 2, -D / 2, C); wbox(g, 8, H, 0.6, 9, H / 2, -D / 2, C); wbox(g, 10, 3.2, 0.6, 0, H - 1.6, -D / 2, C);
+      wbox(g, W + 1.2, 1.2, 1.2, 0, H + 0.2, -D / 2 - 1.6, 0xf5f5f4);
+      [-4.5, -1.5, 1.5, 4.5].forEach((cx) => wbox(g, 1, 1, 1, cx, H / 2, -D / 2 - 1.4, 0xf5f5f4, { geo: new T.CylinderGeometry(0.5, 0.6, H, 12) }));
+      const roof = wbox(g, W + 1.6, 0.8, D + 3.6, 0, H + 0.4, -1, 0x7c2d12); world.halls.push({ roof, rect: { x: bx, z: bz, hw: W / 2, hd: D / 2 } });
+      const sign = new T.Mesh(new T.PlaneGeometry(11, 1.4), glowMat(0xffffff, 1.2, { map: signTex("HARBOR COUNTY LIBRARY", "#14532d", "#fef3c7", 640, 80) })); sign.position.set(0, H - 1.5, -D / 2 - 0.32); sign.rotation.y = Math.PI; g.add(sign);
+      // shelves full of books
+      const shelfAt = [[-8, 0, 0], [-8, 5, 0], [8, 0, 0], [8, 5, 0], [0, 8.6, 0]], spines = [], cols = [0x1e3a8a, 0x7c3aed, 0x15803d, 0x991b1b, 0xd97706, 0x0e7490, 0xbe185d, 0x374151, 0xca8a04];
+      shelfAt.forEach(([sx, sz], i) => { const w = i === 4 ? 14 : 8; wbox(g, w, 5, 1, sx, 2.5, sz, 0x5b3a1e); [0.25, 1.5, 2.75, 4].forEach((y) => wbox(g, w - 0.2, 0.12, 1.1, sx, y, sz, 0x7c4a26));
+        [0.3, 1.55, 2.8].forEach((y) => { for (let k = -w / 2 + 0.4; k < w / 2 - 0.3; k += 0.3 + ((k * 7) % 3) * 0.04) for (const side of [-1, 1]) { if (i === 4 && side > 0) continue; spines.push([sx + k, y + 0.5, sz + side * 0.28, 0.5 + ((k * 13) % 4) * 0.12]); } });
+        wsolid(bx + sx, bz + sz, w / 2 + 0.2, 0.7, 5); });
+      { const im = new T.InstancedMesh(new T.BoxGeometry(0.24, 1, 0.5), new T.MeshLambertMaterial(), spines.length), m = new T.Matrix4(), col = new T.Color();
+        spines.forEach(([x, y, z, h], i) => { m.makeScale(1, h * 1.6, 1); m.setPosition(x, 0.31 + y - 0.5 + h * 0.8, z); im.setMatrixAt(i, m); im.setColorAt(i, col.setHex(cols[i % cols.length])); }); g.add(im); }
+      wbox(g, 5, 1.2, 1.6, 6.5, 0.6, -5, 0x78350f, { rough: 0.5 }); wbox(g, 5.2, 0.1, 1.8, 6.5, 1.25, -5, 0xd6d3d1); wsolid(bx + 6.5, bz - 5, 2.7, 1, 2);   // front desk
+      { const lib = makePed(0x0f766e); lib.position.set(6.5, 0, -3.4); lib.rotation.y = Math.PI; g.add(lib); const bun = new T.Mesh(new T.SphereGeometry(0.3, 10, 8), new T.MeshLambertMaterial({ color: 0x9ca3af })); bun.position.set(0, 4, -0.25); lib.add(bun); }
+      shadowify(g);
+      wsolid(bx, bz + D / 2, W / 2, 0.8, H); wsolid(bx - W / 2, bz, 0.8, D / 2, H); wsolid(bx + W / 2, bz, 0.8, D / 2, H); wsolid(bx - 9, bz - D / 2, 4.3, 0.8, H); wsolid(bx + 9, bz - D / 2, 4.3, 0.8, H);
+      props.push({ kind: "library", x: bx + 6.5, z: bz - 5, yaw: Math.PI });
+    }
+
+    // ==================== GAS & GO: pumps that burn and blow up, and FIX & FRESH auto body (repair, then paint) ====================
+    const GAS = [-132, 132], gas = { pumps: [], bay: { x: -123, z: 141, hw: 4.2, hd: 4.5 }, inBay: false };
+    const PAINTS = [["Cherry", "#dc2626"], ["Ocean", "#2563eb"], ["Lime", "#65a30d"], ["Sunset", "#f97316"], ["Grape", "#7c3aed"], ["Snow", "#f8fafc"], ["Midnight", "#0f172a"], ["Gold", "#ca8a04"], ["Pink", "#ec4899"], ["Mint", "#2dd4bf"]];
+    function buildGas() {
+      const [gx, gz] = GAS; wground(gx, gz, 32, 32, 0x4b5563);
+      const g = new T.Group(); g.position.set(gx, 0, gz); scene.add(g);
+      // canopy
+      wbox(g, 22, 0.8, 11, 0, 7.4, -10, 0xf8fafc); wbox(g, 22.2, 0.6, 11.2, 0, 6.9, -10, 0xdc2626); [[-9, -13.5], [9, -13.5], [-9, -6.5], [9, -6.5]].forEach(([x, z]) => wbox(g, 0.5, 6.8, 0.5, x, 3.4, z, 0xe5e7eb));
+      { const sign = new T.Mesh(new T.PlaneGeometry(9, 1.2), glowMat(0xffffff, 1.3, { map: signTex("GAS & GO", "#dc2626", "#ffffff") })); sign.position.set(0, 7.4, -15.56); sign.rotation.y = Math.PI; g.add(sign); }
+      // store
+      wbox(g, 13, 6, 9, -8, 3, 10, 0xfef3c7); wbox(g, 13.4, 0.6, 9.4, -8, 6.3, 10, 0xdc2626); wbox(g, 8, 3, 0.2, -8, 2.2, 5.45, 0x7dd3fc, { rough: 0.1, metal: 0.3 });
+      { const sign = new T.Mesh(new T.PlaneGeometry(7, 1), glowMat(0xffffff, 1.2, { map: signTex("GAS & GO MART", "#991b1b", "#fef3c7") })); sign.position.set(-8, 5.2, 5.38); sign.rotation.y = Math.PI; g.add(sign); }
+      wsolid(gx - 8, gz + 10, 6.8, 4.8, 6);
+      // auto body garage: drive in and stop
+      const bx = gas.bay.x - gx, bz = gas.bay.z - gz;
+      wbox(g, 0.5, 7, 10, bx - 4.8, 3.5, bz, 0x9ca3af); wbox(g, 0.5, 7, 10, bx + 4.8, 3.5, bz, 0x9ca3af); wbox(g, 10, 7, 0.5, bx, 3.5, bz + 4.8, 0x9ca3af); wbox(g, 10.4, 0.5, 10.4, bx, 7.2, bz, 0x6b7280);
+      { const sign = new T.Mesh(new T.PlaneGeometry(9, 1.3), glowMat(0xffffff, 1.2, { map: signTex("FIX & FRESH", "#1d4ed8", "#fde047") })); sign.position.set(bx, 6.2, bz - 5.3); sign.rotation.y = Math.PI; g.add(sign); }
+      { const st = new T.Mesh(new T.PlaneGeometry(8.4, 8.4), new T.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.25 })); st.rotation.x = -Math.PI / 2; st.position.set(bx, 0.07, bz); g.add(st); }
+      wsolid(gas.bay.x - 4.8, gas.bay.z, 0.4, 5, 7); wsolid(gas.bay.x + 4.8, gas.bay.z, 0.4, 5, 7); wsolid(gas.bay.x, gas.bay.z + 4.8, 5, 0.4, 7);
+      shadowify(g);
+      // pumps
+      [-6, 0, 6].forEach((px) => { const x = gx + px, z = gz - 10, pg = new T.Group(); pg.position.set(x, 0, z); scene.add(pg);
+        wbox(pg, 3.6, 0.4, 2, 0, 0.2, 0, 0xd1d5db); wbox(pg, 1.3, 3.6, 0.9, 0, 2.2, 0, 0xdc2626); wbox(pg, 1, 0.9, 0.05, 0, 3, 0.47, 0x111827); wbox(pg, 1, 0.9, 0.05, 0, 3, -0.47, 0x111827);
+        { const d = new T.Mesh(new T.PlaneGeometry(0.8, 0.35), glowMat(0x22c55e, 1.5)); d.position.set(0, 3.1, 0.5); pg.add(d); } wbox(pg, 0.12, 1.6, 0.12, 0.75, 2, 0, 0x111827);
+        shadowify(pg); const b = { x, z, hw: 0.9, hd: 0.7, h: 4 }; buildings.push(b);
+        const fire = new T.Group(); fire.visible = false; pg.add(fire);
+        for (let i = 0; i < 5; i++) { const f = new T.Mesh(new T.ConeGeometry(0.5 + (i % 2) * 0.3, 2.4, 8), glowMat(i % 2 ? 0xffb02e : 0xff5a1f, 3, { transparent: true, opacity: 0.85, depthWrite: false })); f.position.set((i - 2) * 0.35, 4.4, ((i * 7) % 3 - 1) * 0.3); fire.add(f); }
+        const scorch = wbox(pg, 1.8, 0.5, 1.4, 0, 0.45, 0, 0x111111); scorch.visible = false;
+        gas.pumps.push({ x, z, g: pg, b, fire, scorch, hp: 3, state: "ok", t: 0 }); });
+    }
+    function ignitePump(q, delay) { if (!q || q.state !== "ok") return; q.state = "burning"; q.t = 3.5 + (delay || 0); q.fire.visible = true; tone([90, 70], 0.3, 0.05); if (!wanted) crime(1, "A gas pump is on fire!"); }
+    function shootPumps(origin, dir, range) {
+      gas.pumps.forEach((q) => { if (q.state !== "ok") return; const to = new T.Vector3(q.x - origin.x, 0, q.z - origin.z), d = to.length(); if (d > range) return; to.normalize(); if (to.dot(dir) > (d < 10 ? 0.93 : 0.985)) { q.hp--; tone([1800, 900], 0.03, 0.04); if (q.hp <= 0) ignitePump(q, 0); } });
+    }
+    function updateGas(dt) {
+      if (!gas.pumps.length) return;
+      gas.pumps.forEach((q) => {
+        if (q.state === "ok" && inCar && Math.abs(inCar.speed) > 5 && Math.hypot(inCar.pos.x - q.x, inCar.pos.z - q.z) < 3.8) ignitePump(q, 0);
+        if (q.state === "burning") { q.t -= dt; q.fire.children.forEach((f, i) => { f.scale.set(1, 0.8 + Math.sin(nowMs() / 60 + i * 2) * 0.3, 1); });
+          if (q.t <= 0) { q.state = "gone"; q.t = 120; q.fire.visible = false; q.g.children.forEach((c) => { if (c !== q.fire && c !== q.scorch) c.visible = false; }); q.scorch.visible = true;
+            const at = new T.Vector3(q.x, 2, q.z); explode(at); explode(at.clone().setY(5)); pdone("pump"); tone([60, 45], 0.6, 0.1);
+            const pd = Math.hypot(player.pos.x - q.x, player.pos.z - q.z); if (!inCar && pd < 9) setHealth(health - (9 - pd) * 9);
+            gas.pumps.forEach((o) => { if (o !== q && o.state === "ok" && Math.hypot(o.x - q.x, o.z - q.z) < 9) ignitePump(o, 0.4); }); } }
+        else if (q.state === "gone") { q.t -= dt; if (q.t <= 0) { q.state = "ok"; q.hp = 3; q.scorch.visible = false; q.g.children.forEach((c) => { if (c !== q.fire && c !== q.scorch) c.visible = true; }); } }
+      });
+      // drive into the FIX & FRESH bay and stop to open the menu
+      const b = gas.bay, inside = inCar && Math.abs(inCar.pos.x - b.x) < b.hw && Math.abs(inCar.pos.z - b.z) < b.hd;
+      if (!inside) gas.inBay = false;
+      else if (!gas.inBay && Math.abs(inCar.speed) < 1.5 && !cine.active && !shopOpen) { gas.inBay = true; openShop({ kind: "body", x: b.x, z: b.z, yaw: 0 }); }
+    }
+    function paintCar(v, hex) {
+      let best = null, bv = 0; const col = new T.Color(hex);
+      v.g.traverse((o) => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const m = o.material; if (!m.color || m.transparent || (m.opacity != null && m.opacity < 1)) return;
+        const hsl = {}; m.color.getHSL(hsl); if (hsl.l < 0.08 && !o.userData.painted) return;
+        o.geometry.computeBoundingBox(); const s = o.geometry.boundingBox.getSize(new T.Vector3()).multiply(o.getWorldScale(new T.Vector3())), vol = s.x * s.y * s.z; if (vol > bv) { bv = vol; best = o; } });
+      if (!best) return false; const key = best.material.color.getHex(); const fix = (m) => { const c = m.clone(); c.color.copy(col); return c; };
+      v.g.traverse((o) => { if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.color || o.material.color.getHex() !== key) return;
+        o.material = fix(o.material); if (o.userData.hiMat) o.userData.hiMat = fix(o.userData.hiMat); if (o.userData.lowMat) o.userData.lowMat = fix(o.userData.lowMat); o.userData.painted = true; });
+      v._paint = hex; return true;
+    }
+    function bodyDo(a) {
+      const v = inCar; if (!v) return closeShop(); carVel(v);
+      if (a === "fix") { const cost = Math.max(0, Math.round((100 - v.hp) * 6)); if (ps.cash < cost) return shopNote("Not enough cash.", true); setCash(ps.cash - cost, "FIX & FRESH repair"); v.hp = 100; tone([400, 600, 800], 0.08, 0.05); renderShop(); shopNote("All fixed! Now pick a color."); return; }
+      if (a.startsWith("paint:")) { if (v.hp < 100) return shopNote("Repair the car first.", true); if (ps.cash < 150) return shopNote("Painting costs $150.", true);
+        const c = PAINTS[+a.slice(6)]; if (!c || !paintCar(v, c[1])) return shopNote("Can't paint this one.", true);
+        setCash(ps.cash - 150, "FIX & FRESH paint"); pdone("paint"); tone([523, 784, 1047], 0.08, 0.05); closeShop(); flash("Fresh " + c[0] + " paint!" + (wanted ? " The cops lost you." : ""));
+        if (wanted) { wanted = 0; wantedT = 0; updateStars(); } }
+    }
+    // ==================== gold stars hidden around Harbor County ====================
+    const STARS_N = 20, stars = [];
+    function starCount() { return Object.keys(pset.gold || {}).length; }
+    function placeGold() {
+      const shape = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 0.45 : 1.1; i ? shape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : shape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      const geo = new T.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 }); geo.center();
+      const mat = new T.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.25 });
+      const spots = [[0, 20], [44, 44], [-66, -44], [110, 0], [-110, 66], [22, -100], [-22, 120], [88, 88], [-88, -66], [66, -120], [140, -20], [-140, 20], [0, -140], [30, 140], [-120, -140],
+        [HOME.x + 10, HOME.z + 12], [PARK[0] + 13, PARK[1] + 13], [WHEEL[0] - 13, WHEEL[1] + 13], [GAS[0] + 13, GAS[1] + 13], [-150 + 18, -88 + 12]];
+      spots.slice(0, STARS_N).forEach(([x, z], i) => { const at = openSpot(x, z) || [x, z]; const m = new T.Mesh(geo, mat); m.position.set(at[0], 2.2, at[1]); m.castShadow = true; scene.add(m);
+        const ring = new T.Mesh(new T.TorusGeometry(1.4, 0.06, 6, 24), glowMat(0xfde047, 2)); ring.rotation.x = Math.PI / 2; ring.position.set(at[0], 0.12, at[1]); scene.add(ring);
+        const got = !!(pset.gold && pset.gold[i]); m.visible = ring.visible = !got; stars.push({ i, x: at[0], z: at[1], m, ring, got }); });
+    }
+    function updateGold(dt) {
+      const t = nowMs() / 1000, px = inCar ? inCar.pos.x : player.pos.x, pz = inCar ? inCar.pos.z : player.pos.z;
+      stars.forEach((q) => { if (q.got) return; q.m.rotation.y = t * 2; q.m.position.y = 2.2 + Math.sin(t * 2 + q.i) * 0.3;
+        if (!inPlane && Math.hypot(px - q.x, pz - q.z) < (inCar ? 3.2 : 2.2)) { q.got = true; q.m.visible = q.ring.visible = false; (pset.gold || (pset.gold = {}))[q.i] = 1; saveP();
+          const n = starCount(), bonus = n === STARS_N ? 5000 : n % 5 === 0 ? 500 : 100; setCash(ps.cash + bonus, "Gold star"); tone([784, 988, 1319, 1568], 0.07, 0.05);
+          flash("\u2B50 GOLD STAR " + n + "/" + STARS_N + "  +" + money(bonus)); if (n === STARS_N) setTimeout(() => flash("\u{1F3C6} STAR COLLECTOR! You found them all!"), 1800); } });
+    }
+    // ==================== Mega FIZZ sugar rush ====================
+    let rushT = 0;
+    function sugarRush() { rushT = 25; pdone("mega"); host.classList.add("rush"); tone([523, 659, 784, 1047, 1319], 0.06, 0.05); flash("\u26A1 SUGAR RUSH! \u26A1"); }
+
+    // ==================== Riley, your partner ====================
+    const mate = { g: null, follow: false, x: HOME.x + 1, z: HOME.z + 4, yaw: Math.PI, phase: 0, wT: 0, tx: 0, tz: 0, rode: false, prop: null, lean: 0 };
+    function makeMate() { const g = makePed(0x9333ea, CONTACT.Riley.look); g.scale.setScalar(0.96); scene.add(g); shadowify(g, true, false); mate.g = g; mate.prop = { kind: "partner", x: mate.x, z: mate.z, yaw: 0 }; props.push(mate.prop); }
+    const RILEY_TALK = ["My boss tried to microwave fish at work. The whole office smells like the ocean now.", "I saw a seagull steal a whole hot dog on the pier. Respect, honestly.", "Sam made me a card. It says 'World's Okayest Parent'. I'm framing it.",
+      "I found a new taco place in Old Town. Date night, maybe?", "Somebody parked a McLaren across three spaces downtown. Wasn't you... right?", "I tried yoga today. The yoga won.", "Did you know there's a library with a hundred books? Sam wants to read them all.",
+      "I love you. Also, you left your socks on the couch again.", "The sunset from the Harbor Wheel is the best view in the whole county.", "Kira texted me. She says you still owe her a smoothie."];
+    function mateDo(a) {
+      closeShop();
+      if (a === "kiss") { startKiss(); }
+      else if (a === "follow") { if (mate.follow) { mate.follow = false; mate.rode = false; mate.x = HOME.x + 1; mate.z = HOME.z + 4; toast("messages", "Riley", "See you at home \u2764"); speak("See you at home!", "Riley"); } else { mate.follow = true; toast("messages", "Riley", "Let's go! I'll pick the music."); speak("Let's go! I'll pick the music.", "Riley"); } }
+      else if (a === "chat") { const t = RILEY_TALK[Math.floor(Math.random() * RILEY_TALK.length)]; sayLine("Riley", t); }
+      else if (a === "date") { mate.follow = true; sayLine("Riley", "Date night! Meet me at the Harbor Wheel."); wp = null; flash("\u{1F3A1} Head to the Harbor Wheel"); }
+    }
+    function updateMate(dt) {
+      if (!mate.g) return; const g = mate.g, inScene = cine.active && cine.mode === "scene" && cine.scene && cine.scene.id === "riley";
+      let spd = 0;
+      if (cine.active && cine.mode === "kiss") { spd = 0; }
+      else if (mate.follow) {
+        if (inCar || inPlane) { g.visible = false; mate.rode = true; mate.prop.x = mate.prop.z = 9999; return; }
+        if (mate.rode || Math.hypot(player.pos.x - mate.x, player.pos.z - mate.z) > 40) { mate.rode = false; for (const da of [2.2, -2.2, Math.PI, 1.4, -1.4]) { const x = player.pos.x + Math.sin(player.yaw + da) * 3, z = player.pos.z + Math.cos(player.yaw + da) * 3; if (!nearestBlocked(x, z)) { mate.x = x; mate.z = z; break; } } }
+        const d = Math.hypot(player.pos.x - mate.x, player.pos.z - mate.z), a = Math.atan2(player.pos.x - mate.x, player.pos.z - mate.z); mate.yaw = a;
+        if (d > 4 && !cine.active) { spd = Math.min(12, d * 2.2); const nx = mate.x + Math.sin(a) * spd * dt, nz = mate.z + Math.cos(a) * spd * dt;
+          if (!nearestBlocked(nx, nz)) { mate.x = nx; mate.z = nz; } else if (!nearestBlocked(nx, mate.z)) mate.x = nx; else if (!nearestBlocked(mate.x, nz)) mate.z = nz; else if (d > 12) mate.rode = true; }
+      } else if (!cine.active) {
+        mate.wT -= dt; if (mate.wT <= 0) { mate.wT = 4 + Math.random() * 6; mate.tx = HOME.x + 0.5 + (Math.random() * 2 - 1) * 1.5; mate.tz = HOME.z + 2 + (Math.random() * 2 - 1) * 2.4; }
+        const d = Math.hypot(mate.tx - mate.x, mate.tz - mate.z); if (d > 0.4) { spd = 2.4; const a = Math.atan2(mate.tx - mate.x, mate.tz - mate.z); mate.x += Math.sin(a) * spd * dt; mate.z += Math.cos(a) * spd * dt; mate.yaw = a; }
+      }
+      g.visible = !inScene; g.position.set(mate.x, 0, mate.z); g.rotation.y = mate.yaw; mate.prop.x = mate.x; mate.prop.z = mate.z;
+      mate.phase += dt * spd * 2; const sw = spd ? Math.sin(mate.phase) * 0.55 : 0, u = g.userData; u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8;
+      u.head.rotation.x = mate.lean * 0.35; g.rotation.x = 0;
+    }
+    // ---- a cheek kiss: a two-shot, Riley leans in, hearts float up
+    let kiss = null; const hearts = []; let heartTex = null;
+    function heartSprite() {
+      if (!heartTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.fillStyle = "#f43f5e"; x.beginPath(); x.moveTo(32, 56); x.bezierCurveTo(-8, 30, 8, -2, 32, 16); x.bezierCurveTo(56, -2, 72, 30, 32, 56); x.fill(); x.fillStyle = "rgba(255,255,255,.55)"; x.beginPath(); x.ellipse(20, 20, 6, 4, -0.6, 0, 7); x.fill(); heartTex = new T.CanvasTexture(c); canvasTex.push(heartTex); }
+      return new T.Sprite(new T.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false }));
+    }
+    function puffHearts(x, y, z, n) { for (let i = 0; i < n; i++) { const s = heartSprite(); s.position.set(x + (Math.random() - 0.5) * 1.2, y + Math.random() * 0.5, z + (Math.random() - 0.5) * 1.2); s.scale.setScalar(0.4 + Math.random() * 0.4); scene.add(s); hearts.push({ s, t: 0, vy: 1.2 + Math.random() * 1.2, w: Math.random() * 6 }); } }
+    function updateHearts(dt) { for (let i = hearts.length - 1; i >= 0; i--) { const h = hearts[i]; h.t += dt; h.s.position.y += h.vy * dt; h.s.position.x += Math.sin(h.t * 4 + h.w) * dt * 0.6; h.s.material.opacity = Math.max(0, 1 - h.t / 2.2); if (h.t > 2.2) { scene.remove(h.s); h.s.material.dispose(); hearts.splice(i, 1); } } }
+    function startKiss() {
+      if (cine.active || inCar || inPlane) return; if (phoneOpen) togglePhone(false);
+      let ax = mate.x, az = mate.z; const d = Math.hypot(ax - player.pos.x, az - player.pos.z) || 1;   // Riley steps up close
+      mate.x = player.pos.x + (ax - player.pos.x) / d * 1.5; mate.z = player.pos.z + (az - player.pos.z) / d * 1.5;
+      if (nearestBlocked(mate.x, mate.z)) { mate.x = player.pos.x + Math.sin(player.yaw) * 1.5; mate.z = player.pos.z + Math.cos(player.yaw) * 1.5; }
+      mate.yaw = Math.atan2(player.pos.x - mate.x, player.pos.z - mate.z); player.yaw = Math.atan2(mate.x - player.pos.x, mate.z - player.pos.z);
+      kiss = { done: false }; startCine("kiss", 4.2);
+    }
+    function updateKiss() {
+      if (!kiss) return; const t = cine.t, mx = (player.pos.x + mate.x) / 2, mz = (player.pos.z + mate.z) / 2, dir = Math.atan2(mate.x - player.pos.x, mate.z - player.pos.z), side = dir + Math.PI / 2, r = 5.4 - Math.min(t, 3) * 0.5;
+      camera.position.set(mx + Math.sin(side) * r, 3.8, mz + Math.cos(side) * r); camera.lookAt(mx, 3.2, mz);
+      mate.lean = t < 1.4 ? t / 1.4 : t < 2.4 ? 1 : Math.max(0, 1 - (t - 2.4)); if (mate.g) { mate.g.position.set(mate.x, Math.sin(Math.min(1, t / 1.4) * Math.PI / 2) * 0.12, mate.z); mate.g.rotation.y = mate.yaw; mate.g.userData.head.rotation.x = mate.lean * 0.3; }
+      if (t > 1.45 && !kiss.done) { kiss.done = true; tone([1200, 1500], 0.06, 0.05); puffHearts(mx, 3.6, mz, 12); speak("Mwah!", "Riley"); lineEl.innerHTML = `<b style="color:${WHO.Riley}">Riley</b> Love you. \u2764`; lineEl.classList.add("on"); }
+      if (t > 2 && Math.random() < 0.15) puffHearts(mx, 3.4, mz, 1);
+    }
+    function endKiss() { kiss = null; mate.lean = 0; if (mate.g) mate.g.userData.head.rotation.x = 0; lineEl.innerHTML = ""; lineEl.classList.remove("on"); pset.kisses = (pset.kisses || 0) + 1; pdone("kiss"); setHealth(Math.min(100, health + 20)); flash("\u2764 Love boost  +20 health"); saveP(); }
+    // ==================== talk to people on the street ====================
+    const STREET_TALK = ["Nice day, huh? Don't forget sunscreen.", "Have you tried the tacos in Old Town? Life-changing.", "I'm late for work. Again. Don't tell my boss.", "Did you see that guy jump a car off the pier yesterday?",
+      "My dog ate my homework. I'm thirty-four.", "The Metro is the only place I can think. And it smells like pretzels.", "I heard someone found a gold star hidden by the fountain in Harbor Park.", "The bank downtown? Super secure. Totally uncrackable. Probably.",
+      "Watch out for the cops on Hilltop. They're bored.", "I'm training for a marathon. Today I ran to the fridge.", "If you see a seagull with a hot dog, that's Gary. Don't mess with Gary.", "Gas & Go has the best slushies. Blue raspberry. Trust me.",
+      "My kid reads more books than me. There's a library with a hundred of them.", "Is that your car? It's... loud.", "I'm saving up for a ride on the Harbor Wheel. Ten whole dollars!", "Sorry, I don't have any change.",
+      "They say if you crash into a gas pump it goes BOOM. Don't try that.", "You look like someone who knows where the good parking is.", "The airport lets anyone fly a plane? That can't be right.", "I lost my phone. Can you call it? Oh wait, I don't know my number.",
+      "Have a good one!", "Fun fact: the FIZZ Cherry tastes like a birthday.", "I've been waiting for this bus for an hour. There are no buses.", "Every night the lighthouse in Old Town blinks twice. Spooky, right?"];
+    let talkCool = 0, talkNpc = null, talkT = 0;
+    function nearestTalker() { if (cine.active || dead || wanted) return null; let best = null, bd = 3.6; npcs.forEach((n) => { if (!n.alive) return; const d = Math.hypot(n.grp.position.x - player.pos.x, n.grp.position.z - player.pos.z); if (d < bd) { bd = d; best = n; } }); return best; }
+    function talkTo() {
+      const n = nearestTalker(); if (!n || talkCool > 0) return false;
+      talkNpc = n; talkT = 3.6; talkCool = 1; n.talk = 3.6; n.grp.rotation.y = Math.atan2(player.pos.x - n.grp.position.x, player.pos.z - n.grp.position.z); player.yaw = Math.atan2(n.grp.position.x - player.pos.x, n.grp.position.z - player.pos.z);
+      const line = STREET_TALK[Math.floor(Math.random() * STREET_TALK.length)]; sayLine("Person", line); pset.chats = (pset.chats || 0) + 1; saveP(); oneShot("wave"); return true;
+    }
+    let sayT = 0;
+    function sayLine(who, text) { lineEl.innerHTML = `<b style="color:${WHO[who] || "#e5e7eb"}">${who === "Person" ? "Stranger" : who}</b> ${escP(text)}`; lineEl.classList.add("on"); sayT = 4.2; speak(text, who); }
+    function updateTalk(dt) {
+      talkCool = Math.max(0, talkCool - dt);
+      if (sayT > 0 && !cine.active) { sayT -= dt; if (sayT <= 0) { lineEl.innerHTML = ""; lineEl.classList.remove("on"); } }
+      if (talkNpc) { talkT -= dt; const u = talkNpc.grp.userData; u.armR.rotation.x = -0.6 + Math.sin(talkT * 8) * 0.3; if (talkT <= 0) { u.armR.rotation.x = 0; talkNpc.talk = 0; talkNpc = null; } }
+    }
     // ---- every frame
     function updateWorld(dt) {
-      updateKid(dt);
+      updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
+      if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
       if (world.bankRoof && world.bankRect) { const r = world.bankRect, ins = !inCar && Math.abs(player.pos.x - r.x) < r.hw && Math.abs(player.pos.z - r.z) < r.hd + 1; world.bankRoof.visible = !ins; }
+      world.halls.forEach((h) => { const r = h.rect; h.roof.visible = inCar || !(Math.abs(player.pos.x - r.x) < r.hw && Math.abs(player.pos.z - r.z) < r.hd + 1); });
     }
     function loadProps() {
       buildHouse(); try { buildWorld(); } catch (e) { console.warn("[GTA] world", e); }
@@ -1008,6 +1285,7 @@
       { id: "lotto", n: "Scratch card", d: "Win up to $500", p: 5, i: "\u{1F3AB}" },
     ];
     const FIZZ = [
+      { id: "mega", n: "Mega FIZZ (sugar rush!)", d: "Run super fast for 25 seconds", p: 10, hp: 5, i: "\u26A1" },
       { id: "classic", n: "FIZZ Classic", d: "+8 health", p: 2, hp: 8, i: "\u{1F964}" },
       { id: "zero", n: "FIZZ Zero", d: "+8 health", p: 2, hp: 8, i: "\u{1F9CA}" },
       { id: "cherry", n: "FIZZ Cherry", d: "+10 health", p: 3, hp: 10, i: "\u{1F352}" },
@@ -1044,8 +1322,19 @@
           [["hi5", "\u270B", "High five!", "Up top"], ["follow", kid.follow ? "\u{1F3E0}" : "\u{1F6B6}", kid.follow ? "Go home, Sam" : "Come with me", kid.follow ? "Sam walks back home" : "Sam follows you and rides in your car"],
            ["joke", "\u{1F602}", "Tell me a joke", "Sam knows a LOT of jokes"], ["movie", "\u{1F3AC}", "Movie night", "Watch a movie on the projector at home"], ["cash", "\u{1F4B5}", "Give Sam $20", "For snacks"]]
             .map((r, i) => `<button class="gta-shop-it" data-buy="kid:${r[0]}"><kbd>${i + 1}</kbd><i>${r[1]}</i><span>${r[2]}<small>${r[3]}</small></span><b></b></button>`).join("");
+      } else if (p.kind === "body") {
+        const v = inCar, hp = v ? Math.round(v.hp == null ? 100 : v.hp) : 100, cost = Math.max(0, Math.round((100 - hp) * 6)), fixed = hp >= 100;
+        body = `<div class="gta-shop-bal one"><span>${escP(v ? v.name : "No car")}<b>${hp}% health</b></span><span>Cash<b>${money(ps.cash)}</b></span></div>
+          <button class="gta-shop-it" data-buy="body:fix" ${fixed ? "disabled" : ""}><kbd>1</kbd><i>\u{1F527}</i><span>${fixed ? "Fully repaired \u2714" : "Repair everything"}<small>${fixed ? "Good as new" : "Fix every dent, then you can paint it"}</small></span><b>${fixed ? "" : money(cost)}</b></button>
+          <div class="gta-shop-sec">Paint \u00b7 ${money(150)}${fixed ? "" : " \u00b7 repair the car first"}</div>
+          <div class="paint-row">${PAINTS.map((c, i) => `<button class="paint-sw" data-buy="body:paint:${i}" style="background:${c[1]}" title="${c[0]}" ${fixed ? "" : "disabled"}><span>${c[0]}</span></button>`).join("")}</div>`;
+      } else if (p.kind === "partner") {
+        body = `<div class="gta-shop-bal one"><span>Riley<b>${mate.follow ? "With you" : "At home"}</b></span><span>Love<b>${"\u2764".repeat(Math.min(5, 1 + Math.floor((pset.kisses || 0) / 3)))}</b></span></div>` +
+          [["kiss", "\u{1F48B}", "Kiss on the cheek", "Aww"], ["follow", mate.follow ? "\u{1F3E0}" : "\u{1F46B}", mate.follow ? "See you at home" : "Come with me", mate.follow ? "Riley heads home" : "Riley follows you and rides along"],
+           ["chat", "\u{1F4AC}", "How was your day?", "Riley always has a story"], ["date", "\u{1F3A1}", "Date night", "Ride the Harbor Wheel together ($10)"]]
+            .map((r, i) => `<button class="gta-shop-it" data-buy="mate:${r[0]}"><kbd>${i + 1}</kbd><i>${r[1]}</i><span>${r[2]}<small>${r[3]}</small></span><b></b></button>`).join("");
       } else if (p.kind === "todo") {
-        const L = TODO.map(([k, t]) => [t, todoDone(k)]), n = L.filter((x) => x[1]).length;
+        const L = TODO.map(([k, t]) => [k === "stars" ? t + " (" + starCount() + "/" + STARS_N + ")" : t, todoDone(k)]), n = L.filter((x) => x[1]).length;
         body = `<div class="gta-shop-bal one"><span>Done<b>${n} / ${L.length}</b></span><span>Cash<b>${money(ps.cash)}</b></span></div><div class="todo">` + L.map(([t, ok]) => `<div class="todo-i ${ok ? "ok" : ""}"><i>${ok ? "\u2714" : ""}</i>${escP(t)}</div>`).join("") + `</div>`;
       } else if (p.kind === "vault") {
         const robbed = (p.robbedUntil || 0) > Date.now();
@@ -1061,7 +1350,7 @@
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
@@ -1112,6 +1401,8 @@
     }
     function buyItem(id) {
       if (id.startsWith("kid:")) return kidDo(id.slice(4));
+      if (id.startsWith("body:")) return bodyDo(id.slice(5));
+      if (id.startsWith("mate:")) return mateDo(id.slice(5));
       if (id.startsWith("gun:") || id === "nades") {
         const k = id.slice(4), G2 = GUNS[k], cost = id === "nades" ? 150 : inv[k] ? G2.ammoP : G2.price;
         if (ps.cash < cost) return shopNote("You need " + money(cost - ps.cash) + " more cash. Try an ATM.", true);
@@ -1130,6 +1421,7 @@
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
       setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
       if (it.id === "glass") { closeShop(); pdone("fizz"); drinkScene(it.hp); return; }
+      if (it.id === "mega") { if (ps.cash < it.p) return shopNote("Not enough cash.", true); setCash(ps.cash - it.p, "Mega FIZZ"); closeShop(); sugarRush(); return; }
       let note = "";
       if (it.id === "lotto") {
         const r = Math.random(), win = r < 0.02 ? 500 : r < 0.08 ? 100 : r < 0.25 ? 10 : r < 0.4 ? 5 : 0;
@@ -1470,16 +1762,32 @@
     }
 
     // -- NPC pedestrians (simple blocky people you can kick / shoot / blow up) --
-    function makePed(color) {
-      const g = new T.Group();
-      const M = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.85 });
-      const torso = new T.Mesh(new T.BoxGeometry(1.1, 1.5, 0.6), M(color)); torso.position.y = 2.4; g.add(torso);
-      const head = new T.Mesh(new T.BoxGeometry(0.7, 0.7, 0.7), M(0xcaa17a)); head.position.y = 3.5; g.add(head);
-      const legL = new T.Mesh(new T.BoxGeometry(0.4, 1.6, 0.4), M(0x2b2f38)); legL.position.set(-0.3, 1.0, 0); g.add(legL);
-      const legR = legL.clone(); legR.position.x = 0.3; g.add(legR);
-      const armL = new T.Mesh(new T.BoxGeometry(0.35, 1.3, 0.35), M(color)); armL.position.set(-0.75, 2.5, 0); g.add(armL);
-      const armR = armL.clone(); armR.position.x = 0.75; g.add(armR);
-      g.userData = { legL, legR, armL, armR }; return g;
+    // people: rounded bodies, faces, hair, hands and shoes; arms swing from the shoulders and legs from the hips
+    const PED = { geo: null, mats: {} };
+    const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b4226, 0xd9a066], HAIR = [0x1f1410, 0x3b2314, 0x6b4423, 0xc8a24a, 0x111111, 0x8b4513, 0x9ca3af, 0xa0522d];
+    const PANTS = [0x1f2937, 0x1e3a8a, 0x374151, 0x3f3f46, 0x57534e, 0x0f172a, 0x7c2d12, 0x4b5563], SHOES = [0x111111, 0xf5f5f5, 0x7c2d12, 0x1f2937, 0xdc2626];
+    function pedMat(c) { return PED.mats[c] || (PED.mats[c] = new T.MeshStandardMaterial({ color: c, roughness: 0.78 })); }
+    function makePed(color, opt) {
+      opt = opt || {};
+      if (!PED.geo) PED.geo = { torso: new T.CapsuleGeometry(0.46, 0.75, 4, 12), hips: new T.CapsuleGeometry(0.4, 0.18, 4, 10), head: new T.SphereGeometry(0.36, 18, 14), neck: new T.CylinderGeometry(0.14, 0.17, 0.28, 10),
+        upper: new T.CapsuleGeometry(0.16, 0.55, 4, 8), fore: new T.CapsuleGeometry(0.13, 0.5, 4, 8), hand: new T.SphereGeometry(0.14, 10, 8), thigh: new T.CapsuleGeometry(0.21, 0.62, 4, 8), shin: new T.CapsuleGeometry(0.17, 0.6, 4, 8),
+        shoe: new T.CapsuleGeometry(0.15, 0.32, 4, 8), eye: new T.SphereGeometry(0.055, 8, 6), white: new T.SphereGeometry(0.085, 8, 6), hair: new T.SphereGeometry(0.39, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), long: new T.CapsuleGeometry(0.3, 0.55, 4, 10),
+        nose: new T.ConeGeometry(0.065, 0.17, 6), ear: new T.SphereGeometry(0.09, 8, 6), mouth: new T.BoxGeometry(0.16, 0.035, 0.03), brow: new T.BoxGeometry(0.14, 0.03, 0.03) };
+      const G = PED.geo, pick = (a) => a[Math.floor(Math.random() * a.length)], skin = opt.skin || pick(SKIN), hairC = opt.hair || pick(HAIR), pants = opt.pants || pick(PANTS), shoes = pick(SHOES);
+      const g = new T.Group(), M = (geo, c, x, y, z, parent) => { const m = new T.Mesh(geo, pedMat(c)); m.position.set(x, y, z); (parent || g).add(m); return m; };
+      M(G.hips, pants, 0, 1.78, 0).scale.set(1, 1, 0.72);
+      M(G.torso, color, 0, 2.55, 0).scale.set(1, 1, 0.62);
+      M(G.neck, skin, 0, 3.18, 0);
+      const head = new T.Group(); head.position.set(0, 3.52, 0); g.add(head);
+      M(G.head, skin, 0, 0, 0, head).scale.set(0.95, 1.05, 1);
+      M(G.hair, hairC, 0, 0.04, -0.03, head).scale.set(1, 1, 1.02);
+      if (opt.longHair != null ? opt.longHair : Math.random() < 0.4) M(G.long, hairC, 0, -0.3, -0.2, head).scale.set(1.15, 1, 0.55);
+      [-1, 1].forEach((sx) => { M(G.white, 0xffffff, sx * 0.13, 0.04, 0.3, head).scale.set(1, 0.8, 0.5); M(G.eye, 0x1c1917, sx * 0.13, 0.04, 0.34, head); M(G.brow, hairC, sx * 0.13, 0.15, 0.33, head).rotation.z = sx * -0.12; M(G.ear, skin, sx * 0.35, 0, 0, head).scale.set(0.5, 1, 0.8); });
+      { const n = M(G.nose, skin, 0, -0.05, 0.37, head); n.rotation.x = Math.PI / 2; } M(G.mouth, 0x7f1d1d, 0, -0.17, 0.33, head);
+      const arm = (sx) => { const a = new T.Group(); a.position.set(sx * 0.62, 3.0, 0); g.add(a); M(G.upper, color, 0, -0.36, 0, a); M(G.fore, skin, 0, -0.98, 0.02, a); M(G.hand, skin, 0, -1.36, 0.03, a); a.rotation.z = sx * 0.06; return a; };
+      const leg = (sx) => { const l = new T.Group(); l.position.set(sx * 0.22, 1.72, 0); g.add(l); M(G.thigh, pants, 0, -0.45, 0, l); M(G.shin, pants, 0, -1.15, 0, l); const sh = M(G.shoe, shoes, 0, -1.6, 0.1, l); sh.rotation.x = Math.PI / 2; return l; };
+      const armL = arm(-1), armR = arm(1), legL = leg(-1), legR = leg(1);
+      g.userData = { legL, legR, armL, armR, head }; return g;
     }
     function spawnNPCs() {
       const cols = [0x3355aa, 0xaa5533, 0x557733, 0x774488, 0x888888, 0xaa8822, 0x2a9d8f];
@@ -1492,6 +1800,7 @@
     function killNPC(n) { if (!n.alive) return; n.alive = false; n.deadT = 0; n.grp.rotation.set(0, n.grp.rotation.y, Math.PI / 2); n.grp.position.y = 0.6; }
     function updateNPCs(dt) {
       npcs.forEach((n) => {
+        if (n.talk > 0) { n.talk -= dt; return; }
         if (!n.alive) { n.deadT += dt; if (n.deadT > 6) { const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 70; n.grp.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); n.grp.rotation.set(0, 0, 0); n.alive = true; } return; }
         if (Math.random() < 0.012) n.dir += (Math.random() - 0.5);
         const nx = n.grp.position.x + Math.cos(n.dir) * n.spd * dt, nz = n.grp.position.z + Math.sin(n.dir) * n.spd * dt;
@@ -1637,6 +1946,7 @@
       if (!inCar && !inPlane && !(rifle && current === actions.fire && actions.fire && actions.fire.isRunning())) oneShot("fire");
       const origin = new T.Vector3(player.pos.x, 3.4, player.pos.z);
       const dir = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).normalize();
+      shootPumps(origin, dir, sg ? 38 : 95);
       if (sg) {   // shotgun: a spread of pellets, short range, can drop up to 3 people
         for (let i = -2; i <= 2; i++) { const d2 = dir.clone().applyAxisAngle(new T.Vector3(0, 1, 0), i * 0.07); tracer(origin.clone().addScaledVector(d2, 2), origin.clone().addScaledVector(d2, 38)); }
         const hits = []; const look = (list, alive, kind) => list.forEach((o) => { if (!alive(o)) return; const to = new T.Vector3(o.grp.position.x - origin.x, 0, o.grp.position.z - origin.z), d = to.length(); if (d > 38) return; to.normalize(); if (to.dot(dir) > 0.93) hits.push({ o, d, kind }); });
@@ -1695,6 +2005,7 @@
       thugs.forEach((t) => { if (t.alive && t.grp.position.distanceTo(pos) < 13) killThug(t); });
       cops.forEach((c) => { if (!c.dead && c.grp.position.distanceTo(pos) < 13) { killCop(c); hit = true; } });
       vehicles.forEach((v) => { if (v.wreck) return; const d = v.pos.distanceTo(pos); if (v.ai && d < 9) { v.ai.bump = 4; v.speed = 0; } else if (!v.ai && d < 8) { carVel(v); v.hp = Math.max(0, v.hp - 70); } });
+      gas.pumps.forEach((q) => { if (q.state === "ok" && Math.hypot(q.x - pos.x, q.z - pos.z) < 10) ignitePump(q, 0.6); });
       if (hit) addWanted(2); else crime(1, "An explosion was reported.");
     }
     function updateEffects(dt) {
@@ -1750,8 +2061,9 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
+      if (!inCar && talkTo()) return;
       if (inCar) {
         const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true; if (hotwire) { hotwire = null; renderHot(); }
         player.pos.set(v.pos.x + Math.cos(v.yaw) * 3.2, 0, v.pos.z - Math.sin(v.yaw) * 3.2); player.yaw = v.yaw;
@@ -2776,7 +3088,7 @@
     // -- cutscenes --
     const nowMs = () => (window.performance && performance.now ? performance.now() : Date.now());
     function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); host.classList.add("in-cine"); }
-    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); if (cine.mode === "movie") endMovie(); if (cine.mode === "ferris") endFerris(); if (cine.mode === "metro") endMetro(); hush(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
+    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); if (cine.mode === "movie") endMovie(); if (cine.mode === "ferris") endFerris(); if (cine.mode === "metro") endMetro(); if (cine.mode === "kiss") endKiss(); hush(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
       if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.actorObj) scene.remove(sc.actorObj); if (sc && sc.onEnd) sc.onEnd(); if (sc && sc.cb) sc.cb(); } }
     function startIntro() {
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
@@ -2785,7 +3097,7 @@
     // ---- story cutscenes: each plays once (first time you get somewhere or do something), all can be replayed from the phone ----
     const lineEl = host.querySelector("#gta-line");
     const ease = (k) => k * k * (3 - 2 * k), mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-    const WHO = { Sam: "#67e8f9", Mom: "#f9a8d4", Kira: "#fdba74", Dex: "#86efac", Tower: "#7dd3fc", Security: "#fca5a5", You: "#fde047" };
+    const WHO = { Riley: "#f0abfc", Sam: "#67e8f9", Mom: "#f9a8d4", Kira: "#fdba74", Dex: "#86efac", Tower: "#7dd3fc", Security: "#fca5a5", You: "#fde047" };
     // a shot either flies the camera from p0 to p1 looking from l0 to l1 (world or relative to the anchor), or uses cam(k, A)
     const orbit = (r, y, a0, a1, ly) => (k, A) => { const a = A.yaw + a0 + (a1 - a0) * k; return { p: [A.x + Math.sin(a) * r, y, A.z + Math.cos(a) * r], l: [A.x, ly, A.z] }; };
     const SCENES = {
@@ -2818,7 +3130,7 @@
         shots: [ { d: 3.4, cam: orbit(10, 3.2, 0.5, 1.7, 1.2) }, { d: 3, cam: orbit(7, 2, 3, 3.5, 1.4) } ],
         lines: [[0.3, "Dex", "Nice wheels. Not yours, but nice."], [3.3, "Dex", "Need a car later? Call me and I'll drop one off."]] },
     };
-    const SCENE_ORDER = ["home", "airport", "flight", "cash", "rifle", "car", "sam"];
+    const SCENE_ORDER = ["home", "airport", "flight", "cash", "rifle", "car", "sam", "riley"];
     let sceneQ = null;
     function sceneSeen(id) { return !!(pset.scenes && pset.scenes[id]); }
     function queueScene(id) { if (!sceneSeen(id)) sceneQ = id; }
@@ -2863,19 +3175,20 @@
       if (inPlane) return;
       const x = inCar ? inCar.pos.x : player.pos.x, z = inCar ? inCar.pos.z : player.pos.z;
       if (!sceneSeen("home") && !inCar && Math.abs(x - HOME.x) < 17 && Math.abs(z - HOME.z) < 17) return playScene("home");
+      if (sceneSeen("sam") && !sceneSeen("riley") && home.inside && mate.g) { mate.x = HOME.x + 1; mate.z = HOME.z + 4; return playScene("riley"); }
       if (sceneSeen("home") && !sceneSeen("sam") && home.inside && kid.g) { kid.x = HOME.x - 4; kid.z = HOME.z - 1.5; return playScene("sam"); }
       if (!sceneSeen("airport") && x > 196 && inAirport(x, z)) return playScene("airport");
     }
     // ==================== story missions (Mom, Kira and Dex), each with an intro and an ending cutscene ====================
     const objEl = host.querySelector("#gta-obj"), mresEl = host.querySelector("#gta-mres");
-    const CONTACT = { Sam: { css: "#22d3ee", ped: 0x06b6d4, hat: 0x3b2314 }, Mom: { css: "#ec4899", ped: 0xdb2777, hat: 0x6b4423 }, Kira: { css: "#f97316", ped: 0xf97316, hat: 0x111111 }, Dex: { css: "#22c55e", ped: 0x166534, hat: 0x0f172a } };
+    const CONTACT = { Riley: { css: "#d946ef", ped: 0x9333ea, hat: 0x111111, look: { skin: 0xc68642, hair: 0x1f1410, pants: 0x0f172a, longHair: true } }, Sam: { css: "#22d3ee", ped: 0x06b6d4, hat: 0x3b2314, look: { skin: 0xe0ac69, hair: 0x3b2314, pants: 0x1e3a8a, longHair: false } }, Mom: { css: "#ec4899", ped: 0xdb2777, hat: 0x6b4423 }, Kira: { css: "#f97316", ped: 0xf97316, hat: 0x111111 }, Dex: { css: "#22c55e", ped: 0x166534, hat: 0x0f172a } };
     function spawnActor(sc) {   // the character you're talking to steps in front of you
       const A = sc.A; let ax = 0, az = 0;
       for (const da of [0, 0.9, -0.9, 1.8, -1.8, Math.PI]) { const a = player.yaw + da; ax = player.pos.x + Math.sin(a) * 4.2; az = player.pos.z + Math.cos(a) * 4.2; if (!nearestBlocked(ax, az)) break; }
-      const c = CONTACT[sc.actor] || CONTACT.Dex, g = makePed(c.ped);
+      const c = CONTACT[sc.actor] || CONTACT.Dex, g = makePed(c.ped, c.look || {});
       if (sc.actor === "Mom") { const bun = new T.Mesh(new T.SphereGeometry(0.32, 10, 8), new T.MeshLambertMaterial({ color: c.hat })); bun.position.set(0, 4.0, -0.25); g.add(bun); }
       if (sc.actor === "Kira") { const sh = new T.Mesh(new T.BoxGeometry(0.74, 0.16, 0.1), new T.MeshLambertMaterial({ color: c.hat })); sh.position.set(0, 3.58, 0.37); g.add(sh); }
-      if (sc.actor === "Sam") { g.scale.setScalar(0.6); const hair = new T.Mesh(new T.BoxGeometry(0.78, 0.26, 0.78), new T.MeshLambertMaterial({ color: c.hat })); hair.position.set(0, 3.92, -0.02); g.add(hair); }
+      if (sc.actor === "Sam") { g.scale.setScalar(0.6); }
       if (sc.actor === "Dex") { const cap = new T.Mesh(new T.BoxGeometry(0.78, 0.22, 0.95), new T.MeshLambertMaterial({ color: c.hat })); cap.position.set(0, 3.94, 0.1); g.add(cap); }
       g.position.set(ax, 0, az); g.rotation.y = Math.atan2(player.pos.x - ax, player.pos.z - az); scene.add(g); shadowify(g, true, false);
       player.yaw = Math.atan2(ax - player.pos.x, az - player.pos.z);
@@ -2894,6 +3207,8 @@
     }
     SCENES.sam = dialog("Sam", "Sam", [[0.3, "Sam", "You're home! Guess what? I got a gold star at school today!"], [3.8, "You", "That's awesome, kiddo. I'm proud of you."],
       [6.8, "Sam", "Can we have a movie night with the projector? Pleeease?"], [10, "You", "Deal. And if you stay close, you can ride around the city with me."], [14, "Sam", "Best. Day. EVER!"]], { title: "SAM", sub: "YOUR KID" });
+    SCENES.riley = dialog("Riley", "Riley", [[0.3, "Riley", "There you are! Sam hasn't stopped talking about you all day."], [3.9, "You", "Missed you."],
+      [5.6, "Riley", "Missed you more. Hey, they say the view from the Harbor Wheel is amazing at sunset..."], [9.6, "You", "Is that a hint?"], [11.2, "Riley", "It's a BIG hint."]], { title: "RILEY", sub: "YOUR PARTNER" });
     const MS = {}; let MISSIONS = [];
     function initMissions() {
       const spot = (x, z) => openSpot(x, z);
@@ -3145,6 +3460,7 @@
       } else if (cine.mode === "movie") { updateMovie(dt);
       } else if (cine.mode === "ferris") { updateFerris(dt);
       } else if (cine.mode === "metro") { updateMetro(dt);
+      } else if (cine.mode === "kiss") { updateKiss(dt);
       } else { // pickup close-up orbit
         const a = cine.t * 2.2 + player.yaw, r = 6.5;
         camera.position.set(cx0 + Math.sin(a) * r, 4.2, cz0 + Math.cos(a) * r); camera.lookAt(cx0, 3.2, cz0);
@@ -3889,6 +4205,7 @@
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       keys[k] = e.type === "keydown"; if (e.type === "keydown") ensureAudio();
       if (mapOpen) { if (e.type === "keydown") { mapKey(k); e.preventDefault(); } return; }
+      if (bookUI.open) { if (e.type === "keydown") { bookKey(k); e.preventDefault(); } return; }
       if (shopOpen) { if (e.type === "keydown") { shopKey(k); e.preventDefault(); } return; }
       if (osOpen) { if (e.type === "keydown" && k === "Escape") { osBack(); e.preventDefault(); } return; }
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
@@ -3969,7 +4286,8 @@
       }
 
       if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }
-      if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop
+      if (bookUI.open) { if (dead) closeBooks(); return; }                              // the game waits while you read
+      if (shopOpen) { if ((shopOpen.kind !== "body" && nearProp() !== shopOpen) || dead) closeShop(); return; }   // the game waits while you shop
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
       if (fireHeld && GUNS[equipped] && GUNS[equipped].auto && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + GUNS[equipped].auto; fire(); }   // hold to keep firing
       if (!dead) { updateLoot(dt); updateHome(); sceneTriggers(); }
@@ -4000,7 +4318,7 @@
 
       if (player.moving) {
         const dir = Math.atan2(ix, -iz) + camYaw;
-        const spd = (running ? 12 * cardioBoost() : 6) * mag;
+        const spd = (running ? 12 * cardioBoost() : 6) * mag * (rushT > 0 ? 1.7 : 1);
         const nx = player.pos.x + Math.sin(dir) * spd * dt;
         const nz = player.pos.z + Math.cos(dir) * spd * dt;
         if (!nearestBlocked(nx, player.pos.z)) player.pos.x = nx;
@@ -4017,7 +4335,8 @@
       // proximity hint for stealing a car
       const nv = nearestVehicle(), np = nearestPlane();
       const npr = nearProp();
-      carHintEl.textContent = npr ? PROPS[npr.kind].icon + "  " + (PROPS[npr.kind].hint || "Use the " + PROPS[npr.kind].name) + (npr.kind === "pc" ? " (Sunset OS)" : "") + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
+      const tp = !npr && !inCar ? nearestTalker() : null;
+      carHintEl.textContent = tp ? "\u{1F4AC}  Talk  \u00b7  E" : npr ? PROPS[npr.kind].icon + "  " + (PROPS[npr.kind].hint || "Use the " + PROPS[npr.kind].name) + (npr.kind === "pc" ? " (Sunset OS)" : "") + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
       }
 
       if (mixer) mixer.update(dt);
@@ -4189,7 +4508,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
