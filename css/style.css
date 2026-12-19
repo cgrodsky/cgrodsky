@@ -6587,3 +6587,5 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .sp-quit{height:52px;padding:0 14px;border-radius:14px;border:0;background:#475569;color:#fff;font-weight:700;cursor:pointer}
 .sp-keys{margin-top:6px;font-size:11px;opacity:.65}
 .gta.in-sport .gta-btns,.gta.in-sport .gta-stick,.gta.in-sport .gta-carhint{display:none}
+.gta-race{position:absolute;top:44px;left:50%;transform:translateX(-50%);z-index:7;padding:6px 16px;border-radius:12px;background:rgba(127,29,29,.85);color:#fff;font:600 16px system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 2px #000}
+.gta-race[hidden]{display:none}.gta-race b{font-size:22px}
