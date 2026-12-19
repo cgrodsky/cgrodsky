@@ -543,8 +543,12 @@
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
-      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4 };
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" },
+      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
+      movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
+      vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
+      ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" } };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
     function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
@@ -660,7 +664,10 @@
       // inside: TV (showing Sunset OS), couch, rug, bed, plant, lamp
       box(5, 1.1, 1.2, -5.5, 0.55, -6.3, 0x3f3f46); solid(-5.5, -6.3, 3, 1.2, 2);
       box(5.2, 2.9, 0.25, -5.5, 2.75, -6.6, 0x111827, { rough: 0.3 });
-      { if (!pcScreenTex) { pcScreenTex = new T.CanvasTexture(sunsetCanvas(512, 304)); canvasTex.push(pcScreenTex); } const tv = new T.Mesh(new T.PlaneGeometry(4.9, 2.6), glowMat(0xffffff, 1, { map: pcScreenTex })); tv.position.set(-5.5, 2.75, -6.46); g.add(tv); }
+      { if (!pcScreenTex) { pcScreenTex = new T.CanvasTexture(sunsetCanvas(512, 304)); canvasTex.push(pcScreenTex); } const tv = new T.Mesh(new T.PlaneGeometry(4.9, 2.6), glowMat(0xffffff, 1, { map: pcScreenTex })); tv.position.set(-5.5, 2.75, -6.46); g.add(tv); home.tv = tv; }
+      box(2.6, 0.9, 1.5, -5.5, 0.45, 1.3, 0x6b4f35, { rough: 0.6 }); solid(-5.5, 1.3, 1.5, 0.9, 1.5);                 // coffee table (the projector sits on it)
+      box(2.2, 2.1, 1.3, 2, 1.05, 6.6, 0xe7e5e4, { rough: 0.5 }); box(2.3, 0.12, 1.4, 2, 2.15, 6.6, 0x57534e, { rough: 0.4 }); solid(2, 6.6, 1.3, 0.9, 2);   // little counter for the to-do list
+      solid(-0.5, 6.7, 1.1, 0.9, 4);                                                                                 // fridge spot
       { const rug = new T.Mesh(new T.PlaneGeometry(7, 5), new T.MeshLambertMaterial({ color: 0xc2410c })); rug.rotation.x = -Math.PI / 2; rug.position.set(-5.5, 0.06, -1.5); g.add(rug); }
       box(7, 1.2, 2.4, -5.5, 0.6, 4.6, 0x2563eb, { rough: 0.9 }); box(7, 1.7, 0.7, -5.5, 1.5, 5.75, 0x1d4ed8, { rough: 0.9 }); solid(-5.5, 4.9, 4, 1.8, 2);
       box(5.6, 1.1, 8, 6.4, 0.55, 2.9, 0xe5e7eb, { rough: 0.9 }); box(5.6, 0.3, 6.2, 6.4, 1.2, 2.2, 0xf97316, { rough: 0.9 });   // bed with a blanket
@@ -694,6 +701,9 @@
       // what you can use inside
       props.push({ kind: "safe", x: HOME.x - 9.2, z: HOME.z - 2.6, yaw: Math.PI / 2 });
       props.push({ kind: "bed", x: HOME.x + 6.4, z: HOME.z + 2.9, yaw: -Math.PI / 2 });
+      props.push({ kind: "fridge", x: HOME.x - 0.5, z: HOME.z + 6.7, yaw: Math.PI });
+      props.push({ kind: "movie", x: HOME.x - 5.5, z: HOME.z + 1.3, yaw: 0 });
+      props.push({ kind: "todo", x: HOME.x + 2, z: HOME.z + 6.6, yaw: Math.PI });
     }
     function updateHome() {
       const inside = !inCar && !inPlane && Math.abs(player.pos.x - HOME.x) < HOME.hw && Math.abs(player.pos.z - HOME.z) < HOME.hd;
@@ -739,8 +749,227 @@
         }
       });
     }
+
+    // ==================== new places and people (models: credits in the phone's Settings) ====================
+    const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
+    function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
+    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
+      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"]];
+    function todoDone(k) { if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
+    // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
+    let voices = [];
+    function loadVoices() { try { voices = (window.speechSynthesis && speechSynthesis.getVoices() || []).filter((v) => /^en/i.test(v.lang)); } catch (_) {} }
+    try { if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; } } catch (_) {}
+    const VOICE = { Sam: [1.75, 1.08, 0], Mom: [1.2, 0.95, 1], Kira: [1.35, 1.06, 2], Dex: [0.75, 1.0, 3], Tower: [0.9, 1.12, 4], Security: [0.7, 1.0, 5], You: [1.0, 1.02, 6] };
+    function speak(text, who) {
+      try { if (!window.speechSynthesis || pset.voice === false || !pset.sound) return; const V = VOICE[who] || [1, 1, 7];
+        const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "")); u.pitch = V[0]; u.rate = V[1]; u.volume = 0.9;
+        if (!voices.length) loadVoices(); if (voices.length) u.voice = voices[V[2] % voices.length];
+        speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) {}
+    }
+    function hush() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (_) {} }
+    // GLB models get a cheap material for LOW quality and keep their real one for HIGH
+    function lowify(src) { src.traverse((o) => { if (o.isMesh && o.material && !o.userData.dualed) { o.userData.dualed = true; const hi = o.material;
+      const lo = new T.MeshLambertMaterial({ map: hi.map || null, color: hi.color || 0xffffff, transparent: hi.transparent, opacity: hi.opacity, alphaTest: hi.alphaTest, side: hi.side }); o.material = lo; o.userData.hiSrc = hi; } }); return src; }
+    function placeModel(src, x, z, yaw, h, opt) {
+      opt = opt || {}; const box = new T.Box3().setFromObject(src), sz = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+      const m = src.clone(true); m.position.set(-c.x, -box.min.y, -c.z);
+      const inner = new T.Group(); inner.add(m); inner.rotation.y = opt.yaw0 || 0; inner.scale.setScalar(h / (opt.byLen ? Math.max(sz.x, sz.z) : sz.y));
+      const g = new T.Group(); g.add(inner); g.position.set(x, opt.y || 0, z); g.rotation.y = yaw; (opt.parent || scene).add(g);
+      m.traverse((o) => { if (o.isMesh && o.userData.hiSrc) dual(o, o.userData.hiSrc); }); if (opt.shadow !== false) shadowify(g); return g;
+    }
+    function worldModel(name, fn) { loadGLB(WM + name + ".glb").then((src) => { if (torn) return; lowify(src); worldInfo.loaded[name] = 1; fn(src); if (quality !== "low") applyQuality(); }).catch((e) => console.warn("[GTA] model " + name, e)); }
+    function signTex(text, bg, fg, w, h) { const c = document.createElement("canvas"); c.width = w || 512; c.height = h || 96; const x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.fillStyle = fg; x.font = `bold ${Math.round(c.height * 0.55)}px system-ui`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, c.width / 2, c.height * 0.54); const t = new T.CanvasTexture(c); canvasTex.push(t); return t; }
+    function wbox(parent, w, h, d, x, y, z, col, opt) { opt = opt || {}; const lo = new T.MeshLambertMaterial({ color: col, map: opt.map || null }), hi = new T.MeshStandardMaterial({ color: col, map: opt.map || null, roughness: opt.rough != null ? opt.rough : 0.8, metalness: opt.metal || 0 });
+      const m = new T.Mesh(opt.geo || new T.BoxGeometry(w, h, d), lo); m.position.set(x, y, z); parent.add(m); dual(m, hi); return m; }
+    function wground(x, z, w, d, col) { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); scene.add(m); dual(m, new T.MeshStandardMaterial({ color: col, roughness: 1 })); m.receiveShadow = true; return m; }
+    const wsolid = (x, z, hw, hd, h) => buildings.push({ x, z, hw, hd, h: h || 6 });
+    const PARK = [44, -44], WHEEL = [88, -88], BANK = [-88, 88], STATIONS = [{ x: 88, z: 128, name: "NORTH STATION" }, { x: -88, z: -128, name: "SOUTH STATION" }];
+    const world = { ferris: null, bankRoof: null, metroCars: [] };
+    function buildWorld() {
+      // ---- Harbor Park: grass, paths, a fountain, benches and maple trees
+      { const [px, pz] = PARK; wground(px, pz, 32, 32, 0x4d7c2f); wground(px, pz, 32, 3.2, 0xd6cfc4).position.y = 0.04; wground(px, pz, 3.2, 32, 0xd6cfc4).position.y = 0.045;
+        const g = new T.Group(); g.position.set(px, 0, pz); scene.add(g);
+        wbox(g, 1, 1, 1, 0, 0.5, 0, 0xcbd5e1, { geo: new T.CylinderGeometry(3.4, 3.6, 1, 28) }); wbox(g, 1, 1, 1, 0, 1.6, 0, 0xcbd5e1, { geo: new T.CylinderGeometry(0.5, 0.7, 2.2, 12) });
+        { const w = new T.Mesh(new T.CircleGeometry(3.1, 28), glowMat(0x38bdf8, 0.9, { transparent: true, opacity: 0.9 })); w.rotation.x = -Math.PI / 2; w.position.y = 1.02; g.add(w); world.fountain = w; }
+        wsolid(px, pz, 3.4, 3.4, 2);
+        [[-9, -4, 0], [9, 4, Math.PI], [-4, 9, Math.PI / 2], [4, -9, -Math.PI / 2]].forEach(([bx, bz, r]) => { const b = new T.Group(); b.position.set(bx, 0, bz); b.rotation.y = r; g.add(b);
+          wbox(b, 3.4, 0.2, 1, 0, 1, 0, 0x92400e); wbox(b, 3.4, 0.9, 0.16, 0, 1.6, -0.45, 0x92400e); [-1.4, 1.4].forEach((lx) => wbox(b, 0.18, 1, 0.9, lx, 0.5, 0, 0x1f2937)); });
+        const sign = new T.Mesh(new T.PlaneGeometry(6, 1.1), glowMat(0xffffff, 1, { map: signTex("HARBOR PARK", "#14532d", "#fef08a") })); sign.position.set(0, 3.2, -15.2); sign.rotation.y = Math.PI; g.add(sign); wbox(g, 6.4, 1.4, 0.2, 0, 3.2, -15.05, 0x1f2937); [-2.8, 2.8].forEach((sx) => wbox(g, 0.2, 2.6, 0.2, sx, 1.3, -15, 0x1f2937));
+        shadowify(g);
+        const spots = [[-10, -10], [10, -10], [-10, 10], [10, 10], [-12, 1], [12, -1]];
+        spots.forEach(([tx, tz]) => wsolid(px + tx, pz + tz, 0.8, 0.8, 10));
+        worldModel("maple", (src) => spots.forEach(([tx, tz], i) => placeModel(src, px + tx, pz + tz, i * 1.3, 15 + (i % 3) * 1.5)));
+      }
+      // ---- palm trees along the sidewalks (one model, drawn many times at once)
+      worldModel("palm", (src) => {
+        const spots = []; bldPlan.forEach((p, i) => { if (p.shop) return; const sx = i % 2 ? 1 : -1, sz = i % 3 ? 1 : -1, x = p.cx + sx * (p.hw + 2.1), z = p.cz + sz * (p.hd + 2.1);
+          if (props.some((q) => Math.hypot(q.x - x, q.z - z) < 4.5)) return; spots.push([x, z, i * 2.3]); });
+        if (!spots.length) return; src.updateMatrixWorld(true);
+        const box = new T.Box3().setFromObject(src), sz = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3()), k = 13 / sz.y;
+        const base = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z));
+        src.traverse((o) => { if (!o.isMesh) return; const im = new T.InstancedMesh(o.geometry, o.material, spots.length);
+          spots.forEach(([x, z, r], i) => { const m = new T.Matrix4().makeTranslation(x, 0.6, z).multiply(new T.Matrix4().makeRotationY(r)).multiply(base).multiply(o.matrixWorld); im.setMatrixAt(i, m); });
+          im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = false; im.computeBoundingSphere(); scene.add(im); if (o.userData.hiSrc) dual(im, o.userData.hiSrc); });
+        spots.forEach(([x, z]) => wsolid(x, z, 0.6, 0.6, 12)); worldInfo.palms = spots.length;
+      });
+      // ---- the Harbor Wheel (a Ferris wheel) with a ticket booth
+      { const [wx, wz] = WHEEL; wground(wx, wz, 32, 32, 0xd6c7a1); wsolid(wx, wz, 12, 3.2, 30);
+        const g = new T.Group(); g.position.set(wx, 0, wz); scene.add(g);
+        wbox(g, 3, 3.2, 2.4, 6, 1.6, -9, 0xdc2626); wbox(g, 3.4, 0.3, 2.8, 6, 3.35, -9, 0xffffff);
+        const sign = new T.Mesh(new T.PlaneGeometry(3, 0.7), glowMat(0xffffff, 1.2, { map: signTex("TICKETS", "#7f1d1d", "#fde68a", 256, 64) })); sign.position.set(6, 2.6, -10.22); sign.rotation.y = Math.PI; g.add(sign);
+        shadowify(g); wsolid(wx + 6, wz - 9, 1.6, 1.3, 4);
+        props.push({ kind: "ferris", x: wx + 6, z: wz - 9, yaw: Math.PI });
+        worldModel("ferris", (src) => { world.ferris = placeModel(src, wx, wz, 0, 34); });
+      }
+      // ---- Coastline Bank with a real vault in the back
+      { const [bx, bz] = BANK, W = 26, D = 20, H = 12, g = new T.Group(); g.position.set(bx, 0, bz); scene.add(g);
+        wground(bx, bz, W, D, 0xe7e5e4).position.y = 0.05; const C = 0xe9dcc3;
+        wbox(g, W, H, 0.6, 0, H / 2, D / 2, C); wbox(g, 0.6, H, D, -W / 2, H / 2, 0, C); wbox(g, 0.6, H, D, W / 2, H / 2, 0, C);
+        wbox(g, 8, H, 0.6, -9, H / 2, -D / 2, C); wbox(g, 8, H, 0.6, 9, H / 2, -D / 2, C); wbox(g, 10, 3.5, 0.6, 0, H - 1.75, -D / 2, C);
+        [-4, 4].forEach((cx) => wbox(g, 1, 1, 1, cx, H / 2, -D / 2 - 1.6, 0xf5f5f4, { geo: new T.CylinderGeometry(0.7, 0.8, H, 14) }));
+        const roof = wbox(g, W + 1.6, 0.8, D + 4.4, 0, H + 0.4, -1.4, 0xa8a29e); world.bankRoof = roof;
+        const sign = new T.Mesh(new T.PlaneGeometry(10, 1.6), glowMat(0xffffff, 1.2, { map: signTex("COASTLINE BANK", "#0f172a", "#fbbf24") })); sign.position.set(0, H - 1.6, -D / 2 - 0.32); sign.rotation.y = Math.PI; g.add(sign);
+        wbox(g, 1.4, 1.1, 9, -10.4, 0.55, -2, 0x78350f, { rough: 0.5 }); wbox(g, W - 0.4, 1.4, 0.2, 0, 0.7, D / 2 - 0.45, 0x57534e); wbox(g, W + 0.2, 0.8, D + 0.2, 0, H - 0.4, 0, 0xb8a98f);   // teller counter, trim
+        shadowify(g);
+        wsolid(bx, bz + D / 2, W / 2, 0.8, H); wsolid(bx - W / 2, bz, 0.8, D / 2, H); wsolid(bx + W / 2, bz, 0.8, D / 2, H); wsolid(bx - 9, bz - D / 2, 4.3, 0.8, H); wsolid(bx + 9, bz - D / 2, 4.3, 0.8, H); wsolid(bx - 10.4, bz - 2, 1.1, 4.8, 2);
+        world.bankRect = { x: bx, z: bz, hw: W / 2, hd: D / 2 };
+        props.push({ kind: "vault", x: bx, z: bz + 4.5, yaw: Math.PI });
+        worldModel("vault", (src) => placeModel(src, bx, bz + 4.4, Math.PI, 8.5));
+      }
+      // ---- Metro: two stations; ride between them
+      STATIONS.forEach((st, i) => { const g = new T.Group(); g.position.set(st.x, 0, st.z); g.rotation.y = i ? Math.PI : 0; scene.add(g);
+        wbox(g, 34, 0.5, 7, 0, 0.25, 0, 0x9ca3af); wbox(g, 34, 0.1, 0.5, 0, 0.52, 3.3, 0xfacc15);
+        wbox(g, 34, 0.3, 9, 0, 6.5, 1, 0x334155); [-14, -5, 5, 14].forEach((cx) => wbox(g, 0.4, 6.4, 0.4, cx, 3.2, -2.6, 0x475569));
+        [5.4, 7.6].forEach((rz) => wbox(g, 40, 0.25, 0.3, 0, 0.12, rz, 0x6b7280, { metal: 0.6 }));
+        const sign = new T.Mesh(new T.PlaneGeometry(9, 1.3), glowMat(0xffffff, 1.2, { map: signTex("METRO \u00b7 " + st.name, "#1e3a8a", "#ffffff") })); sign.position.set(0, 5.4, -3.6); sign.rotation.y = Math.PI; g.add(sign);
+        shadowify(g); const fz = i ? -1 : 1; wsolid(st.x, st.z + fz * 6.5, 18, 1.6, 6);
+        props.push({ kind: "metro", x: st.x, z: st.z, yaw: 0, st: i });
+      });
+      worldModel("subway", (src) => STATIONS.forEach((st, i) => { world.metroCars[i] = placeModel(src, st.x, st.z + (i ? -6.5 : 6.5), Math.PI / 2, 28, { byLen: true, y: 0.1 }); }));
+      // ---- home: drink fridge, projector, to-do clipboard, and Sam
+      worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
+      worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
+      worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
+      makeKid();
+    }
+    // ---- Sam, your kid: hangs out at home, or tags along with you
+    const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
+    function makeKid() {
+      const g = makePed(0x06b6d4); g.scale.setScalar(0.6);
+      const hair = new T.Mesh(new T.BoxGeometry(0.78, 0.26, 0.78), new T.MeshLambertMaterial({ color: 0x3b2314 })); hair.position.set(0, 3.92, -0.02); g.add(hair);
+      const pack = new T.Mesh(new T.BoxGeometry(0.8, 0.9, 0.35), new T.MeshLambertMaterial({ color: 0xf59e0b })); pack.position.set(0, 2.5, -0.45); g.add(pack);
+      scene.add(g); shadowify(g, true, false); kid.g = g; kid.prop = { kind: "kid", x: kid.x, z: kid.z, yaw: 0 }; props.push(kid.prop);
+    }
+    function kidHome() { kid.follow = false; kid.rode = false; kid.x = HOME.x - 4; kid.z = HOME.z - 1.5; kid.wT = 0; }
+    const KID_JOKES = ["Why did the car get a flat tire? Because there was a fork in the road!", "What do you call a sleeping dinosaur? A dino-snore!", "Why can't a bicycle stand up by itself? It's two tired!",
+      "What do you call a fish with no eyes? A fsh!", "Why did the cookie go to the doctor? It felt crummy!", "What has four wheels and flies? A garbage truck!", "Why did the math book look sad? It had too many problems!",
+      "What do you call a bear with no teeth? A gummy bear!", "Why do seagulls fly over the sea? Because if they flew over the bay, they'd be bagels!", "How does the ocean say hi? It waves!"];
+    function kidSay(text) { toast("messages", "Sam", text); speak(text, "Sam"); }
+    function kidDo(a) {
+      closeShop();
+      if (a === "hi5") { kid.hi5 = 1.1; kid.yaw = Math.atan2(player.pos.x - kid.x, player.pos.z - kid.z); player.yaw = Math.atan2(kid.x - player.pos.x, kid.z - player.pos.z); oneShot("wave");
+        setTimeout(() => { tone([1400, 900], 0.05, 0.08); flash("HIGH FIVE! \u270B"); }, 450); pdone("hi5"); speak("Up top!", "Sam"); }
+      else if (a === "follow") { if (kid.follow) { kidHome(); kidSay("Okay, see you at home! Bring snacks."); } else { kid.follow = true; kidSay("Yes! Road trip! I call shotgun!"); } }
+      else if (a === "joke") { kidSay(KID_JOKES[Math.floor(Math.random() * KID_JOKES.length)]); }
+      else if (a === "movie") { if (Math.hypot(player.pos.x - HOME.x, player.pos.z - HOME.z) > 25) { kidSay("The projector's at home, silly!"); return; } movieNight(); }
+      else if (a === "cash") { if (ps.cash < 20) { kidSay("You don't have $20... it's okay, I'll share my gum."); return; } setCash(ps.cash - 20, "Gave Sam snack money"); kidSay("Thanks!! Nachos for everyone!"); tone([988, 1319], 0.06, 0.05); }
+    }
+    function updateKid(dt) {
+      if (!kid.g) return; const g = kid.g, inScene = cine.active && cine.mode === "scene" && cine.scene && cine.scene.id === "sam";
+      if (cine.active && cine.mode === "movie") { g.visible = true; g.position.set(kid.x, 1.05, kid.z); g.rotation.y = kid.yaw; const u = g.userData; u.legL.rotation.x = u.legR.rotation.x = -1.4; u.armL.rotation.x = u.armR.rotation.x = Math.sin(cine.t * 3) * 0.1 - 0.3; return; }
+      let spd = 0;
+      if (kid.follow) {
+        if (inCar || inPlane) { g.visible = false; kid.rode = true; kid.prop.x = kid.prop.z = 9999; if (inCar && Math.abs(inCar.speed) > 8) pdone("ride"); return; }
+        if (kid.rode || Math.hypot(player.pos.x - kid.x, player.pos.z - kid.z) > 40) { kid.rode = false; for (const da of [Math.PI, 2.4, -2.4, 1.6, -1.6, 0]) { const x = player.pos.x + Math.sin(player.yaw + da) * 2.6, z = player.pos.z + Math.cos(player.yaw + da) * 2.6; if (!nearestBlocked(x, z)) { kid.x = x; kid.z = z; break; } } }
+        const d = Math.hypot(player.pos.x - kid.x, player.pos.z - kid.z), a = Math.atan2(player.pos.x - kid.x, player.pos.z - kid.z); kid.yaw = a;
+        if (d > 3.4 && !cine.active) { spd = Math.min(13, d * 2.4); const nx = kid.x + Math.sin(a) * spd * dt, nz = kid.z + Math.cos(a) * spd * dt;
+          if (!nearestBlocked(nx, nz)) { kid.x = nx; kid.z = nz; } else if (!nearestBlocked(nx, kid.z)) kid.x = nx; else if (!nearestBlocked(kid.x, nz)) kid.z = nz; else if (d > 12) kid.rode = true; }
+      } else if (!cine.active) {
+        kid.wT -= dt; if (kid.wT <= 0) { kid.wT = 3 + Math.random() * 5; kid.tx = HOME.x - 4.5 + (Math.random() * 2 - 1) * 3.2; kid.tz = HOME.z - 1.5 + (Math.random() * 2 - 1) * 1.8; }
+        const d = Math.hypot(kid.tx - kid.x, kid.tz - kid.z); if (d > 0.4 && kid.hi5 <= 0) { spd = 2.6; const a = Math.atan2(kid.tx - kid.x, kid.tz - kid.z); kid.x += Math.sin(a) * spd * dt; kid.z += Math.cos(a) * spd * dt; kid.yaw = a; }
+      }
+      g.visible = !inScene; g.position.set(kid.x, 0, kid.z); g.rotation.y = kid.yaw; kid.prop.x = kid.x; kid.prop.z = kid.z;
+      kid.phase += dt * spd * 2.2; const sw = spd ? Math.sin(kid.phase) * 0.6 : 0, u = g.userData;
+      u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw;
+      if (kid.hi5 > 0) { kid.hi5 -= dt; u.armR.rotation.x = -2.9; u.armR.rotation.z = 0; g.position.y = Math.max(0, Math.sin((1.1 - kid.hi5) * 9) * 0.5); } else u.armR.rotation.x = sw;
+    }
+    // ---- movie night on the projector (the TV wall becomes the screen)
+    let movie = null;
+    function movieNight() {
+      if (cine.active || inCar || inPlane) return; if (phoneOpen) togglePhone(false);
+      const c = document.createElement("canvas"); c.width = 512; c.height = 288; const tex = new T.CanvasTexture(c); canvasTex.push(tex);
+      movie = { c, x: c.getContext("2d"), tex, old: home.tv && home.tv.material.map, beam: null, said: 0 };
+      if (home.tv) { home.tv.material.map = tex; home.tv.material.needsUpdate = true; }
+      { const len = 7.6, beam = new T.Mesh(new T.ConeGeometry(2.4, len, 4, 1, true), new T.MeshBasicMaterial({ color: 0xfff7d6, transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+        beam.rotation.x = -Math.PI / 2; beam.rotation.y = Math.PI / 4; beam.position.set(HOME.x - 5.5, 2.4, HOME.z + 1.3 - len / 2 - 0.3); scene.add(beam); movie.beam = beam; }
+      kid.x = HOME.x - 6.6; kid.z = HOME.z + 4.4; kid.yaw = Math.PI; player.pos.set(HOME.x - 2.6, 0, HOME.z + 2.8); player.yaw = Math.PI;
+      startCine("movie", 13); titleEl.textContent = "MOVIE NIGHT"; subEl.textContent = "WITH SAM"; setTimeout(() => { if (cine.active && cine.mode === "movie") { titleEl.textContent = ""; subEl.textContent = ""; } }, 2400);
+      sceneCut(true); tone([523, 659, 784], 0.12, 0.04);
+    }
+    function drawMovie(t) {
+      const { x, c } = movie, W = c.width, H = c.height, k = t / 13;
+      const sky = x.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, k < 0.6 ? "#38bdf8" : "#f97316"); sky.addColorStop(1, k < 0.6 ? "#bae6fd" : "#7c3aed"); x.fillStyle = sky; x.fillRect(0, 0, W, H);
+      x.fillStyle = "#fde047"; x.beginPath(); x.arc(W * 0.8, H * (0.2 + k * 0.5), 26, 0, 7); x.fill();
+      for (let i = 0; i < 4; i++) { const hx = ((i * 160 - t * 40) % (W + 200) + W + 200) % (W + 200) - 100; x.fillStyle = "#15803d"; x.beginPath(); x.moveTo(hx - 120, H * 0.75); x.quadraticCurveTo(hx, H * 0.35, hx + 120, H * 0.75); x.fill(); }
+      x.fillStyle = "#334155"; x.fillRect(0, H * 0.75, W, H * 0.25); x.fillStyle = "#fde047"; for (let i = 0; i < 8; i++) x.fillRect(((i * 80 - t * 160) % W + W) % W, H * 0.86, 40, 5);
+      const cx = W * 0.4 + Math.sin(t * 1.3) * 30, cy = H * 0.74 + Math.abs(Math.sin(t * 8)) * -3;
+      x.fillStyle = "#dc2626"; x.fillRect(cx - 50, cy - 26, 100, 22); x.fillRect(cx - 28, cy - 42, 54, 18); x.fillStyle = "#93c5fd"; x.fillRect(cx - 22, cy - 38, 18, 12); x.fillRect(cx + 2, cy - 38, 18, 12);
+      x.fillStyle = "#111827"; [cx - 30, cx + 30].forEach((wx) => { x.beginPath(); x.arc(wx, cy - 2, 11, 0, 7); x.fill(); });
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.font = "bold 34px system-ui";
+      if (t < 3) { x.globalAlpha = Math.min(1, (3 - t)); x.fillText("THE GREAT ROAD TRIP", W / 2, H * 0.3); x.globalAlpha = 1; }
+      if (t > 10.5) { x.fillStyle = "rgba(0,0,0," + Math.min(1, (t - 10.5)) * 0.8 + ")"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff"; x.fillText("THE END", W / 2, H / 2); }
+      movie.tex.needsUpdate = true;
+    }
+    function updateMovie() {
+      if (!movie) return; const t = cine.t; drawMovie(t);
+      const k = ease(clamp(t / 13, 0, 1)); camera.position.set(HOME.x - 3.4 - k * 2, 5.6 - k * 0.6, HOME.z + 9.5 - k * 1.5); camera.lookAt(HOME.x - 5.5, 2.6, HOME.z - 6.4);
+      if (t > 5 && movie.said === 0) { movie.said = 1; speak("Ha ha ha! This is the best movie ever!", "Sam"); lineEl.innerHTML = `<b style="color:${WHO.Sam}">Sam</b> Ha ha! This is the best movie ever!`; lineEl.classList.add("on"); }
+      if (t > 9 && movie.said === 1) { movie.said = 2; lineEl.innerHTML = `<b style="color:${WHO.You}">You</b> Popcorn's on me next time.`; speak("Popcorn's on me next time.", "You"); }
+    }
+    function endMovie() {
+      if (!movie) return; if (home.tv) { home.tv.material.map = movie.old; home.tv.material.needsUpdate = true; } if (movie.beam) scene.remove(movie.beam); movie = null;
+      lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); kid.x = HOME.x - 3.6; kid.z = HOME.z + 2.2; kid.wT = 0;
+      setHealth(100); pdone("movie"); flash("MOVIE NIGHT \u2764 Full health");
+    }
+    // ---- Ferris wheel ride: the camera goes round the wheel and looks out over the city
+    let ferrisT0 = null;
+    function ferrisRide() {
+      if (cine.active) return; if (ps.cash < 10) { flash("A ticket is $10"); return; } setCash(ps.cash - 10, "Harbor Wheel ticket"); pdone("ferris");
+      ferrisT0 = { x: player.pos.x, z: player.pos.z }; startCine("ferris", 14); titleEl.textContent = "HARBOR WHEEL"; subEl.textContent = "ENJOY THE VIEW";
+      setTimeout(() => { if (cine.active && cine.mode === "ferris") { titleEl.textContent = ""; subEl.textContent = ""; } }, 2600); tone([659, 784, 988], 0.1, 0.04);
+    }
+    function updateFerris() {
+      const [wx, wz] = WHEEL, t = cine.t, a = -Math.PI / 2 + ease(clamp(t / 14, 0, 1)) * Math.PI * 2, R = 14.5, hy = 18;
+      const px = wx + Math.cos(a) * R, py = hy + Math.sin(a) * R; camera.position.set(px, py + 1.5, wz - 2.2);
+      const look = Math.atan2(-wx, -wz) + Math.sin(t * 0.4) * 0.7; camera.lookAt(px + Math.sin(look) * 60, py - 10, wz - 2.2 + Math.cos(look) * 60);
+    }
+    function endFerris() { if (ferrisT0) { player.pos.set(ferrisT0.x, 0, ferrisT0.z); ferrisT0 = null; } flash("What a view! \u{1F3A1}"); }
+    // ---- Metro: pay, hop on, and come out at the other station
+    let metro = null; const fadeEl = document.createElement("div"); fadeEl.className = "gta-fade"; host.appendChild(fadeEl);
+    function metroRide(p) {
+      if (!p || cine.active || inCar || inPlane) return; if (ps.cash < 5) { flash("The Metro costs $5"); return; } setCash(ps.cash - 5, "Metro fare"); pdone("metro");
+      const from = STATIONS[p.st], to = STATIONS[1 - p.st]; metro = { from, to, i: p.st, moved: false };
+      startCine("metro", 6.5); titleEl.textContent = "METRO"; subEl.textContent = "NEXT STOP: " + to.name; tone([784, 659], 0.25, 0.05);
+    }
+    function updateMetro(dt) {
+      if (!metro) return; const t = cine.t, st = metro.moved ? metro.to : metro.from, j = metro.moved ? 1 - metro.i : metro.i, fz = j ? -1 : 1, car = world.metroCars[j];
+      fadeEl.classList.toggle("on", t > 2 && t < 3.6);
+      if (t > 2.6 && !metro.moved) { metro.moved = true; player.pos.set(metro.to.x + 3, 0, metro.to.z); player.yaw = 0; if (kid.follow) { kid.x = metro.to.x + 1; kid.z = metro.to.z - 1; } }
+      const slide = metro.moved ? Math.max(0, 3.8 - t) * 9 : Math.max(0, t - 0.6) * Math.max(0, t - 0.6) * 4;
+      if (car) car.position.x = st.x + (metro.moved ? -slide : slide) * (j ? -1 : 1);
+      camera.position.set(st.x - 16 * (j ? -1 : 1), 5.5, st.z - fz * 9); camera.lookAt(st.x, 2.5, st.z + fz * 5);
+      if (metro.moved) { titleEl.textContent = metro.to.name; subEl.textContent = "WELCOME"; }
+    }
+    function endMetro() { fadeEl.classList.remove("on"); if (metro) { STATIONS.forEach((st, j) => { const c = world.metroCars[j]; if (c) c.position.x = st.x; }); if (!metro.moved) { player.pos.set(metro.to.x + 3, 0, metro.to.z); } } metro = null; }
+    // ---- every frame
+    function updateWorld(dt) {
+      updateKid(dt);
+      if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
+      if (world.bankRoof && world.bankRect) { const r = world.bankRect, ins = !inCar && Math.abs(player.pos.x - r.x) < r.hw && Math.abs(player.pos.z - r.z) < r.hd + 1; world.bankRoof.visible = !ins; }
+    }
     function loadProps() {
-      buildHouse();
+      buildHouse(); try { buildWorld(); } catch (e) { console.warn("[GTA] world", e); }
       loadGLB("assets/models/gta/props/cash.glb").then((src) => { if (torn) return; cashSrc = src; initLoot(); fillSafe(); }).catch((e) => console.warn("[GTA] cash", e));
       planProps();
       props.filter((p) => p.kind === "mart").forEach((p) => { p.g = buildMart(p.x, p.z, p.yaw); });
@@ -810,6 +1039,19 @@
           <div class="gta-shop-sec">Withdraw</div>
           <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="wd" data-amt="${a}"><kbd>${i + 4}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>
           <button class="atm-rob" data-rob="1" ${robbed ? "disabled" : ""}>${robbed ? "This ATM is empty" : "\u{1F528} Break it open (crime)"}</button></div>`;
+      } else if (p.kind === "kid") {
+        body = `<div class="gta-shop-bal one"><span>Sam<b>${kid.follow ? "With you" : "At home"}</b></span><span>Cash<b>${money(ps.cash)}</b></span></div>` +
+          [["hi5", "\u270B", "High five!", "Up top"], ["follow", kid.follow ? "\u{1F3E0}" : "\u{1F6B6}", kid.follow ? "Go home, Sam" : "Come with me", kid.follow ? "Sam walks back home" : "Sam follows you and rides in your car"],
+           ["joke", "\u{1F602}", "Tell me a joke", "Sam knows a LOT of jokes"], ["movie", "\u{1F3AC}", "Movie night", "Watch a movie on the projector at home"], ["cash", "\u{1F4B5}", "Give Sam $20", "For snacks"]]
+            .map((r, i) => `<button class="gta-shop-it" data-buy="kid:${r[0]}"><kbd>${i + 1}</kbd><i>${r[1]}</i><span>${r[2]}<small>${r[3]}</small></span><b></b></button>`).join("");
+      } else if (p.kind === "todo") {
+        const L = TODO.map(([k, t]) => [t, todoDone(k)]), n = L.filter((x) => x[1]).length;
+        body = `<div class="gta-shop-bal one"><span>Done<b>${n} / ${L.length}</b></span><span>Cash<b>${money(ps.cash)}</b></span></div><div class="todo">` + L.map(([t, ok]) => `<div class="todo-i ${ok ? "ok" : ""}"><i>${ok ? "\u2714" : ""}</i>${escP(t)}</div>`).join("") + `</div>`;
+      } else if (p.kind === "vault") {
+        const robbed = (p.robbedUntil || 0) > Date.now();
+        body = atmStage === "rob" ? `<div class="atm"><div class="atm-scr warn"><div class="atm-logo">\u26A0 VAULT ALARM</div><div class="atm-msg">Drilling the time lock\u2026</div><div class="atm-bar"><i style="width:${Math.round(atmRob * 100)}%"></i></div><small>Every cop in Harbor County is coming</small></div></div>`
+          : `<div class="atm"><div class="atm-scr"><div class="atm-logo">COASTLINE BANK \u00b7 VAULT</div><div class="atm-msg">${robbed ? "The vault is empty. Come back later." : "Time lock: CLOSED"}</div><small>${robbed ? "They're still counting what's missing" : "There's a LOT of cash behind this door"}</small></div>
+            <button class="atm-rob" data-rob="1" ${robbed ? "disabled" : ""}>${robbed ? "Already cracked" : "\u{1F529} Drill the vault (crime, 3 stars)"}</button></div>`;
       } else if (p.kind === "guns") {
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Grenades<b>${inv.grenade}</b></span></div>` +
           GUN_ORDER.map((k, i) => { const G2 = GUNS[k], own = inv[k]; return `<button class="gta-shop-it" data-buy="gun:${k}"><kbd>${i + 1}</kbd><i>${{ pistol: "\u{1F52B}", revolver: "\u{1F920}", shotgun: "\u{1F4A5}", smg: "\u26A1", rifle: "\u{1F3AF}" }[k]}</i><span>${own ? "Ammo: " : ""}${escP(G2.n)}<small>${own ? "Refill to " + G2.mag + " rounds" : { pistol: "12 rounds, quick and light", revolver: "6 heavy rounds", shotgun: "Close range, hits up to 3", smg: "40 rounds, hold FIRE", rifle: "30 rounds, long range" }[k]}</small></span><b>${money(own ? G2.ammoP : G2.price)}</b></button>`; }).join("") +
@@ -819,12 +1061,12 @@
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
       shopCard.querySelectorAll("[data-pin]").forEach((b) => b.onclick = () => atmKey(b.dataset.pin));
-      const rb = shopCard.querySelector("[data-rob]"); if (rb) rb.onclick = () => robATM();
+      const rb = shopCard.querySelector("[data-rob]"); if (rb) rb.onclick = () => p.kind === "vault" ? robVault() : robATM();
     }
     let atmStage = "pin", atmPin = "", atmRob = 0, atmTimer = 0;
     function atmKey(k) {
@@ -843,9 +1085,21 @@
         atmRob += 0.05; tone([180 + Math.random() * 120], 0.05, 0.03);
         if (atmRob >= 1) {
           clearInterval(atmTimer); const take = 150 + Math.round(Math.random() * 30) * 10; p.robbedUntil = Date.now() + 5 * 60000;
-          setCash(ps.cash + take, "ATM robbery"); tone([988, 1319, 1568], 0.06, 0.05); closeShop(); flash("ATM ROBBED +" + money(take)); addWanted(wanted < 2 ? 2 - wanted : 0);
+          setCash(ps.cash + take, "ATM robbery"); pdone("atm"); tone([988, 1319, 1568], 0.06, 0.05); closeShop(); flash("ATM ROBBED +" + money(take)); addWanted(wanted < 2 ? 2 - wanted : 0);
         } else renderShop();
       }, 150);
+    }
+    function robVault() {
+      const p = shopOpen; if (!p || p.kind !== "vault" || atmStage === "rob" || (p.robbedUntil || 0) > Date.now()) return;
+      atmStage = "rob"; atmRob = 0; renderShop(); addWanted(Math.max(0, 2 - wanted)); clearInterval(atmTimer);
+      atmTimer = setInterval(() => {
+        if (shopOpen !== p) { clearInterval(atmTimer); atmStage = "pin"; return; }
+        atmRob += 0.025; tone([140 + Math.random() * 90, 120], 0.05, 0.04); if (Math.random() < 0.3) tone([880, 660], 0.09, 0.03);
+        if (atmRob >= 1) {
+          clearInterval(atmTimer); const take = 2500 + Math.round(Math.random() * 25) * 100; p.robbedUntil = Date.now() + 10 * 60000;
+          setCash(ps.cash + take, "Bank vault"); pdone("vault"); tone([523, 659, 784, 1047], 0.08, 0.06); closeShop(); flash("VAULT CRACKED +" + money(take)); addWanted(Math.max(0, 3 - wanted)); shake = Math.max(shake, 0.4);
+        } else renderShop();
+      }, 200);
     }
     function atmMove(dir, amt) {
       const safe = shopOpen.kind === "safe", key = safe ? "safe" : "savings", have = pset[key] || 0;
@@ -857,6 +1111,7 @@
       tone([660, 990], 0.05, 0.03); renderShop(); shopNote((dir === "dep" ? (shopOpen.kind === "safe" ? "Put in " : "Deposited ") : (shopOpen.kind === "safe" ? "Took out " : "Withdrew ")) + money(a) + ".");
     }
     function buyItem(id) {
+      if (id.startsWith("kid:")) return kidDo(id.slice(4));
       if (id.startsWith("gun:") || id === "nades") {
         const k = id.slice(4), G2 = GUNS[k], cost = id === "nades" ? 150 : inv[k] ? G2.ammoP : G2.price;
         if (ps.cash < cost) return shopNote("You need " + money(cost - ps.cash) + " more cash. Try an ATM.", true);
@@ -874,7 +1129,7 @@
       const it = (shopOpen.kind === "vend" ? FIZZ : MART).find((x) => x.id === id); if (!it) return;
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
       setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
-      if (it.id === "glass") { closeShop(); drinkScene(it.hp); return; }
+      if (it.id === "glass") { closeShop(); pdone("fizz"); drinkScene(it.hp); return; }
       let note = "";
       if (it.id === "lotto") {
         const r = Math.random(), win = r < 0.02 ? 500 : r < 0.08 ? 100 : r < 0.25 ? 10 : r < 0.4 ? 5 : 0;
@@ -1286,13 +1541,23 @@
       }
     }
     function killCop(c) { if (c.dead) return; c.dead = true; c.deadT = 0; c.grp.rotation.set(0, c.grp.rotation.y, Math.PI / 2); c.grp.position.y = 0.6; }
+    let deathT = 0, deathKind = "";
+    function deathScreen(kind, subText) {
+      deathT = 0; deathKind = kind; host.classList.add("dying");
+      wastedEl.querySelector(".gta-wasted-t").textContent = kind === "busted" ? "BUSTED" : "WASTED"; wastedEl.classList.toggle("busted", kind === "busted");
+      let sub = wastedEl.querySelector(".gta-wasted-sub"); if (!sub) { sub = document.createElement("div"); sub.className = "gta-wasted-sub"; wastedEl.insertBefore(sub, wastedEl.querySelector(".gta-respawn")); }
+      sub.textContent = subText; wastedEl.classList.remove("slam"); void wastedEl.offsetWidth; wastedEl.classList.add("slam"); wastedEl.hidden = false;
+      if (phoneOpen) togglePhone(false); hush();
+      if (kind === "busted") { tone([880, 660, 880, 660], 0.18, 0.05); setTimeout(() => tone([196, 147], 0.4, 0.08), 900); }
+      else { tone([294, 220, 165, 110], 0.22, 0.07); setTimeout(() => tone([82, 62], 0.6, 0.09), 900); }
+    }
     function wasted() {
-      dead = true; wastedEl.querySelector(".gta-wasted-t").textContent = "WASTED"; wastedEl.classList.remove("busted");
-      const sub = wastedEl.querySelector(".gta-wasted-sub"); if (sub) sub.remove();
-      wastedEl.hidden = false; shake = Math.max(shake, 1);
+      dead = true; shake = Math.max(shake, 1);
+      const bill = Math.min(ps.cash, Math.max(50, Math.round(ps.cash * 0.05))); if (bill > 0) setCash(ps.cash - bill, "Hospital bill");
+      deathScreen("wasted", "Hospital bill: " + money(bill));
     }
     function respawn() {
-      dead = false; wastedEl.hidden = true; wanted = 0; wantedT = 0; updateStars(); setHealth(100); heat.seen = false; starsEl.classList.remove("search");
+      dead = false; wastedEl.hidden = true; host.classList.remove("dying"); wastedEl.classList.remove("slam"); if (char) { char.rotation.x = 0; char.rotation.z = 0; char.position.y = 0; } wanted = 0; wantedT = 0; updateStars(); setHealth(100); heat.seen = false; starsEl.classList.remove("search");
       vehicles.filter((v) => v.ai && v.ai.kind === "police" && v.ai.mode !== "patrol").forEach(removeAI);
       cops.forEach((c) => scene.remove(c.grp)); cops.length = 0;
       if (inPlane) { inPlane = null; host.classList.remove("flying"); stopPlaneSound(); fltEl.hidden = true; }
@@ -1485,7 +1750,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (inCar) {
         const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true; if (hotwire) { hotwire = null; renderHot(); }
@@ -1540,7 +1805,7 @@
       if (!hotwire || cine.active) return;
       if (hotwire.seq[hotwire.i] === c) {
         hotwire.i++; tone([1400 + hotwire.i * 200], 0.04, 0.04);
-        if (hotwire.i >= hotwire.seq.length) { const v = hotwire.v; v.hot = true; hotwire = null; renderHot(); tone([110, 140, 180], 0.12, 0.06); flash("ENGINE STARTED"); return; }
+        if (hotwire.i >= hotwire.seq.length) { const v = hotwire.v; v.hot = true; hotwire = null; renderHot(); pdone("hotwire"); tone([110, 140, 180], 0.12, 0.06); flash("ENGINE STARTED"); return; }
       } else { shake = Math.max(shake, 0.25); tone([90, 70], 0.08, 0.06); hotwire.i = 0; hotEl.classList.remove("zap"); void hotEl.offsetWidth; hotEl.classList.add("zap"); }
       renderHot();
     }
@@ -2200,11 +2465,8 @@
     function busted() {
       dead = true; bustT = 0; actionEl.textContent = "";
       const fine = Math.min(ps.cash, Math.max(100, Math.round(ps.cash * 0.1)));
-      wastedEl.querySelector(".gta-wasted-t").textContent = "BUSTED"; wastedEl.classList.add("busted");
-      let sub = wastedEl.querySelector(".gta-wasted-sub"); if (!sub) { sub = document.createElement("div"); sub.className = "gta-wasted-sub"; wastedEl.insertBefore(sub, wastedEl.querySelector(".gta-respawn")); }
-      sub.textContent = "Fine: " + money(fine) + " · grenades taken";
       setCash(ps.cash - fine, "Police fine"); inv.grenade = 0; updateWeaponHUD();
-      wastedEl.hidden = false; if (phoneOpen) togglePhone(false);
+      deathScreen("busted", "Fine: " + money(fine) + " · grenades taken");
     }
     // radar (top-left): turns with the camera; shows roads, police, the search zone and pickups
     const radar = host.querySelector("#gta-radar"), rg = radar.getContext("2d");
@@ -2514,7 +2776,7 @@
     // -- cutscenes --
     const nowMs = () => (window.performance && performance.now ? performance.now() : Date.now());
     function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); host.classList.add("in-cine"); }
-    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
+    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); if (cine.mode === "movie") endMovie(); if (cine.mode === "ferris") endFerris(); if (cine.mode === "metro") endMetro(); hush(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
       if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.actorObj) scene.remove(sc.actorObj); if (sc && sc.onEnd) sc.onEnd(); if (sc && sc.cb) sc.cb(); } }
     function startIntro() {
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
@@ -2523,7 +2785,7 @@
     // ---- story cutscenes: each plays once (first time you get somewhere or do something), all can be replayed from the phone ----
     const lineEl = host.querySelector("#gta-line");
     const ease = (k) => k * k * (3 - 2 * k), mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-    const WHO = { Mom: "#f9a8d4", Kira: "#fdba74", Dex: "#86efac", Tower: "#7dd3fc", Security: "#fca5a5", You: "#fde047" };
+    const WHO = { Sam: "#67e8f9", Mom: "#f9a8d4", Kira: "#fdba74", Dex: "#86efac", Tower: "#7dd3fc", Security: "#fca5a5", You: "#fde047" };
     // a shot either flies the camera from p0 to p1 looking from l0 to l1 (world or relative to the anchor), or uses cam(k, A)
     const orbit = (r, y, a0, a1, ly) => (k, A) => { const a = A.yaw + a0 + (a1 - a0) * k; return { p: [A.x + Math.sin(a) * r, y, A.z + Math.cos(a) * r], l: [A.x, ly, A.z] }; };
     const SCENES = {
@@ -2556,7 +2818,7 @@
         shots: [ { d: 3.4, cam: orbit(10, 3.2, 0.5, 1.7, 1.2) }, { d: 3, cam: orbit(7, 2, 3, 3.5, 1.4) } ],
         lines: [[0.3, "Dex", "Nice wheels. Not yours, but nice."], [3.3, "Dex", "Need a car later? Call me and I'll drop one off."]] },
     };
-    const SCENE_ORDER = ["home", "airport", "flight", "cash", "rifle", "car"];
+    const SCENE_ORDER = ["home", "airport", "flight", "cash", "rifle", "car", "sam"];
     let sceneQ = null;
     function sceneSeen(id) { return !!(pset.scenes && pset.scenes[id]); }
     function queueScene(id) { if (!sceneSeen(id)) sceneQ = id; }
@@ -2593,7 +2855,7 @@
       let li = -1; sc.lines.forEach((x, j) => { if (cine.t >= x[0]) li = j; });
       if (sc.actorObj) { const u = sc.actorObj.userData, talk = li >= 0 && sc.lines[li][1] === sc.actor; u.armR.rotation.x = talk ? -0.7 + Math.sin(cine.t * 7) * 0.4 : 0; u.armL.rotation.x = talk ? Math.sin(cine.t * 5) * 0.2 : 0; }
       if (li !== cine.lineAt && li >= 0 && sc.lines[li][1] === "You") oneShot("nod");
-      if (li !== cine.lineAt) { cine.lineAt = li; if (li >= 0) { const [, who, text] = sc.lines[li]; lineEl.innerHTML = `<b style="color:${WHO[who] || "#fff"}">${who === "Security" ? "Airport Security" : who}</b> ${escP(text)}`; lineEl.classList.add("on"); } }
+      if (li !== cine.lineAt) { cine.lineAt = li; if (li >= 0) { const [, who, text] = sc.lines[li]; lineEl.innerHTML = `<b style="color:${WHO[who] || "#fff"}">${who === "Security" ? "Airport Security" : who}</b> ${escP(text)}`; lineEl.classList.add("on"); speak(text, who); } }
     }
     function sceneTriggers() {   // called every frame outside cutscenes
       if (cine.active || dead || wanted || shopOpen || osOpen) return;
@@ -2601,17 +2863,19 @@
       if (inPlane) return;
       const x = inCar ? inCar.pos.x : player.pos.x, z = inCar ? inCar.pos.z : player.pos.z;
       if (!sceneSeen("home") && !inCar && Math.abs(x - HOME.x) < 17 && Math.abs(z - HOME.z) < 17) return playScene("home");
+      if (sceneSeen("home") && !sceneSeen("sam") && home.inside && kid.g) { kid.x = HOME.x - 4; kid.z = HOME.z - 1.5; return playScene("sam"); }
       if (!sceneSeen("airport") && x > 196 && inAirport(x, z)) return playScene("airport");
     }
     // ==================== story missions (Mom, Kira and Dex), each with an intro and an ending cutscene ====================
     const objEl = host.querySelector("#gta-obj"), mresEl = host.querySelector("#gta-mres");
-    const CONTACT = { Mom: { css: "#ec4899", ped: 0xdb2777, hat: 0x6b4423 }, Kira: { css: "#f97316", ped: 0xf97316, hat: 0x111111 }, Dex: { css: "#22c55e", ped: 0x166534, hat: 0x0f172a } };
+    const CONTACT = { Sam: { css: "#22d3ee", ped: 0x06b6d4, hat: 0x3b2314 }, Mom: { css: "#ec4899", ped: 0xdb2777, hat: 0x6b4423 }, Kira: { css: "#f97316", ped: 0xf97316, hat: 0x111111 }, Dex: { css: "#22c55e", ped: 0x166534, hat: 0x0f172a } };
     function spawnActor(sc) {   // the character you're talking to steps in front of you
       const A = sc.A; let ax = 0, az = 0;
       for (const da of [0, 0.9, -0.9, 1.8, -1.8, Math.PI]) { const a = player.yaw + da; ax = player.pos.x + Math.sin(a) * 4.2; az = player.pos.z + Math.cos(a) * 4.2; if (!nearestBlocked(ax, az)) break; }
       const c = CONTACT[sc.actor] || CONTACT.Dex, g = makePed(c.ped);
       if (sc.actor === "Mom") { const bun = new T.Mesh(new T.SphereGeometry(0.32, 10, 8), new T.MeshLambertMaterial({ color: c.hat })); bun.position.set(0, 4.0, -0.25); g.add(bun); }
       if (sc.actor === "Kira") { const sh = new T.Mesh(new T.BoxGeometry(0.74, 0.16, 0.1), new T.MeshLambertMaterial({ color: c.hat })); sh.position.set(0, 3.58, 0.37); g.add(sh); }
+      if (sc.actor === "Sam") { g.scale.setScalar(0.6); const hair = new T.Mesh(new T.BoxGeometry(0.78, 0.26, 0.78), new T.MeshLambertMaterial({ color: c.hat })); hair.position.set(0, 3.92, -0.02); g.add(hair); }
       if (sc.actor === "Dex") { const cap = new T.Mesh(new T.BoxGeometry(0.78, 0.22, 0.95), new T.MeshLambertMaterial({ color: c.hat })); cap.position.set(0, 3.94, 0.1); g.add(cap); }
       g.position.set(ax, 0, az); g.rotation.y = Math.atan2(player.pos.x - ax, player.pos.z - az); scene.add(g); shadowify(g, true, false);
       player.yaw = Math.atan2(ax - player.pos.x, az - player.pos.z);
@@ -2628,6 +2892,8 @@
       const d = end / 3;
       return { name, where: "player", actor: who, title: opt.title, sub: opt.sub, lines, shots: [{ d, cam: twoShot(-0.25, 0.25) }, { d, cam: overShoulder(true) }, { d, cam: overShoulder(false) }] };
     }
+    SCENES.sam = dialog("Sam", "Sam", [[0.3, "Sam", "You're home! Guess what? I got a gold star at school today!"], [3.8, "You", "That's awesome, kiddo. I'm proud of you."],
+      [6.8, "Sam", "Can we have a movie night with the projector? Pleeease?"], [10, "You", "Deal. And if you stay close, you can ride around the city with me."], [14, "Sam", "Best. Day. EVER!"]], { title: "SAM", sub: "YOUR KID" });
     const MS = {}; let MISSIONS = [];
     function initMissions() {
       const spot = (x, z) => openSpot(x, z);
@@ -2876,6 +3142,9 @@
         sceneCamera();
       } else if (cine.mode === "drink") {
         updateDrink(dt);
+      } else if (cine.mode === "movie") { updateMovie(dt);
+      } else if (cine.mode === "ferris") { updateFerris(dt);
+      } else if (cine.mode === "metro") { updateMetro(dt);
       } else { // pickup close-up orbit
         const a = cine.t * 2.2 + player.yaw, r = 6.5;
         camera.position.set(cx0 + Math.sin(a) * r, 4.2, cz0 + Math.cos(a) * r); camera.lookAt(cx0, 3.2, cz0);
@@ -2913,6 +3182,9 @@
       ["Cash bundle", "Dekrayzis (skfb.ly/6TnEz)", "CC BY 4.0 · converted to GLB, texture resized"],
       ["Gun (Ranger rifle)", "Dries Deryckere (skfb.ly/CJTF)", "CC BY 4.0 · re-oriented, textures resized"],
       ["Character animations", "Mixamo", "Used under the Mixamo terms"],
+      ["Palm Trees", "ElectroNick (Sketchfab)", "CC BY 4.0 · one tree kept, textures resized"], ["Maple Trees", "Jagobo (Sketchfab)", "CC BY 4.0 · one tree kept, leaves thinned"],
+      ["Ferris wheel", "Steven.Nabil (Sketchfab)", "CC BY 4.0 · simplified"], ["Subway Car", "james_phan (Sketchfab)", "CC BY 4.0 · simplified"], ["Bank Vault", "AJ (Sketchfab)", "CC BY 4.0 · textures resized"],
+      ["Blue Clipboard", "Salehin Sajid (Sketchfab)", "CC BY 4.0"], ["Commercial Drink Fridge", "cjpcpc (Sketchfab)", "Sketchfab Standard · labels replaced with made-up sodas"], ["Digital Projector", "assetfactory (Sketchfab)", "Sketchfab Standard · simplified"],
     ];
     const WALLS = [
       { n: "Sunset", bg: "radial-gradient(120% 60% at 50% 100%,#ffb36b 0%,transparent 60%),linear-gradient(170deg,#ff7a59 0%,#c2417a 45%,#3b1d60 100%)" },
@@ -3701,11 +3973,15 @@
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
       if (fireHeld && GUNS[equipped] && GUNS[equipped].auto && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + GUNS[equipped].auto; fire(); }   // hold to keep firing
       if (!dead) { updateLoot(dt); updateHome(); sceneTriggers(); }
+      updateWorld(dt);
       updateMission(dt);
 
       // ---- driving vs on-foot ----
       if (dead) {
-        // frozen while WASTED — no movement, driving, or actions
+        // frozen while WASTED/BUSTED: the body drops, then you respawn by yourself after a few seconds
+        deathT += dt;
+        if (char && !inCar && !inPlane && deathKind === "wasted") { char.rotation.x = -Math.min(deathT * 2.6, 1.5); char.position.y = Math.min(deathT * 0.5, 0.35); }
+        if (deathT > 8.5) respawn();
       } else if (inPlane) {
         flyPlane(dt);
         if (char) char.visible = false;
@@ -3741,7 +4017,7 @@
       // proximity hint for stealing a car
       const nv = nearestVehicle(), np = nearestPlane();
       const npr = nearProp();
-      carHintEl.textContent = npr ? PROPS[npr.kind].icon + "  Use the " + PROPS[npr.kind].name + (npr.kind === "pc" ? " (Sunset OS)" : "") + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
+      carHintEl.textContent = npr ? PROPS[npr.kind].icon + "  " + (PROPS[npr.kind].hint || "Use the " + PROPS[npr.kind].name) + (npr.kind === "pc" ? " (Sunset OS)" : "") + "  ·  E" : np ? "\u2708\uFE0F  Fly the " + np.name + "  ·  E" : nv ? "\u{1F697}  Steal " + nv.name + "  ·  E" : "";
       }
 
       if (mixer) mixer.update(dt);
@@ -3775,6 +4051,8 @@
         camera.lookAt(tgt);
       }
 
+      if (dead) { const k = ease(Math.min(deathT / 3.2, 1)), a = camYaw + deathT * 0.22, o = inCar ? inCar.pos : inPlane ? inPlane.pos : player.pos, r = 7 + k * 7;
+        camera.position.set(o.x - Math.sin(a) * r, (inPlane ? o.y : 0) + 3.5 + k * 15, o.z - Math.cos(a) * r); camera.lookAt(o.x, (inPlane ? o.y : 0) + 1.2, o.z); }
       if (inCar) { const want = 60 + clamp(Math.abs(inCar.speed) / inCar.maxSpeed, 0, 1.2) * 12 + (DRV.boosting ? 7 : 0); if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * clamp(dt * 3, 0, 1); camera.updateProjectionMatrix(); } }
       // keep the sun's shadow frustum tight around the player (snapped to whole texels to avoid shimmer)
       if (sun.castShadow) {
@@ -3911,7 +4189,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },

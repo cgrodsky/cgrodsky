@@ -6507,3 +6507,20 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .atm-pad button:active { transform: scale(.95); }
 .atm-rob { width: 100%; margin-top: 10px; min-height: 42px; border-radius: 12px; border: 1px solid rgba(239,68,68,.5); background: rgba(127,29,29,.5); color: #fecaca; font: 700 13px system-ui; cursor: pointer; }
 .atm-rob:disabled { opacity: .45; cursor: default; }
+/* GTA: fades, to-do list, dramatic WASTED / BUSTED */
+.gta-fade { position: absolute; inset: 0; z-index: 6; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+.gta-fade.on { opacity: 1; }
+.todo { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.todo-i { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.06); color: #e5e7eb; font: 600 14px system-ui; }
+.todo-i i { width: 20px; height: 20px; border-radius: 6px; border: 2px solid #64748b; display: grid; place-items: center; font-style: normal; font-size: 13px; color: #052e16; flex: none; }
+.todo-i.ok { color: #86efac; } .todo-i.ok i { background: #22c55e; border-color: #22c55e; }
+.gta canvas { transition: filter .6s ease; }
+.gta.dying canvas { filter: grayscale(1) contrast(1.15) brightness(.85); transition: filter 1.6s ease; }
+.gta-wasted.slam { animation: wbg 1.1s ease both; }
+@keyframes wbg { from { background-color: rgba(0,0,0,0); } }
+.gta-wasted.slam .gta-wasted-t { font-size: clamp(54px, 13vw, 92px); animation: wslam .75s cubic-bezier(.2,1.5,.4,1) .8s both; }
+@keyframes wslam { 0% { transform: scale(3.4); opacity: 0; letter-spacing: 34px; filter: blur(6px); } 55% { opacity: 1; filter: blur(0); } 100% { transform: scale(1); opacity: 1; letter-spacing: 4px; } }
+.gta-wasted.slam .gta-wasted-sub { animation: wfade .5s ease 1.7s both; }
+.gta-wasted.slam .gta-respawn { animation: wfade .5s ease 2.3s both; }
+@keyframes wfade { from { opacity: 0; transform: translateY(12px); } }
+.gta-wasted.slam::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 120px; margin-top: -86px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.55) 20%, rgba(0,0,0,.55) 80%, transparent); z-index: -1; animation: wfade .4s ease .75s both; }
