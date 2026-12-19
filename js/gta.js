@@ -137,6 +137,7 @@
         <div class="gta-map-hint">Tap the map to set a route · drag to move · pinch or scroll to zoom</div>
       </div>
       <div class="gta-obj" id="gta-obj" hidden></div>
+      <div class="gta-hot" id="gta-hot" hidden></div>
       <div class="gta-mres" id="gta-mres" hidden></div>
       <div class="gta-os" id="gta-os" hidden></div>
       <div class="gta-shop" id="gta-shop" hidden><div class="gta-shop-card" role="dialog" aria-modal="true"></div></div>
@@ -542,9 +543,9 @@
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
-      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2 }, P_RAD = { mart: 4.5, bed: 3.4 };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" } };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4 };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
@@ -558,6 +559,22 @@
         addProp(kind, x, z, Math.atan2(nx, nz)); props[props.length - 1].onPad = true; i++;
       } };
       put("atm", 6); put("vend", 5);
+      // the gun counter: a service window in the front wall of AMMU-NATION
+      const gs = bldPlan.find((p) => p.shop && p.shop.key === "revolver");
+      if (gs) { const [nx, nz] = gs.shop.front; addProp("guns", gs.cx + nx * (gs.hw - 0.1) + (nz ? 6 : 0), gs.cz + nz * (gs.hd - 0.1) + (nx ? 6 : 0), Math.atan2(nx, nz)); }
+    }
+    function buildGunCounter(x, z, yaw) {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+      const box = (w, h, d, px, py, pz, col, m) => { const lo = new T.MeshLambertMaterial({ color: col }), hi = new T.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: m || 0.1 }); const b = new T.Mesh(new T.BoxGeometry(w, h, d), lo); b.position.set(px, py, pz); g.add(b); dual(b, hi); return b; };
+      box(6.4, 4.6, 0.5, 0, 2.3, 0.25, 0x2a1414);                 // frame
+      { const gl = new T.Mesh(new T.PlaneGeometry(5.2, 2.2), glowMat(0x3b0d0d, 1.2)); gl.position.set(0, 2.6, 0.52); g.add(gl); }
+      box(6.2, 0.18, 1.3, 0, 1.75, 0.95, 0x9ca3af, 0.6);         // counter ledge
+      box(6.2, 1.66, 0.3, 0, 0.83, 0.6, 0x3f1d1d);
+      for (let i = 0; i < 4; i++) { const k = ["pistol", "revolver", "shotgun", "smg"][i]; if (!weaponModels[k] && k !== "revolver") continue; }
+      ["pistol", "shotgun", "smg"].forEach((k, i) => { const m = buildGun(k); m.scale.setScalar(k === "pistol" ? 0.9 : 0.7); m.rotation.set(0, Math.PI / 2, 0); m.position.set(-1.6 + i * 1.6, 2.7, 0.62); g.add(m); });
+      { const c = document.createElement("canvas"); c.width = 512; c.height = 96; const x2 = c.getContext("2d"); x2.fillStyle = "#7f1d1d"; x2.fillRect(0, 0, 512, 96); x2.fillStyle = "#fde68a"; x2.font = "bold 52px system-ui"; x2.textAlign = "center"; x2.textBaseline = "middle"; x2.fillText("GUN COUNTER", 256, 50);
+        const t = new T.CanvasTexture(c); canvasTex.push(t); const sign = new T.Mesh(new T.PlaneGeometry(5, 0.95), glowMat(0xffffff, 1.3, { map: t })); sign.position.set(0, 4.15, 0.52); g.add(sign); }
+      shadowify(g); return g;
     }
     function buildMart(x, z, yaw) {
       const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; g.scale.setScalar(2); scene.add(g);   // built in metres, the world is ~2 units per metre
@@ -728,6 +745,7 @@
       planProps();
       props.filter((p) => p.kind === "mart").forEach((p) => { p.g = buildMart(p.x, p.z, p.yaw); });
       props.filter((p) => p.kind === "pc").forEach((p) => { p.g = buildPC(p.x, p.z, p.yaw); });
+      props.filter((p) => p.kind === "guns").forEach((p) => { p.g = buildGunCounter(p.x, p.z, p.yaw); });
       loadGLB("assets/models/gta/props/water.glb").then((src) => { if (torn) return; const mart = props.find((p) => p.kind === "mart"); if (!mart) return;
         for (let i = 0; i < 5; i++) { const b = normModel(src, 0.34); b.position.set(-1.6 + i * 0.26, 1.35, 0.45); mart.g.add(b); shadowify(b, true, false); } }).catch(() => {});
       ["atm", "vend"].forEach((kind) => {
@@ -764,6 +782,7 @@
       { id: "classic", n: "FIZZ Classic", d: "+8 health", p: 2, hp: 8, i: "\u{1F964}" },
       { id: "zero", n: "FIZZ Zero", d: "+8 health", p: 2, hp: 8, i: "\u{1F9CA}" },
       { id: "cherry", n: "FIZZ Cherry", d: "+10 health", p: 3, hp: 10, i: "\u{1F352}" },
+      { id: "glass", n: "FIZZ Cane \u00b7 glass bottle", d: "+25 health \u00b7 real cane sugar", p: 4, hp: 25, i: "\u{1FAE7}" },
     ];
     const shopEl = host.querySelector("#gta-shop"), shopCard = shopEl.querySelector(".gta-shop-card");
     const sav = () => pset.savings || 0;
@@ -780,20 +799,53 @@
         body = `<div class="gta-shop-bal one"><span>Health<b>${Math.round(health)}</b></span><span>Wanted<b>${wanted ? "\u2605".repeat(wanted) : "None"}</b></span></div>
           <button class="gta-shop-it" data-buy="sleep"><kbd>1</kbd><i>\u{1F634}</i><span>Sleep<small>Full health, and you wake up here after being wasted or busted</small></span><b>Free</b></button>`;
       } else if (p.kind === "atm") {
-        body = `<div class="gta-shop-bal"><span>Cash<b>${money(ps.cash)}</b></span><span>Savings<b>${money(sav())}</b></span></div>
-          <div class="gta-shop-sec">Deposit <small>money in savings is safe from police fines</small></div>
+        const robbed = (p.robbedUntil || 0) > Date.now();
+        if (atmStage === "pin") body = `<div class="atm"><div class="atm-scr"><div class="atm-logo">COASTLINE BANK</div><div class="atm-msg">Please enter your PIN</div><div class="atm-pin">${"\u25CF ".repeat(atmPin.length)}${"_ ".repeat(4 - atmPin.length)}</div><small>Any 4 numbers · tap the keys or type them</small></div>
+          <div class="atm-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "\u232B", 0, "OK"].map((k) => `<button data-pin="${k}">${k}</button>`).join("")}</div>
+          <button class="atm-rob" data-rob="1" ${robbed ? "disabled" : ""}>${robbed ? "Already busted open" : "\u{1F528} Break it open (crime)"}</button></div>`;
+        else if (atmStage === "rob") body = `<div class="atm"><div class="atm-scr warn"><div class="atm-logo">\u26A0 TAMPER ALARM</div><div class="atm-msg">Cracking the cash box\u2026</div><div class="atm-bar"><i style="width:${Math.round(atmRob * 100)}%"></i></div><small>Police are on the way</small></div></div>`;
+        else body = `<div class="atm"><div class="atm-scr"><div class="atm-logo">COASTLINE BANK</div><div class="atm-bal"><span>Cash<b>${money(ps.cash)}</b></span><span>Savings<b>${money(sav())}</b></span></div><small>Money in savings is safe from police fines</small></div>
+          <div class="gta-shop-sec">Deposit</div>
           <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="dep" data-amt="${a}"><kbd>${i + 1}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>
           <div class="gta-shop-sec">Withdraw</div>
-          <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="wd" data-amt="${a}"><kbd>${i + 4}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>`;
+          <div class="gta-shop-row">${[100, 500, "all"].map((a, i) => `<button data-atm="wd" data-amt="${a}"><kbd>${i + 4}</kbd>${a === "all" ? "All" : "$" + a}</button>`).join("")}</div>
+          <button class="atm-rob" data-rob="1" ${robbed ? "disabled" : ""}>${robbed ? "This ATM is empty" : "\u{1F528} Break it open (crime)"}</button></div>`;
+      } else if (p.kind === "guns") {
+        body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Grenades<b>${inv.grenade}</b></span></div>` +
+          GUN_ORDER.map((k, i) => { const G2 = GUNS[k], own = inv[k]; return `<button class="gta-shop-it" data-buy="gun:${k}"><kbd>${i + 1}</kbd><i>${{ pistol: "\u{1F52B}", revolver: "\u{1F920}", shotgun: "\u{1F4A5}", smg: "\u26A1", rifle: "\u{1F3AF}" }[k]}</i><span>${own ? "Ammo: " : ""}${escP(G2.n)}<small>${own ? "Refill to " + G2.mag + " rounds" : { pistol: "12 rounds, quick and light", revolver: "6 heavy rounds", shotgun: "Close range, hits up to 3", smg: "40 rounds, hold FIRE", rifle: "30 rounds, long range" }[k]}</small></span><b>${money(own ? G2.ammoP : G2.price)}</b></button>`; }).join("") +
+          `<button class="gta-shop-it" data-buy="nades"><kbd>6</kbd><i>\u{1F4A3}</i><span>Grenades \u00d73<small>Throw with G or GRENADE</small></span><b>${money(150)}</b></button>`;
       } else {
         const list = p.kind === "vend" ? FIZZ : MART;
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
+      shopCard.querySelectorAll("[data-pin]").forEach((b) => b.onclick = () => atmKey(b.dataset.pin));
+      const rb = shopCard.querySelector("[data-rob]"); if (rb) rb.onclick = () => robATM();
+    }
+    let atmStage = "pin", atmPin = "", atmRob = 0, atmTimer = 0;
+    function atmKey(k) {
+      if (atmStage !== "pin") return;
+      if (k === "\u232B") atmPin = atmPin.slice(0, -1); else if (k === "OK") { if (atmPin.length < 4) return shopNote("Enter 4 numbers.", true); } else if (atmPin.length < 4) atmPin += k;
+      tone([1200], 0.04, 0.03);
+      if (atmPin.length === 4 && (k === "OK" || atmPin.length === 4)) { atmStage = "menu"; tone([660, 990], 0.06, 0.03); }
+      renderShop(); if (atmStage === "menu") shopNote("Welcome back!");
+    }
+    function robATM() {
+      const p = shopOpen; if (!p || p.kind !== "atm" || atmStage === "rob" || (p.robbedUntil || 0) > Date.now()) return;
+      atmStage = "rob"; atmRob = 0; renderShop(); crime(2, "ATM robbery reported.");
+      clearInterval(atmTimer);
+      atmTimer = setInterval(() => {
+        if (shopOpen !== p) { clearInterval(atmTimer); atmStage = "pin"; return; }
+        atmRob += 0.05; tone([180 + Math.random() * 120], 0.05, 0.03);
+        if (atmRob >= 1) {
+          clearInterval(atmTimer); const take = 150 + Math.round(Math.random() * 30) * 10; p.robbedUntil = Date.now() + 5 * 60000;
+          setCash(ps.cash + take, "ATM robbery"); tone([988, 1319, 1568], 0.06, 0.05); closeShop(); flash("ATM ROBBED +" + money(take)); addWanted(wanted < 2 ? 2 - wanted : 0);
+        } else renderShop();
+      }, 150);
     }
     function atmMove(dir, amt) {
       const safe = shopOpen.kind === "safe", key = safe ? "safe" : "savings", have = pset[key] || 0;
@@ -805,6 +857,15 @@
       tone([660, 990], 0.05, 0.03); renderShop(); shopNote((dir === "dep" ? (shopOpen.kind === "safe" ? "Put in " : "Deposited ") : (shopOpen.kind === "safe" ? "Took out " : "Withdrew ")) + money(a) + ".");
     }
     function buyItem(id) {
+      if (id.startsWith("gun:") || id === "nades") {
+        const k = id.slice(4), G2 = GUNS[k], cost = id === "nades" ? 150 : inv[k] ? G2.ammoP : G2.price;
+        if (ps.cash < cost) return shopNote("You need " + money(cost - ps.cash) + " more cash. Try an ATM.", true);
+        if (id !== "nades" && inv[k] && getAmmo(k) >= G2.mag) return shopNote("Your " + G2.n + " is already full.", true);
+        setCash(ps.cash - cost, "AMMU-NATION · " + (id === "nades" ? "Grenades" : G2.n));
+        if (id === "nades") { inv.grenade += 3; updateWeaponHUD(); renderShop(); tone([300, 420], 0.05, 0.04); return shopNote("Three grenades. Throw with G."); }
+        const fresh = !inv[k]; inv[k] = true; setAmmo(k, G2.mag); if (fresh || !equipped) equip(k); else updateWeaponHUD();
+        gunSound2("pistol"); renderShop(); return shopNote(fresh ? "Bought the " + G2.n + ". Swap guns with X or tap the gun name." : "Refilled the " + G2.n + ".");
+      }
       if (id === "sleep") {
         if (wanted) return shopNote("You can't sleep with the police after you.", true);
         setHealth(100); pset.homeSpawn = 1; saveP(); host.classList.add("sleeping"); setTimeout(() => host.classList.remove("sleeping"), 1400);
@@ -813,6 +874,7 @@
       const it = (shopOpen.kind === "vend" ? FIZZ : MART).find((x) => x.id === id); if (!it) return;
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
       setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
+      if (it.id === "glass") { closeShop(); drinkScene(it.hp); return; }
       let note = "";
       if (it.id === "lotto") {
         const r = Math.random(), win = r < 0.02 ? 500 : r < 0.08 ? 100 : r < 0.25 ? 10 : r < 0.4 ? 5 : 0;
@@ -821,13 +883,14 @@
       tone(shopOpen.kind === "vend" ? [180, 120] : [880, 1320], 0.06, 0.035); renderShop(); shopNote(note);
     }
     function openShop(p) {
-      shopOpen = p; if (phoneOpen) togglePhone(false); keys.w = keys.a = keys.s = keys.d = false;
+      shopOpen = p; atmStage = "pin"; atmPin = ""; if (phoneOpen) togglePhone(false); keys.w = keys.a = keys.s = keys.d = false;
       renderShop(); shopEl.hidden = false; host.classList.add("shop-open"); tone([520, 780], 0.05, 0.03);
       if (p.g) player.yaw = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
     }
     function closeShop() { if (!shopOpen) return; shopOpen = null; shopEl.hidden = true; host.classList.remove("shop-open"); last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
     function shopKey(k) {
       if (k === "Escape" || k === "e" || k === "Backspace") return closeShop();
+      if (shopOpen.kind === "atm" && atmStage === "pin") { if (/^[0-9]$/.test(k)) atmKey(k); else if (k === "Enter") atmKey("OK"); return; }
       const n = parseInt(k, 10); if (!(n >= 1)) return;
       const btn = shopCard.querySelectorAll("[data-atm],[data-buy]")[n - 1]; if (btn) btn.click();
     }
@@ -1018,8 +1081,32 @@
     const carHintEl = host.querySelector("#gta-carhint"), speedEl = host.querySelector("#gta-speed");
     const cops = []; let wanted = 0, wantedT = 0, health = 100, dead = false;
     const healthFill = host.querySelector("#gta-health-fill"), starsEl = host.querySelector("#gta-stars"), wastedEl = host.querySelector("#gta-wasted");
-    const inv = { revolver: false, rifle: false, grenade: 0 };
+    const inv = { revolver: false, rifle: false, grenade: 0, pistol: false, smg: false, shotgun: false };
+    // every gun: name on the HUD, magazine size, full-auto fire delay (ms), and how big it is in the hand
+    const GUNS = {
+      pistol: { n: "HARBOR 9MM", mag: 12, hand: 30, price: 300, ammoP: 40 },
+      revolver: { n: ".357 MAGNUM", mag: 6, hand: 24, price: 400, ammoP: 50 },
+      shotgun: { n: "PUMP SHOTGUN", mag: 6, hand: 82, price: 900, ammoP: 60 },
+      smg: { n: "MACHINE GUN", mag: 40, auto: 70, hand: 56, price: 1500, ammoP: 90 },
+      rifle: { n: "RANGER RIFLE", mag: 30, auto: 110, hand: 78, price: 2200, ammoP: 100 },
+    };
+    const GUN_ORDER = ["pistol", "revolver", "shotgun", "smg", "rifle"];
+    const gAmmo = { pistol: 12, smg: 40, shotgun: 6 };
     let rAmmo = 30, fireHeld = false, nextShot = 0;   // the Ranger rifle: 30-round magazine, fully automatic
+    const getAmmo = (k) => k === "revolver" ? ammo : k === "rifle" ? rAmmo : (gAmmo[k] || 0);
+    function setAmmo(k, v) { if (k === "revolver") ammo = v; else if (k === "rifle") rAmmo = v; else gAmmo[k] = v; }
+    const longGun = (k) => k === "rifle" || k === "smg" || k === "shotgun";
+    // guns built here (no model files): barrel along -Z, pistol grip at the origin, like the rifle model
+    function buildGun(key) {
+      const g = new T.Group(), metal = new T.MeshStandardMaterial({ color: 0x23272e, roughness: 0.4, metalness: 0.65 }), dark = new T.MeshStandardMaterial({ color: 0x0c0e11, roughness: 0.6, metalness: 0.3 }), wood = new T.MeshStandardMaterial({ color: 0x7a4a24, roughness: 0.7 });
+      const bx = (w, h, d, x, y, z, m, rx) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); if (rx) b.rotation.x = rx; g.add(b); return b; };
+      const cyl = (r, l, x, y, z, m) => { const c = new T.Mesh(new T.CylinderGeometry(r, r, l, 12), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+      if (key === "pistol") { bx(0.22, 0.3, 1.45, 0, 0.42, -0.45, metal); bx(0.2, 0.78, 0.36, 0, 0.04, 0.06, dark, -0.25); bx(0.05, 0.16, 0.34, 0, 0.18, -0.26, dark); cyl(0.05, 0.1, 0, 0.45, -1.2, dark); }
+      if (key === "smg") { bx(0.26, 0.42, 1.7, 0, 0.42, -0.5, metal); cyl(0.07, 0.8, 0, 0.47, -1.7, dark); bx(0.18, 0.85, 0.26, 0, -0.2, -0.6, dark, 0.15); bx(0.2, 0.62, 0.32, 0, 0.02, 0.15, dark, -0.25); bx(0.12, 0.2, 0.9, 0, 0.42, 0.78, dark); bx(0.12, 0.5, 0.12, 0, 0.25, 1.2, dark); }
+      if (key === "shotgun") { cyl(0.09, 2.7, 0, 0.52, -1.5, metal); cyl(0.075, 2.1, 0, 0.34, -1.2, dark); bx(0.26, 0.24, 0.75, 0, 0.34, -1.15, wood); bx(0.26, 0.4, 0.95, 0, 0.44, 0.02, metal); bx(0.2, 0.58, 0.3, 0, 0.05, 0.28, wood, -0.3); bx(0.24, 0.42, 1.35, 0, 0.3, 1.1, wood, 0.12); }
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      return g;
+    }
     const PUCOL = { revolver: 0xffd23f, rifle: 0xff8a3d, grenade: 0x66ff88 }, puCss = (k) => "#" + PUCOL[k].toString(16).padStart(6, "0");
     const weaponModels = {};          // name -> loaded Object3D (original, cloned per use)
     const pickups = [];               // {key, holder, ring, spot, got}
@@ -1228,6 +1315,7 @@
       // "Gun" by Dries Deryckere (CC BY 4.0), baked so the barrel points -Z with the pistol grip at the origin
       loadGLB("assets/models/gta/rifle.glb").then((o) => { weaponModels.rifle = o; placePickup("rifle"); }).catch((e) => console.warn("[GTA] rifle", e));
       loadGLB("assets/models/gta/grenade.glb").then((o) => { weaponModels.grenade = o; placePickup("grenade"); }).catch((e) => console.warn("[GTA] grenade", e));
+      ["pistol", "smg", "shotgun"].forEach((k) => { weaponModels[k] = buildGun(k); });
     }
     function checkPickups() {
       pickups.forEach((pu) => {
@@ -1248,21 +1336,20 @@
       if (!handBone || !weaponModels[key]) { updateWeaponHUD(); return; }
       if (heldWeapon) { handBone.remove(heldWeapon); heldWeapon = null; }
       const m = weaponModels[key].clone(true); const box = new T.Box3().setFromObject(m); const s = box.getSize(new T.Vector3()); const c = box.getCenter(new T.Vector3());
-      if (key !== "rifle") m.position.sub(c); m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });   // the rifle is held by its grip (its origin)
-      const wrap = new T.Group(); wrap.add(m); wrap.scale.setScalar((key === "rifle" ? 78 : 24) / (Math.max(s.x, s.y, s.z) || 1)); shadowify(wrap, true, false);
+      const byGrip = key !== "revolver"; if (!byGrip) m.position.sub(c); m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });   // the rifle and built guns are held by their grip (origin)
+      const wrap = new T.Group(); wrap.add(m); wrap.scale.setScalar(((GUNS[key] && GUNS[key].hand) || 24) / (Math.max(s.x, s.y, s.z) || 1)); shadowify(wrap, true, false);
       wrap.position.set(0, 7, 3); wrap.rotation.set(HANDROT.x, HANDROT.y, HANDROT.z);
       handBone.add(wrap); heldWeapon = wrap;
       updateWeaponHUD();
     }
     function updateWeaponHUD() {
       let s = "";
-      if (equipped === "revolver") s = `<span class="wpn">.357 MAGNUM</span> <span class="ammo">${ammo} / 6</span>`;
-      if (equipped === "rifle") s = `<span class="wpn">RANGER RIFLE</span> <span class="ammo">${rAmmo} / 30</span>`;
-      if (inv.revolver && inv.rifle) s += ` <span class="swap" title="Switch weapon (X)">\u21C4</span>`;
+      if (GUNS[equipped]) s = `<span class="wpn">${GUNS[equipped].n}</span> <span class="ammo">${getAmmo(equipped)} / ${GUNS[equipped].mag}</span>`;
+      if (GUN_ORDER.filter((k) => inv[k]).length > 1) s += ` <span class="swap" title="Switch weapon (X)">\u21C4</span>`;
       if (inv.grenade > 0) s += `${s ? " &nbsp; " : ""}<span class="wpn">GRENADE ×${inv.grenade}</span>`;
       weaponEl.innerHTML = s;
     }
-    function swapWeapon() { if (dead || reloading || inCar || inPlane) return; const own = ["revolver", "rifle"].filter((k) => inv[k]); if (own.length < 2) return; equip(own[(own.indexOf(equipped) + 1) % own.length]); tone([300, 420], 0.04, 0.03); }
+    function swapWeapon() { if (dead || reloading || inCar || inPlane) return; const own = GUN_ORDER.filter((k) => inv[k]); if (own.length < 2) return; equip(own[(own.indexOf(equipped) + 1) % own.length]); tone([300, 420], 0.04, 0.03); }
     weaponEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); swapWeapon(); });
     // -- shooting --
     function muzzle() {
@@ -1270,21 +1357,30 @@
       const p = new T.Vector3(); heldWeapon.getWorldPosition(p);
       const fwd = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
       const f = new T.Mesh(new T.SphereGeometry(0.5, 8, 6), new T.MeshBasicMaterial({ color: glowColor(0xffe08a, 6), transparent: true, opacity: 0.95 }));
-      f.position.copy(p).addScaledVector(fwd, equipped === "rifle" ? 2.2 : 1.2); if (equipped === "rifle") f.scale.setScalar(0.7); scene.add(f); explosions.push({ mesh: f, t: 0.35, flash: true });
+      f.position.copy(p).addScaledVector(fwd, longGun(equipped) ? 2.2 : 1.2); if (longGun(equipped)) f.scale.setScalar(equipped === "shotgun" ? 1.1 : 0.7); scene.add(f); explosions.push({ mesh: f, t: 0.35, flash: true });
     }
     function tracer(a, b) {
       const geo = new T.BufferGeometry().setFromPoints([a, b]);
       const ln = new T.Line(geo, new T.LineBasicMaterial({ color: glowColor(0xfff2a0, 3), transparent: true, opacity: 0.9 })); scene.add(ln); bullets.push({ ln, t: 0 });
     }
     function fire() { if (dead) return;
-      if ((equipped !== "revolver" && equipped !== "rifle") || !char || reloading) return;
-      const rifle = equipped === "rifle";
-      if ((rifle ? rAmmo : ammo) <= 0) { startReload(); return; }
-      if (!cheat.ammo) { if (rifle) rAmmo--; else ammo--; } fitAdd("shots", 1); updateWeaponHUD(); recoil = rifle ? 0.03 : 0.05; shake = Math.max(shake, rifle ? 0.12 : 0.22); muzzle();
-      gunSound(rifle);
+      if (!GUNS[equipped] || !char || reloading) return;
+      const rifle = !!GUNS[equipped].auto, sg = equipped === "shotgun";
+      if (getAmmo(equipped) <= 0) { startReload(); return; }
+      if (!cheat.ammo) setAmmo(equipped, getAmmo(equipped) - 1); fitAdd("shots", 1); updateWeaponHUD(); recoil = sg ? 0.09 : rifle ? 0.03 : 0.05; shake = Math.max(shake, sg ? 0.4 : rifle ? 0.12 : 0.22); muzzle();
+      gunSound(rifle, equipped);
       if (!inCar && !inPlane && !(rifle && current === actions.fire && actions.fire && actions.fire.isRunning())) oneShot("fire");
       const origin = new T.Vector3(player.pos.x, 3.4, player.pos.z);
       const dir = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).normalize();
+      if (sg) {   // shotgun: a spread of pellets, short range, can drop up to 3 people
+        for (let i = -2; i <= 2; i++) { const d2 = dir.clone().applyAxisAngle(new T.Vector3(0, 1, 0), i * 0.07); tracer(origin.clone().addScaledVector(d2, 2), origin.clone().addScaledVector(d2, 38)); }
+        const hits = []; const look = (list, alive, kind) => list.forEach((o) => { if (!alive(o)) return; const to = new T.Vector3(o.grp.position.x - origin.x, 0, o.grp.position.z - origin.z), d = to.length(); if (d > 38) return; to.normalize(); if (to.dot(dir) > 0.93) hits.push({ o, d, kind }); });
+        look(thugs, (t) => t.alive, "thug"); look(cops, (c) => !c.dead, "cop"); look(npcs, (n) => n.alive, "npc");
+        hits.sort((a, b) => a.d - b.d).slice(0, 3).forEach((h) => { fitAdd("hits", 1); setTimeout(() => (h.kind === "thug" ? killThug : h.kind === "cop" ? killCop : killNPC)(h.o), 50); });
+        const hc = hits.slice(0, 3); if (hc.some((h) => h.kind === "cop")) addWanted(wanted < 2 ? 2 - wanted : 1); else if (hc.some((h) => h.kind === "npc")) addWanted(1); else if (!wanted && !hc.length) crime(1, "Shots fired.");
+        if (getAmmo(equipped) <= 0) startReload();
+        return;
+      }
       tracer(origin.clone().addScaledVector(dir, 2), origin.clone().addScaledVector(dir, 120));
       let best = null, bd = 1e9;
       npcs.forEach((n) => { if (!n.alive) return; const to = new T.Vector3(n.grp.position.x - origin.x, 0, n.grp.position.z - origin.z); const d = to.length(); if (d > 95) return; to.normalize(); if (to.dot(dir) > 0.985 && d < bd) { bd = d; best = n; } });
@@ -1296,11 +1392,11 @@
       else if (bestCop) { setTimeout(() => killCop(bestCop), 50); addWanted(wanted < 2 ? 2 - wanted : 1); fitAdd("hits", 1); }
       else if (best) { setTimeout(() => killNPC(best), 50); addWanted(1); fitAdd("hits", 1); }
       else if (!wanted) crime(1, "Shots fired.");
-      if ((rifle ? rAmmo : ammo) <= 0) startReload();
+      if (getAmmo(equipped) <= 0) startReload();
     }
     // -- reload (with a hand/weapon animation) --
     function startReload() { if (dead) return;
-      if (reloading || !(equipped === "revolver" && ammo < 6 || equipped === "rifle" && rAmmo < 30)) return;
+      if (reloading || !(GUNS[equipped] && getAmmo(equipped) < GUNS[equipped].mag)) return;
       reloading = true; reloadT = 0; reloadStart = nowMs(); actionEl.textContent = "RELOADING…";
     }
     function updateReload(dt) {
@@ -1312,7 +1408,7 @@
         heldWeapon.rotation.x = HANDROT.x + dip * 1.1;
         heldWeapon.position.y = 7 - dip * 3; heldWeapon.rotation.z = dip * 0.5;
       }
-      if (k >= 1) { reloading = false; if (equipped === "rifle") rAmmo = 30; else ammo = 6; updateWeaponHUD(); actionEl.textContent = "RELOADED"; setTimeout(() => { if (actionEl.textContent === "RELOADED") actionEl.textContent = ""; }, 600); if (heldWeapon) { heldWeapon.rotation.set(HANDROT.x, HANDROT.y, HANDROT.z); heldWeapon.position.y = 7; } }
+      if (k >= 1) { reloading = false; if (GUNS[equipped]) setAmmo(equipped, GUNS[equipped].mag); updateWeaponHUD(); actionEl.textContent = "RELOADED"; setTimeout(() => { if (actionEl.textContent === "RELOADED") actionEl.textContent = ""; }, 600); if (heldWeapon) { heldWeapon.rotation.set(HANDROT.x, HANDROT.y, HANDROT.z); heldWeapon.position.y = 7; } }
     }
     // -- grenades --
     function throwGrenade() { if (dead) return;
@@ -1392,7 +1488,7 @@
       if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (inCar) {
-        const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true;
+        const v = inCar, fast = Math.abs(v.speed); inCar = null; if (char) char.visible = true; if (hotwire) { hotwire = null; renderHot(); }
         player.pos.set(v.pos.x + Math.cos(v.yaw) * 3.2, 0, v.pos.z - Math.sin(v.yaw) * 3.2); player.yaw = v.yaw;
         if (nearestBlocked(player.pos.x, player.pos.z)) player.pos.set(v.pos.x - Math.cos(v.yaw) * 3.2, 0, v.pos.z + Math.sin(v.yaw) * 3.2);
         speedEl.textContent = ""; carHintEl.textContent = ""; setDriving(false); placeCar(v, 0, 0, 0);
@@ -1404,7 +1500,7 @@
           const d = makePed(TCOLS[Math.floor(Math.random() * TCOLS.length)]); d.position.set(v.pos.x + Math.cos(v.yaw) * 2.6, 0, v.pos.z - Math.sin(v.yaw) * 2.6); scene.add(d); shadowify(d, true, false);
           npcs.push({ grp: d, dir: Math.atan2(d.position.z - player.pos.z, d.position.x - player.pos.x), spd: 5, phase: 0, alive: true, deadT: 0 });
           crime(pol ? 2 : 1, pol ? "You stole a police car." : "Carjacking reported.");
-        } else carStolen(v);
+        } else { carStolen(v); if (!v.owned && !v.hot) startHotwire(v); }
         if (!v.owned) queueScene("car");
         inCar = v; stats.car = true; carVel(v); v.speed = 0; v.vx = v.vz = 0; v._spd = 0; ownTail(v); if (char) char.visible = false; carHintEl.textContent = ""; setDriving(true);
       }
@@ -1429,11 +1525,31 @@
       if (nearestBlocked(v.pos.x, nz)) { hitWall(v, Math.abs(v.vz)); v.vz *= -0.3; v.vx *= 0.85; } else v.pos.z = nz;
       return [px0, pz0];
     }
+    // ---- hotwiring: a car that isn't yours won't start until you connect the right wires ----
+    const hotEl = host.querySelector("#gta-hot"); let hotwire = null;
+    const WIRES = [["Red", "#ef4444"], ["Blue", "#3b82f6"], ["Yellow", "#facc15"]];
+    function startHotwire(v) { const seq = []; for (let i = 0; i < 3; i++) seq.push(Math.floor(Math.random() * 3)); hotwire = { v, seq, i: 0 }; renderHot(); }
+    function renderHot() {
+      if (!hotwire) { hotEl.hidden = true; return; }
+      hotEl.hidden = false;
+      hotEl.innerHTML = `<div class="hot-t">HOTWIRE IT</div><div class="hot-seq">${hotwire.seq.map((c, i) => `<i class="${i < hotwire.i ? "done" : i === hotwire.i ? "now" : ""}" style="background:${WIRES[c][1]}">${i < hotwire.i ? "\u2713" : WIRES[c][0]}</i>`).join("<b>\u2192</b>")}</div>
+        <div class="hot-w">${WIRES.map((w, i) => `<button data-wire="${i}" style="--c:${w[1]}"><kbd>${i + 1}</kbd>${w[0]}</button>`).join("")}</div><small>Touch the wires in that order (keys 1 2 3)</small>`;
+      hotEl.querySelectorAll("[data-wire]").forEach((b) => b.onpointerdown = (e) => { e.stopPropagation(); wire(+b.dataset.wire); });
+    }
+    function wire(c) {
+      if (!hotwire || cine.active) return;
+      if (hotwire.seq[hotwire.i] === c) {
+        hotwire.i++; tone([1400 + hotwire.i * 200], 0.04, 0.04);
+        if (hotwire.i >= hotwire.seq.length) { const v = hotwire.v; v.hot = true; hotwire = null; renderHot(); tone([110, 140, 180], 0.12, 0.06); flash("ENGINE STARTED"); return; }
+      } else { shake = Math.max(shake, 0.25); tone([90, 70], 0.08, 0.06); hotwire.i = 0; hotEl.classList.remove("zap"); void hotEl.offsetWidth; hotEl.classList.add("zap"); }
+      renderHot();
+    }
     function driveCar(dt) {
       const v = inCar; carVel(v); syncExternal(v);
+      if (hotwire && hotwire.v !== v) { hotwire = null; renderHot(); }
       let thr = 0, brk = 0, steerIn = 0;
       const hb = !cine.active && (keys[" "] || pedal.hb);
-      if (!cine.active) {
+      if (!cine.active && !hotwire) {
         if (keys.w || keys.ArrowUp || pedal.gas) thr = 1;
         if (keys.s || keys.ArrowDown || pedal.brake) brk = 1;
         if (keys.a || keys.ArrowLeft) steerIn += 1; if (keys.d || keys.ArrowRight) steerIn -= 1;
@@ -2398,7 +2514,7 @@
     // -- cutscenes --
     const nowMs = () => (window.performance && performance.now ? performance.now() : Date.now());
     function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); host.classList.add("in-cine"); }
-    function endCine() { if (!cine.active) return; cine.active = false; cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
+    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
       if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.actorObj) scene.remove(sc.actorObj); if (sc && sc.onEnd) sc.onEnd(); if (sc && sc.cb) sc.cb(); } }
     function startIntro() {
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
@@ -2679,6 +2795,69 @@
       if (st.land) { if (inPlane && inPlane.onGround && inPlane.speed < 2 && inAirport(inPlane.pos.x, inPlane.pos.z)) { if (wp && wp.mis) setWaypoint(null); return nextStep(); } if (!inPlane) txt = "Get back in the <b>plane</b>."; }
       setObj(txt, st.time != null ? mis.timer : null);
     }
+    // ==================== glass-bottle FIZZ: pop the cap (fizz!), watch the soda drain as you drink ====================
+    let drink = null;
+    function fizzSound() {
+      try {
+        ensureAudio(); if (!actx) return; const t0 = actx.currentTime, len = Math.floor(actx.sampleRate * 1.6), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * (i < 800 ? 1 : Math.pow(1 - k, 2) * 0.55) * (Math.random() < 0.02 ? 2.2 : 1); }
+        const n = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); n.buffer = buf; f.type = "highpass"; f.frequency.value = 2600; g.gain.value = 0.22;
+        n.connect(f); f.connect(g); g.connect(actx.destination); n.start(t0);
+        const o = actx.createOscillator(), og = actx.createGain(); o.type = "sine"; o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(180, t0 + 0.07); og.gain.setValueAtTime(0.22, t0); og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09); o.connect(og); og.connect(actx.destination); o.start(t0); o.stop(t0 + 0.1);
+      } catch (_) {}
+    }
+    function gulp() { tone([150, 110], 0.07, 0.05); }
+    function drinkScene(hp) {
+      if (cine.active || inCar || inPlane) { setHealth(health + hp); return; }
+      renderer.localClippingEnabled = true;
+      const g = new T.Group(), fwd = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+      const prof = [[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.42], [0.165, 0.55], [0.085, 0.68], [0.065, 0.82], [0.076, 0.85], [0.07, 0.9], [0.0, 0.9]];
+      const glass = new T.Mesh(new T.LatheGeometry(prof.map(([r, y]) => new T.Vector2(r, y)), 32), new T.MeshStandardMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, depthWrite: false, side: T.DoubleSide }));
+      const plane = new T.Plane(new T.Vector3(0, -1, 0), 0);
+      const inner = prof.slice(1, -2).map(([r, y]) => new T.Vector2(Math.max(0.001, r * 0.9), Math.min(0.86, Math.max(0.02, y))));
+      inner.unshift(new T.Vector2(0.001, 0.02)); inner.push(new T.Vector2(0.001, 0.86));
+      const liquid = new T.Mesh(new T.LatheGeometry(inner, 32), new T.MeshStandardMaterial({ color: 0x4a1f0c, transparent: true, opacity: 0.92, roughness: 0.2, clippingPlanes: [plane], side: T.DoubleSide }));
+      const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64; const x = cv.getContext("2d"); x.fillStyle = "#dc2626"; x.fillRect(0, 0, 256, 64); x.fillStyle = "#fff"; x.font = "800 40px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("FIZZ", 64, 34); x.fillText("FIZZ", 192, 34);
+      const lt = new T.CanvasTexture(cv); const label = new T.Mesh(new T.CylinderGeometry(0.193, 0.193, 0.16, 32, 1, true), new T.MeshStandardMaterial({ map: lt, roughness: 0.5 })); label.position.y = 0.26;
+      const cap = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.05, 18), new T.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.8, roughness: 0.3 })); cap.position.y = 0.915;
+      [glass, liquid, label, cap].forEach((m) => g.add(m));
+      g.scale.setScalar(2.2); g.position.copy(player.pos).addScaledVector(fwd, 1.4); g.position.y = 1.6; scene.add(g);
+      drink = { g, glass, liquid, plane, cap, hp, fwd, frac: 0.8, popped: false, capV: new T.Vector3(), bubbles: [], slosh: 0, sloshV: 0, lastTilt: 0, gulpT: 0 };
+      startCine("drink", 6); titleEl.textContent = ""; subEl.textContent = "";
+    }
+    function updateDrink(dt) {
+      const d = drink; if (!d) return; const t = cine.t, side = new T.Vector3(d.fwd.z, 0, -d.fwd.x);
+      // camera: a close-up from the side
+      const c = d.g.position.clone().addScaledVector(side, 3.4).addScaledVector(d.fwd, -0.6); c.y = 2.9; camera.position.lerp(c, 0.2); camera.lookAt(d.g.position.x, 2.6, d.g.position.z);
+      // pop the cap
+      if (t > 0.9 && !d.popped) { d.popped = true; fizzSound(); d.capV.set(side.x * 1.2, 4.5, side.z * 1.2); for (let i = 0; i < 40; i++) d.bubbles.push(newBubble(d, true)); }
+      if (d.popped) { d.cap.position.addScaledVector(d.capV, dt); d.capV.y -= 9 * dt; d.cap.rotation.x += dt * 12; }
+      // lift and tilt the bottle to drink, then put it down
+      const up = clamp((t - 1.5) / 0.9, 0, 1) * (1 - clamp((t - 4.8) / 0.7, 0, 1)), tilt = up * 1.95;
+      d.g.rotation.set(0, 0, 0); d.g.rotateOnWorldAxis(side, -tilt); d.g.position.y = 1.6 + up * 1.5;
+      // the soda sloshes when the tilt changes (a little spring) and drains while it's up
+      const tv = (tilt - d.lastTilt) / Math.max(dt, 1e-3); d.lastTilt = tilt; d.sloshV += (-tv * 0.06 - d.slosh * 30) * dt - d.sloshV * 3 * dt; d.slosh += d.sloshV * dt;
+      if (t > 2.4 && t < 4.7) { d.frac = Math.max(0, d.frac - dt * 0.34); d.gulpT -= dt; if (d.gulpT <= 0) { d.gulpT = 0.55; gulp(); } }
+      // the surface stays level in the world (a clipping plane), at a height that leaves "frac" of the bottle filled
+      d.g.updateMatrixWorld(true); const box = new T.Box3().setFromObject(d.glass), h = box.min.y + (box.max.y - box.min.y) * d.frac * (tilt > 1.2 ? 0.55 : 0.9);
+      const n = new T.Vector3(side.x * d.slosh, -1, side.z * d.slosh).normalize(); d.plane.normal.copy(n); d.plane.constant = -n.y * h - (n.x * d.g.position.x + n.z * d.g.position.z) * 1;
+      d.liquid.visible = d.frac > 0.005;
+      // bubbles rise inside the soda and pop at the surface
+      if (d.popped && d.frac > 0.02 && Math.random() < 0.5) d.bubbles.push(newBubble(d, false));
+      for (let i = d.bubbles.length - 1; i >= 0; i--) { const b = d.bubbles[i]; b.m.position.y += b.v * dt; b.m.position.x += Math.sin(t * 9 + i) * 0.002; if (b.m.position.y > (b.foam ? h + 0.35 : h) || (b.life -= dt) <= 0) { scene.remove(b.m); d.bubbles.splice(i, 1); } }
+    }
+    function newBubble(d, foam) {
+      const m = new T.Mesh(new T.SphereGeometry(foam ? 0.035 : 0.02, 6, 4), new T.MeshBasicMaterial({ color: 0xfff7ed, transparent: true, opacity: 0.75 }));
+      const p = d.g.position, a = Math.random() * 6.28, r = Math.random() * (foam ? 0.18 : 0.3);
+      m.position.set(p.x + Math.cos(a) * r, p.y + (foam ? 1.9 : 0.15 + Math.random() * 0.4), p.z + Math.sin(a) * r); scene.add(m);
+      return { m, v: foam ? 0.8 + Math.random() : 0.5 + Math.random() * 0.6, life: foam ? 1.2 : 2.5, foam };
+    }
+    function endDrink() {
+      const d = drink; if (!d) return; drink = null;
+      d.bubbles.forEach((b) => scene.remove(b.m)); scene.remove(d.g);
+      const was = health; setHealth(health + d.hp); tone([523, 659, 784], 0.08, 0.04);
+      actionEl.textContent = "AHHH! +" + Math.round(health - was) + " health"; setTimeout(() => { if (actionEl.textContent.startsWith("AHHH")) actionEl.textContent = ""; }, 1800);
+    }
     function pickupCine(key) { if (key === "rifle" && !sceneSeen("rifle")) { playScene("rifle"); return; } startCine("pickup", 2.2); titleEl.textContent = key === "revolver" ? ".357 MAGNUM" : key === "rifle" ? "RANGER RIFLE" : "GRENADES"; subEl.textContent = "ACQUIRED"; }
     function cineCamera(dt) {
       cine.t = (nowMs() - cine.start) / 1000;   // wall-clock, so cutscenes run the same length regardless of frame rate
@@ -2688,6 +2867,8 @@
         camera.position.set(cx0 + Math.cos(a) * r, y, cz0 + Math.sin(a) * r); camera.lookAt(cx0, 3, cz0);
       } else if (cine.mode === "scene") {
         sceneCamera();
+      } else if (cine.mode === "drink") {
+        updateDrink(dt);
       } else { // pickup close-up orbit
         const a = cine.t * 2.2 + player.yaw, r = 6.5;
         camera.position.set(cx0 + Math.sin(a) * r, 4.2, cz0 + Math.cos(a) * r); camera.lookAt(cx0, 3.2, cz0);
@@ -2789,8 +2970,18 @@
       } catch (_) {}
     }
     const chime = () => tone([880, 1320], 0.12);
+    function gunSound2(kind) {
+      try {
+        ensureAudio(); if (!actx) return; const t0 = actx.currentTime, P = { shotgun: [1100, 0.42, 0.42, 70], pistol: [2100, 0.26, 0.2, 140], smg: [3200, 0.18, 0.1, 180] }[kind];
+        const len = Math.floor(actx.sampleRate * P[2]), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        const n = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); n.buffer = buf; f.type = "lowpass"; f.frequency.value = P[0]; g.gain.value = P[1];
+        n.connect(f); f.connect(g); g.connect(actx.destination); n.start(t0);
+        const o = actx.createOscillator(), og = actx.createGain(); o.frequency.setValueAtTime(P[3], t0); o.frequency.exponentialRampToValueAtTime(40, t0 + 0.12); og.gain.setValueAtTime(0.3, t0); og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14); o.connect(og); og.connect(actx.destination); o.start(t0); o.stop(t0 + 0.15);
+      } catch (_) {}
+    }
     let noiseBuf = null;
-    function gunSound(rifle) {   // a short filtered noise burst with a low thump
+    function gunSound(rifle, kind) {   // a short filtered noise burst with a low thump
+      if (kind === "shotgun" || kind === "pistol" || kind === "smg") return gunSound2(kind);
       try {
         ensureAudio(); if (!actx) return; const t0 = actx.currentTime;
         if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.3, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); }
@@ -2890,7 +3081,7 @@
         wanted = 0; wantedT = 0; updateStars(); return { say: "I made some calls. You were never there.", text: "You're clean. Try to stay that way." };
       } },
       { name: "Moe", role: "Ammo", col: "#10b981", svc: "Restock", price: () => 150, run() {
-        if (inv.revolver) ammo = 6; if (inv.rifle) rAmmo = 30; inv.grenade += 2; updateWeaponHUD();
+        GUN_ORDER.forEach((k) => { if (inv[k]) setAmmo(k, GUNS[k].mag); }); inv.grenade += 2; updateWeaponHUD();
         return { say: "Full cylinder and two pineapples. Enjoy.", text: "Delivered: " + (inv.revolver ? "6 rounds + " : "") + "2 grenades." };
       } },
       { name: "Kira", role: "Friend", col: "#ec4899", talk: ["Beach later? You're driving.", "I saw you on the news. Again.", "Bring snacks this time."] },
@@ -3432,6 +3623,7 @@
         if (k === "g" && !inPlane) throwGrenade();
         if (k === " " && !inCar && !inPlane) oneShot("kick");
         if (k === "e") toggleCar();                // enter / exit vehicle
+        if (hotwire && /^[123]$/.test(k)) wire(+k - 1);
         if (k === "q") oneShot("nod");
         if (k === "c") camMode = (camMode + 1) % (inCar && !inPlane ? 3 : 2);
         if (k === "shift") running = true;
@@ -3500,7 +3692,7 @@
       if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }
       if (shopOpen) { if (nearProp() !== shopOpen || dead) closeShop(); return; }   // the game waits while you shop
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
-      if (fireHeld && equipped === "rifle" && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + 110; fire(); }   // hold to keep firing
+      if (fireHeld && GUNS[equipped] && GUNS[equipped].auto && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + GUNS[equipped].auto; fire(); }   // hold to keep firing
       if (!dead) { updateLoot(dt); updateHome(); sceneTriggers(); }
       updateMission(dt);
 
@@ -3712,7 +3904,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
