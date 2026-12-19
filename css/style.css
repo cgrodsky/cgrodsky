@@ -6577,3 +6577,13 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .ga-x{background:#1e293b;color:#fff;border:0;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer}
 .gta-arcade canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none;cursor:pointer}
 .ga-help{margin-top:8px;font-size:12px;opacity:.75;text-align:center}
+.gta-sport{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;width:min(92%,420px);background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 12px;color:#fff;font:14px system-ui,sans-serif;text-align:center;backdrop-filter:blur(6px)}
+.gta-sport[hidden]{display:none}
+.sp-info{margin-bottom:8px}.sp-row{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:6px}
+.sp-aim{width:56px;height:48px;border-radius:12px;border:0;background:#334155;color:#fff;font-size:20px;touch-action:none;cursor:pointer}
+.sp-meter{flex:1;height:18px;border-radius:9px;background:#1e293b;overflow:hidden;border:1px solid #475569}
+.sp-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444)}
+.sp-go{flex:1;height:52px;border-radius:14px;border:0;background:#16a34a;color:#fff;font:800 20px system-ui;letter-spacing:1px;touch-action:none;cursor:pointer}
+.sp-quit{height:52px;padding:0 14px;border-radius:14px;border:0;background:#475569;color:#fff;font-weight:700;cursor:pointer}
+.sp-keys{margin-top:6px;font-size:11px;opacity:.65}
+.gta.in-sport .gta-btns,.gta.in-sport .gta-stick,.gta.in-sport .gta-carhint{display:none}

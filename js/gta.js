@@ -544,13 +544,13 @@
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
       safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" },
-      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
+      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
     function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
@@ -760,7 +760,7 @@
     // ==================== new places and people (models: credits in the phone's Settings) ====================
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
-    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
+    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["golf", "Finish a round of mini golf"], ["football", "Make 3 field goals at the stadium"], ["jet", "Steal a fighter jet from the Air Guard base"], ["hijack", "Take the big airliner for a flight"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
       ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"]];
     function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
@@ -858,7 +858,7 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGas(); placeGold();
+      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
@@ -1448,9 +1448,293 @@
       if (arc.over) { x.fillStyle = "rgba(15,23,42,.7)"; x.fillRect(120, 100, 400, 140); x.fillStyle = "#fff"; x.font = "bold 34px system-ui"; x.fillText("GAME OVER", 320, 145); x.font = "20px system-ui"; x.fillText("Score " + arc.score + "  \u00b7  Best " + (pset.hiscore || 0), 320, 180); x.font = "16px system-ui"; x.fillText(arc.t > 0.6 ? "Tap to play again" : "", 320, 215); }
       arcEl.querySelector(".ga-best").textContent = "Best " + (pset.hiscore || 0);
     }
+
+    // ==================== sports: Putt Palace mini golf and the stadium field-goal challenge ====================
+    const sport = { on: false, kind: null, aim: 0, aimDir: 0, stage: 0, pw: 0, pwT: 0, wait: 0, el: null };
+    const G0 = [132, -132], ST0 = [132, 88];
+    // three holes: each lane is a strip of green with walls; the ball rolls with friction and bounces off everything
+    const HOLES = [
+      { x: -10, tee: [-10, -11], cup: [-10, 8], par: 2, blocks: [] },
+      { x: 0, tee: [0, -11], cup: [1.4, 8], par: 3, blocks: [[-1.2, -3, 1.8, 0.35], [1.4, 2.5, 1.6, 0.35]] },
+      { x: 10, tee: [10, -11], cup: [10, 8], par: 3, blocks: [[8.1, 4.4, 0.35, 0.9], [11.9, 4.4, 0.35, 0.9]], spin: { x: 10, z: -1, len: 4.6, w: 1.4 } },
+    ];
+    const GLANE = { hw: 3, z0: -13, z1: 10.5 }, BALL_R = 0.17, GREEN_Y = 0.12;
+    const golf = { hole: 0, strokes: 0, total: 0, bx: 0, bz: 0, vx: 0, vz: 0, ball: null, flag: null, line: null, spinners: [], sunk: 0, scores: [], putter: null, lastX: 0, lastZ: 0 };
+    function buildGolf() {
+      const [gx, gz] = G0; wground(gx, gz, 32, 32, 0x86efac);
+      const g = new T.Group(); g.position.set(gx, 0, gz); scene.add(g); golf.g = g;
+      const turf = new T.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.95 }), turfLo = new T.MeshLambertMaterial({ color: 0x16a34a });
+      HOLES.forEach((H, i) => {
+        const len = GLANE.z1 - GLANE.z0, cz = (GLANE.z0 + GLANE.z1) / 2;
+        const m = new T.Mesh(new T.BoxGeometry(GLANE.hw * 2, GREEN_Y * 2, len), turfLo); m.position.set(H.x, 0, cz); g.add(m); dual(m, turf); m.receiveShadow = true;
+        [[-1, 0], [1, 0]].forEach(([sx]) => wbox(g, 0.3, 0.5, len + 0.3, H.x + sx * (GLANE.hw + 0.15), 0.25, cz, 0xb45309));
+        [GLANE.z0 - 0.15, GLANE.z1 + 0.15].forEach((z) => wbox(g, GLANE.hw * 2 + 0.6, 0.5, 0.3, H.x, 0.25, z, 0xb45309));
+        H.blocks.forEach(([bx, bz, hw, hd]) => wbox(g, hw * 2, 0.6, hd * 2, bx, 0.3, bz, i === 1 ? 0xf472b6 : 0x60a5fa));
+        // cup + flag
+        const cup = new T.Mesh(new T.CircleGeometry(0.3, 20), new T.MeshBasicMaterial({ color: 0x0a0a0a })); cup.rotation.x = -Math.PI / 2; cup.position.set(H.cup[0], GREEN_Y + 0.005, H.cup[1]); g.add(cup);
+        const pole = wbox(g, 0.05, 2.4, 0.05, H.cup[0], 1.3, H.cup[1], 0xf8fafc); const fl = new T.Mesh(new T.PlaneGeometry(0.8, 0.5), new T.MeshBasicMaterial({ color: [0xef4444, 0xfacc15, 0x3b82f6][i], side: T.DoubleSide })); fl.position.set(H.cup[0] + 0.4, 2.25, H.cup[1]); g.add(fl); H.flagM = fl; H.pole = pole;
+        // tee mat + hole number
+        wbox(g, 1.4, 0.04, 1.4, H.tee[0], GREEN_Y + 0.02, H.tee[1], 0x14532d);
+        const num = new T.Mesh(new T.PlaneGeometry(1.6, 1.6), new T.MeshBasicMaterial({ map: signTex("" + (i + 1), "#ffffff", "#14532d"), transparent: true })); num.position.set(H.x, 1.6, GLANE.z0 - 0.4); num.rotation.y = Math.PI; g.add(num);
+        if (H.spin) { const sp = new T.Group(); sp.position.set(H.spin.x, 0, H.spin.z); g.add(sp); wbox(sp, H.spin.len, 0.5, 0.25, 0, 0.45, 0, 0xfbbf24); wbox(sp, 0.5, 1.2, 0.5, 0, 0.6, 0, 0x7c2d12); H.spinM = sp; H.ang = 0; }
+      });
+      // clubhouse booth on the corner by the streets
+      { const bx = -13.5, bz = 13.5; wbox(g, 3.6, 3, 2.6, bx, 1.5, bz + 0.4, 0xfef3c7); wbox(g, 4, 0.4, 3, bx, 3.2, bz + 0.4, 0x15803d);
+        const sign = new T.Mesh(new T.PlaneGeometry(7, 1.2), glowMat(0xffffff, 1.2, { map: signTex("PUTT PALACE \u26F3", "#15803d", "#fef08a") })); sign.position.set(-6, 4.2, 15.6); g.add(sign); wbox(g, 0.2, 4.2, 0.2, -9.2, 2.1, 15.6, 0x14532d); wbox(g, 0.2, 4.2, 0.2, -2.8, 2.1, 15.6, 0x14532d);
+        props.push({ kind: "golf", x: gx + bx, z: gz + bz - 1.2, yaw: -Math.PI * 0.75 }); }
+      golf.ball = new T.Mesh(new T.SphereGeometry(BALL_R, 16, 12), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })); golf.ball.castShadow = true; golf.ball.visible = false; scene.add(golf.ball);
+      { const pts = []; for (let i = 0; i < 12; i++) pts.push(new T.Vector3(), new T.Vector3()); const geo = new T.BufferGeometry().setFromPoints(pts); golf.line = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); golf.line.visible = false; scene.add(golf.line); }
+      golf.putter = new T.Group(); { const sh = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 2.1, 6), new T.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.3 })); sh.position.y = 1.05; golf.putter.add(sh); const hd = new T.Mesh(new T.BoxGeometry(0.42, 0.12, 0.12), new T.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })); hd.position.y = 0.06; golf.putter.add(hd); }
+      golf.putter.visible = false; scene.add(golf.putter);
+    }
+    // ---- shared sports HUD: aim left/right, a power meter, one big button
+    function sportHUD(on, label) {
+      if (!sport.el) {
+        const el = document.createElement("div"); el.className = "gta-sport"; el.innerHTML = '<div class="sp-info"></div><div class="sp-row"><button class="sp-aim" data-aim="-1">\u25C0</button><div class="sp-meter"><i></i></div><button class="sp-aim" data-aim="1">\u25B6</button></div><div class="sp-row"><button class="sp-go">PUTT</button><button class="sp-quit">Quit</button></div><div class="sp-keys">A / D or \u25C0 \u25B6 to aim \u00b7 Space or the big button: start power, then tap again to hit</div>';
+        host.appendChild(el); sport.el = el;
+        el.querySelectorAll(".sp-aim").forEach((b) => { const d = +b.dataset.aim; b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); sport.aimDir = d; }); ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, () => { if (sport.aimDir === d) sport.aimDir = 0; })); });
+        el.querySelector(".sp-go").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); sportAct(); });
+        el.querySelector(".sp-quit").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); endSport(true); });
+        el.addEventListener("pointerdown", (e) => e.stopPropagation());
+      }
+      sport.el.hidden = !on; host.classList.toggle("in-sport", on); if (label) sport.el.querySelector(".sp-go").textContent = label;
+    }
+    function sportInfo(t) { if (sport.el) sport.el.querySelector(".sp-info").innerHTML = t; }
+    function sportKey(k, down) {
+      if (k === "a" || k === "ArrowLeft") { sport.aimDir = down ? -1 : (sport.aimDir === -1 ? 0 : sport.aimDir); return true; }
+      if (k === "d" || k === "ArrowRight") { sport.aimDir = down ? 1 : (sport.aimDir === 1 ? 0 : sport.aimDir); return true; }
+      if (!down) return k === " " || k === "Enter" || k === "e";
+      if (k === " " || k === "Enter" || k === "e") { sportAct(); return true; }
+      if (k === "Escape") { endSport(true); return true; }
+      return k === "w" || k === "s" || k === "f";
+    }
+    function sportAct(force) {
+      if (!sport.on || sport.wait > 0) return;
+      if (sport.kind === "golf" && Math.hypot(golf.vx, golf.vz) > 0.01) return;
+      if (sport.kind === "kick" && fg.fly) return;
+      if (sport.stage === 0) { sport.stage = 1; sport.pwT = 0; tone([440], 0.03, 0.02); return; }
+      if (!force) sport.pw = meterVal();
+      sport.stage = 0; if (sport.kind === "golf") golfHit(sport.pw); else kickBall(sport.pw);
+    }
+    const meterVal = () => { const u = (sport.pwT * 0.9) % 2; return u < 1 ? u : 2 - u; };
+    function startSport(kind) {
+      if (inCar || cine.active || sport.on) return false; if (ps.cash < 10) { flash("It costs $10 to play"); return false; }
+      setCash(ps.cash - 10, kind === "golf" ? "Putt Palace" : "Stadium field goals"); sport.on = true; sport.kind = kind; sport.stage = 0; sport.aimDir = 0; sport.wait = 0; sportHUD(true, kind === "golf" ? "PUTT" : "KICK"); try { dom.focus({ preventScroll: true }); } catch (_) {} return true;
+    }
+    function endSport(quit) {
+      if (!sport.on) return; const k = sport.kind; sport.on = false; sport.kind = null; sportHUD(false);
+      golf.ball.visible = false; golf.line.visible = false; golf.putter.visible = false; if (fg.ball) { fg.ball.visible = false; fg.tee.visible = false; } golf.line.material.color.set(0xffffff);
+      if (quit) flash(k === "golf" ? "Left the mini golf course" : "Left the field");
+      if (k === "kick") player.pos.set(ST0[0] - 15, 0, ST0[1] + 4); if (k === "golf") player.pos.set(G0[0] - 13.5, 0, G0[1] + 11);
+    }
+    function sportCamera(dt) {
+      const dx = Math.sin(sport.aim), dz = Math.cos(sport.aim);
+      let bx, by, bz, back = 5.2, up = 2.6;
+      if (sport.kind === "golf") { bx = G0[0] + golf.bx; by = GREEN_Y; bz = G0[1] + golf.bz; } else { const fl = fg.fly; bx = fl ? fg.p.x : fg.spot.x; by = fl ? Math.max(0, fg.p.y - 1) : 0; bz = fl ? fg.p.z : fg.spot.z; back = fl ? 9 : 6.5; up = fl ? 3.5 : 2.4; }
+      const want = new T.Vector3(bx - dx * back, by + up, bz - dz * back);
+      if (sport.kind === "golf" && Math.hypot(golf.vx, golf.vz) > 0.01) { want.set(G0[0] + golf.lastX - dx * back, GREEN_Y + up + 1.2, G0[1] + golf.lastZ - dz * back); }
+      camera.position.lerp(want, clamp(dt * 5, 0, 1)); camera.lookAt(bx + dx * 3, by + 0.4, bz + dz * 3);
+    }
+    function updateSport(dt) {
+      HOLES.forEach((H) => { if (H.spinM) { H.ang += dt * 1.3; H.spinM.rotation.y = H.ang; } if (H.flagM) H.flagM.rotation.y = Math.sin(simNow() * 2 + H.x) * 0.25; });
+      if (!sport.on) return;
+      if (dead) { endSport(false); return; }
+      if (sport.aimDir) sport.aim += sport.aimDir * dt * 1.1;
+      if (sport.stage === 1) sport.pwT += dt;
+      const mv = sport.stage === 1 ? meterVal() : 0; sport.el.querySelector(".sp-meter i").style.width = Math.round(mv * 100) + "%";
+      if (sport.wait > 0) { sport.wait -= dt; if (sport.wait <= 0 && sport.next) { const f = sport.next; sport.next = null; f(); } }
+      if (sport.kind === "golf") updateGolf(dt); else updateKicks(dt);
+    }
+    const simNow = () => performance.now() / 1000;
+    // ---- golf
+    function startGolf() { if (!startSport("golf")) return; golf.hole = 0; golf.total = 0; golf.scores = []; teeUp(); toast("messages", "Putt Palace", "3 holes. Aim, then tap PUTT twice: once to start the power meter and again to hit."); }
+    function teeUp() { const H = HOLES[golf.hole]; golf.strokes = 0; golf.bx = H.tee[0]; golf.bz = H.tee[1]; golf.vx = golf.vz = 0; golf.sunk = 0; golf.lastX = golf.bx; golf.lastZ = golf.bz; sport.aim = Math.atan2(H.cup[0] - H.tee[0], H.cup[1] - H.tee[1]); golf.ball.visible = true; golf.putter.visible = true; golf.ball.scale.setScalar(1); golfInfo(); }
+    function golfInfo() { const H = HOLES[golf.hole]; sportInfo(`<b>Hole ${golf.hole + 1}</b> \u00b7 Par ${H.par} \u00b7 Strokes ${golf.strokes}${golf.total ? " \u00b7 Total " + golf.total : ""}`); }
+    function golfHit(p) { const sp = 1.2 + p * 14; golf.vx = Math.sin(sport.aim) * sp; golf.vz = Math.cos(sport.aim) * sp; golf.strokes++; golfInfo(); tone([1200, 900], 0.03, 0.04 + p * 0.04); if (char && actions.kick) fadeTo("idle", 0.1); }
+    function updateGolf(dt) {
+      const H = HOLES[golf.hole], gx = G0[0], gz = G0[1];
+      if (!golf.sunk) {
+        const N = 6, h = dt / N;
+        for (let s = 0; s < N; s++) {
+          const sp = Math.hypot(golf.vx, golf.vz); if (sp < 0.01) break;
+          const dec = Math.max(0, sp - (0.9 + sp * 0.55) * h) / sp; golf.vx *= dec; golf.vz *= dec; if (Math.hypot(golf.vx, golf.vz) < 0.12) { golf.vx = golf.vz = 0; break; }
+          golf.bx += golf.vx * h; golf.bz += golf.vz * h;
+          // lane walls
+          const minX = H.x - GLANE.hw + BALL_R, maxX = H.x + GLANE.hw - BALL_R;
+          if (golf.bx < minX) { golf.bx = minX; golf.vx = Math.abs(golf.vx) * 0.75; thock(); } if (golf.bx > maxX) { golf.bx = maxX; golf.vx = -Math.abs(golf.vx) * 0.75; thock(); }
+          if (golf.bz < GLANE.z0 + BALL_R) { golf.bz = GLANE.z0 + BALL_R; golf.vz = Math.abs(golf.vz) * 0.75; thock(); } if (golf.bz > GLANE.z1 - BALL_R) { golf.bz = GLANE.z1 - BALL_R; golf.vz = -Math.abs(golf.vz) * 0.75; thock(); }
+          // blocks
+          H.blocks.forEach(([bx, bz, hw, hd]) => { const ex = hw + BALL_R, ez = hd + BALL_R, dx = golf.bx - bx, dz = golf.bz - bz; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { const px = ex - Math.abs(dx), pz = ez - Math.abs(dz); if (px < pz) { golf.bx = bx + Math.sign(dx) * ex; golf.vx = Math.sign(dx) * Math.abs(golf.vx) * 0.75; } else { golf.bz = bz + Math.sign(dz) * ez; golf.vz = Math.sign(dz) * Math.abs(golf.vz) * 0.75; } thock(); } });
+          // the spinning bar pushes the ball
+          if (H.spin) { const a = H.ang, ux = Math.cos(a), uz = -Math.sin(a), rx = golf.bx - H.spin.x, rz = golf.bz - H.spin.z, t = clamp(rx * ux + rz * uz, -H.spin.len / 2, H.spin.len / 2), cx = ux * t, cz = uz * t, ddx = rx - cx, ddz = rz - cz, d = Math.hypot(ddx, ddz);
+            if (d < BALL_R + 0.13) { const nx = ddx / (d || 1), nz = ddz / (d || 1), om = 1.3, bvx = om * cz, bvz = -om * cx, rvx = golf.vx - bvx, rvz = golf.vz - bvz, vn = rvx * nx + rvz * nz;
+              golf.bx = H.spin.x + cx + nx * (BALL_R + 0.13); golf.bz = H.spin.z + cz + nz * (BALL_R + 0.13); if (vn < 0) { golf.vx -= 1.8 * vn * nx; golf.vz -= 1.8 * vn * nz; } golf.vx += bvx * 0.4; golf.vz += bvz * 0.4; thock(); } }
+          // the cup: slow enough and it drops; too fast and it lips out
+          const cdx = golf.bx - H.cup[0], cdz = golf.bz - H.cup[1], cd = Math.hypot(cdx, cdz), csp = Math.hypot(golf.vx, golf.vz);
+          if (cd < 0.3) { if (csp < 5.5) { golf.sunk = 1; golf.vx = golf.vz = 0; golf.bx = H.cup[0]; golf.bz = H.cup[1]; holeDone(); break; } else { golf.vx += -cdx * 4 * h * 10; golf.vz += -cdz * 4 * h * 10; } }
+        }
+        // six strokes is the most on any hole: then you pick up the ball and take a 7
+        if (!golf.sunk && golf.strokes >= 6 && Math.hypot(golf.vx, golf.vz) < 0.01 && sport.wait <= 0) { golf.strokes = 7; golf.sunk = 0.01; golf.ball.visible = false; holeDone(); }
+      }
+      golf.lastX += (golf.bx - golf.lastX) * Math.min(1, dt * 3); golf.lastZ += (golf.bz - golf.lastZ) * Math.min(1, dt * 3);
+      const sunkK = golf.sunk ? Math.min(1, golf.sunk) : 0; if (golf.sunk) golf.sunk += dt * 3;
+      golf.ball.position.set(gx + golf.bx, GREEN_Y + BALL_R - sunkK * 0.35, gz + golf.bz); golf.ball.rotation.x += golf.vz * dt / BALL_R; golf.ball.rotation.z -= golf.vx * dt / BALL_R;
+      const rolling = Math.hypot(golf.vx, golf.vz) > 0.01, dx = Math.sin(sport.aim), dz = Math.cos(sport.aim);
+      // stand beside the ball, holding the putter
+      const sx = gx + golf.bx - dz * 0.95 - dx * 0.2, sz = gz + golf.bz + dx * 0.95 - dz * 0.2;
+      if (!rolling && !golf.sunk) { player.pos.set(sx, 0, sz); player.yaw = Math.atan2(dz, -dx) * 0 + Math.atan2(gx + golf.bx - sx, gz + golf.bz - sz); }
+      const swing = sport.stage === 1 ? -meterVal() * 0.7 : 0;
+      golf.putter.visible = !rolling && !golf.sunk; golf.putter.position.set(gx + golf.bx - dx * (0.28 - swing), 0.12, gz + golf.bz - dz * (0.28 - swing)); golf.putter.rotation.set(0, sport.aim, 0); golf.putter.rotateX(swing * 0.6); golf.putter.rotateZ(-0.35);
+      // aim line
+      golf.line.visible = !rolling && !golf.sunk; if (golf.line.visible) { const a = golf.line.geometry.attributes.position.array, L = 1 + (sport.stage === 1 ? meterVal() : 0.4) * 5; for (let i = 0; i < 12; i++) { const t0 = 0.35 + (i / 12) * L, t1 = t0 + L / 30; a[i * 6] = gx + golf.bx + dx * t0; a[i * 6 + 1] = GREEN_Y + 0.05; a[i * 6 + 2] = gz + golf.bz + dz * t0; a[i * 6 + 3] = gx + golf.bx + dx * t1; a[i * 6 + 4] = GREEN_Y + 0.05; a[i * 6 + 5] = gz + golf.bz + dz * t1; } golf.line.geometry.attributes.position.needsUpdate = true; golf.line.material.color.set(sport.stage === 1 ? 0xfacc15 : 0xffffff); }
+    }
+    let thockT = 0; function thock() { const n = performance.now(); if (n - thockT < 90) return; thockT = n; tone([300], 0.02, 0.03); }
+    function holeDone() {
+      const H = HOLES[golf.hole], d = golf.strokes - H.par, word = golf.strokes === 7 ? "Picked up (7)" : golf.strokes === 1 ? "HOLE IN ONE!" : d <= -2 ? "EAGLE!" : d === -1 ? "BIRDIE!" : d === 0 ? "PAR" : d === 1 ? "BOGEY" : "+" + d;
+      golf.total += golf.strokes; golf.scores.push(golf.strokes); flash("\u26F3 " + word); tone(d <= 0 ? [523, 659, 784, 1047] : [392, 330], 0.08, 0.05);
+      sportInfo(`<b>Hole ${golf.hole + 1}: ${word}</b> \u00b7 ${golf.strokes} stroke${golf.strokes > 1 ? "s" : ""}`);
+      sport.wait = 2; sport.next = () => { if (golf.hole < HOLES.length - 1) { golf.hole++; teeUp(); } else finishGolf(); };
+    }
+    function finishGolf() {
+      const par = HOLES.reduce((a, h) => a + h.par, 0), d = golf.total - par, prize = d < 0 ? 200 : d === 0 ? 100 : d <= 2 ? 25 : 0;
+      if (prize) setCash(ps.cash + prize, "Putt Palace prize"); pdone("golf"); pset.golfBest = Math.min(pset.golfBest || 99, golf.total); saveP();
+      toast("messages", "Putt Palace", `Round over: ${golf.total} strokes (par ${par}). ${prize ? "You won " + money(prize) + "!" : "Practice makes perfect!"} Best: ${pset.golfBest}`);
+      endSport(false);
+    }
+    // ---- football: kick field goals at the stadium
+    const fg = { ball: null, tee: null, p: new T.Vector3(), v: new T.Vector3(), fly: false, n: 0, made: 0, spot: new T.Vector3(), wind: 0, spin: 0, judged: false, t: 0 };
+    const GOAL_X = 13, BAR_Y = 3, POST_Z = 2.8;
+    function buildStadium() {
+      const [sx, sz] = ST0; const g = new T.Group(); g.position.set(sx, 0, sz); scene.add(g);
+      wground(sx, sz, 34, 34, 0x52525b);
+      // the field with stripes
+      { const c = document.createElement("canvas"); c.width = 512; c.height = 256; const x = c.getContext("2d"); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? "#15803d" : "#16a34a"; x.fillRect(i * 32, 0, 32, 256); }
+        x.fillStyle = "#fff"; for (let i = 1; i < 16; i++) x.fillRect(i * 32 - 1, 0, 2, 256); x.fillStyle = "#1d4ed8"; x.fillRect(0, 0, 24, 256); x.fillStyle = "#dc2626"; x.fillRect(488, 0, 24, 256); x.font = "bold 40px system-ui"; x.fillStyle = "rgba(255,255,255,.85)"; x.textAlign = "center"; x.fillText("HARBOR CITY", 256, 140);
+        const t = new T.CanvasTexture(c); canvasTex.push(t); const f = new T.Mesh(new T.PlaneGeometry(30, 15), new T.MeshLambertMaterial({ map: t })); f.rotation.x = -Math.PI / 2; f.position.y = 0.05; g.add(f); dual(f, new T.MeshStandardMaterial({ map: t, roughness: 0.95 })); f.receiveShadow = true; }
+      // goal posts at both ends
+      [-1, 1].forEach((s) => { const x = s * GOAL_X; wbox(g, 0.25, BAR_Y, 0.25, x, BAR_Y / 2, 0, 0xfacc15); wbox(g, 0.18, 0.18, POST_Z * 2, x, BAR_Y, 0, 0xfacc15); [-1, 1].forEach((q) => wbox(g, 0.16, 6, 0.16, x, BAR_Y + 3, q * POST_Z, 0xfacc15)); });
+      // stands with a crowd on both long sides
+      const crowd = [], cols = [0xef4444, 0x3b82f6, 0xfacc15, 0xffffff, 0x22c55e, 0xf97316, 0xa855f7];
+      [-1, 1].forEach((s) => { for (let r = 0; r < 4; r++) { const z = s * (8.6 + r * 1.6), y = 0.5 + r * 1.1; wbox(g, 30, 0.5, 1.6, 0, y, z, 0x9ca3af); for (let i = 0; i < 26; i++) if (Math.random() < 0.8) crowd.push([-13.5 + i * 1.08 + Math.random() * 0.3, y + 0.75, z, cols[Math.floor(Math.random() * cols.length)]]); }
+        wbox(g, 30, 5.5, 0.4, 0, 2.75, s * 15.3, 0x6b7280); });
+      { const geo = new T.BoxGeometry(0.5, 0.9, 0.4), im = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: 0xffffff }), crowd.length), m4 = new T.Matrix4(), c = new T.Color();
+        crowd.forEach(([x, y, z, col], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); g.add(im); fg.crowd = im; fg.crowdBase = crowd; }
+      // scoreboard + light towers
+      { const c = document.createElement("canvas"); c.width = 512; c.height = 160; fg.sbC = c; fg.sbT = new T.CanvasTexture(c); canvasTex.push(fg.sbT); const sb = new T.Mesh(new T.PlaneGeometry(9, 2.8), glowMat(0xffffff, 1.2, { map: fg.sbT })); sb.position.set(16.2, 7, 0); sb.rotation.y = -Math.PI / 2; g.add(sb); wbox(g, 0.6, 5.6, 0.6, 16.4, 2.8, 0, 0x374151); drawBoard("FIELD GOALS", "Step up and kick!"); }
+      [[-15, -15], [15, -15], [-15, 15], [15, 15]].forEach(([x, z]) => { wbox(g, 0.5, 14, 0.5, x, 7, z, 0x6b7280); const lamp = new T.Mesh(new T.BoxGeometry(2.4, 1.2, 0.4), glowMat(0xfffbeb, 1.6)); lamp.position.set(x, 14.2, z); lamp.lookAt(sx, 0, sz); g.add(lamp); });
+      buildings.push({ x: sx, z: sz - 12.5, hw: 15.5, hd: 3.4, h: 6 }, { x: sx, z: sz + 12.5, hw: 15.5, hd: 3.4, h: 6 });
+      { const sign = new T.Mesh(new T.PlaneGeometry(10, 1.5), glowMat(0xffffff, 1.3, { map: signTex("HARBOR CITY STADIUM", "#1e3a8a", "#facc15") })); sign.position.set(-17.1, 4, 0); sign.rotation.y = -Math.PI / 2; g.add(sign); }
+      props.push({ kind: "kick", x: sx - 15.5, z: sz + 2.5, yaw: -Math.PI / 2 });
+      fg.ball = new T.Mesh(new T.SphereGeometry(0.25, 14, 10), new T.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 })); fg.ball.scale.set(1, 1, 1.6); fg.ball.castShadow = true; fg.ball.visible = false; scene.add(fg.ball);
+      { const l = new T.Mesh(new T.BoxGeometry(0.06, 0.02, 0.3), new T.MeshBasicMaterial({ color: 0xffffff })); l.position.y = 0.24; fg.ball.add(l); }
+      fg.tee = new T.Mesh(new T.CylinderGeometry(0.12, 0.18, 0.2, 8), new T.MeshLambertMaterial({ color: 0xf97316 })); fg.tee.visible = false; scene.add(fg.tee);
+    }
+    function drawBoard(a, b) { const x = fg.sbC.getContext("2d"); x.fillStyle = "#0b1020"; x.fillRect(0, 0, 512, 160); x.strokeStyle = "#facc15"; x.lineWidth = 6; x.strokeRect(3, 3, 506, 154); x.fillStyle = "#facc15"; x.font = "bold 46px system-ui"; x.textAlign = "center"; x.fillText(a, 256, 66); x.fillStyle = "#fff"; x.font = "bold 34px system-ui"; x.fillText(b, 256, 122); fg.sbT.needsUpdate = true; }
+    const KICK_D = [6, 8, 10, 12, 14];
+    function startKicks() { if (!startSport("kick")) return; fg.n = 0; fg.made = 0; setupKick(); toast("messages", "Stadium", "5 kicks, each one farther. Aim between the yellow posts and over the bar!"); }
+    function setupKick() {
+      const d = KICK_D[fg.n], [sx, sz] = ST0, lat = (fg.n % 2 ? 1 : -1) * Math.min(3, fg.n * 0.8);
+      fg.spot.set(sx + GOAL_X - d, 0, sz + lat); fg.p.copy(fg.spot).setY(0.42); fg.v.set(0, 0, 0); fg.fly = false; fg.judged = false; fg.wind = (Math.random() - 0.5) * (fg.n * 0.9);
+      sport.aim = Math.atan2(sx + GOAL_X - fg.spot.x, sz - fg.spot.z); fg.ball.visible = true; fg.tee.visible = true; fg.tee.position.set(fg.spot.x, 0.15, fg.spot.z); fg.ball.position.copy(fg.p); fg.ball.rotation.set(0.3, sport.aim, 0);
+      player.pos.set(fg.spot.x - Math.sin(sport.aim) * 2.2, 0, fg.spot.z - Math.cos(sport.aim) * 2.2); player.yaw = sport.aim;
+      const w = Math.abs(fg.wind) < 0.2 ? "calm" : (fg.wind > 0 ? "\u2192 " : "\u2190 ") + Math.abs(fg.wind).toFixed(1); sportInfo(`<b>Kick ${fg.n + 1} of 5</b> \u00b7 ${d * 3} yards \u00b7 Wind ${w} \u00b7 Made ${fg.made}`);
+      drawBoard("KICK " + (fg.n + 1) + " / 5", "MADE " + fg.made);
+    }
+    function kickBall(p) {
+      const sp = 7 + p * 13, el = 0.62, dx = Math.sin(sport.aim), dz = Math.cos(sport.aim);
+      fg.v.set(dx * Math.cos(el) * sp, Math.sin(el) * sp, dz * Math.cos(el) * sp); fg.fly = true; fg.t = 0; fg.spin = 8 + p * 6; fg.tee.visible = true;
+      tone([180, 120], 0.05, 0.07); if (actions.kick) fadeTo("kick", 0.08); setTimeout(() => { if (current === actions.kick) fadeTo("idle", 0.3); }, 700);
+      player.pos.set(fg.spot.x - dx * 0.6, 0, fg.spot.z - dz * 0.6);
+    }
+    function updateKicks(dt) {
+      if (!fg.fly) { fg.ball.position.copy(fg.p); if (char) player.yaw = sport.aim; const dx = Math.sin(sport.aim), dz = Math.cos(sport.aim); player.pos.set(fg.spot.x - dx * 2.2, 0, fg.spot.z - dz * 2.2); return; }
+      const N = 4, h = dt / N, gx = ST0[0] + GOAL_X;
+      for (let s = 0; s < N; s++) {
+        const px = fg.p.x; fg.v.y -= 9.8 * h; fg.v.z += fg.wind * 0.35 * h; fg.v.multiplyScalar(1 - 0.05 * h); fg.p.addScaledVector(fg.v, h); fg.t += h;
+        // crossing the goal line: through the posts and over the bar?
+        if (!fg.judged && px < gx && fg.p.x >= gx) { const z = fg.p.z - ST0[1]; fg.judged = true; const good = fg.p.y > BAR_Y && Math.abs(z) < POST_Z; kickResult(good, good ? "" : fg.p.y <= BAR_Y ? "Short!" : z > 0 ? "Wide right!" : "Wide left!");
+          if (Math.abs(Math.abs(z) - POST_Z) < 0.3 && fg.p.y > BAR_Y) { fg.v.z *= -0.6; tone([1400], 0.02, 0.06); } }
+        if (fg.p.y < 0.25) { fg.p.y = 0.25; if (fg.v.y < 0) fg.v.y = -fg.v.y * 0.45; fg.v.x *= 0.7; fg.v.z *= 0.7; if (!fg.judged && Math.abs(fg.v.y) < 1.5 && fg.v.length() < 2) { fg.judged = true; kickResult(false, "Short!"); } }
+      }
+      if (!fg.judged && fg.t > 6) { fg.judged = true; kickResult(false, "Missed!"); }
+      fg.ball.position.copy(fg.p); fg.ball.rotateX(fg.spin * dt);
+      // the crowd jumps when you make one
+      if (fg.cheer > 0) { fg.cheer -= dt; const m4 = new T.Matrix4(); fg.crowdBase.forEach(([x, y, z], i) => { m4.makeTranslation(x, y + Math.max(0, Math.sin(simNow() * 12 + i)) * 0.35 * Math.min(1, fg.cheer), z); fg.crowd.setMatrixAt(i, m4); }); fg.crowd.instanceMatrix.needsUpdate = true; }
+    }
+    function kickResult(good, why) {
+      if (good) { fg.made++; flash("\u{1F3C8} IT'S GOOD!"); tone([523, 659, 784, 1047, 1319], 0.07, 0.06); fg.cheer = 2.5; drawBoard("IT'S GOOD!", "MADE " + fg.made + " of " + (fg.n + 1)); setCash(ps.cash + 50, "Field goal"); }
+      else { flash("\u274C " + why); tone([330, 262], 0.12, 0.05); drawBoard(why.toUpperCase(), "MADE " + fg.made + " of " + (fg.n + 1)); }
+      sport.wait = 2.2; sport.next = () => { fg.n++; if (fg.n < 5) setupKick(); else finishKicks(); };
+    }
+    function finishKicks() {
+      const bonus = fg.made === 5 ? 250 : 0; if (bonus) setCash(ps.cash + bonus, "Perfect kicking bonus"); if (fg.made >= 3) pdone("football");
+      toast("messages", "Stadium", `You made ${fg.made} of 5 field goals!${bonus ? " Perfect! +$250 bonus." : ""}`); drawBoard("FINAL", fg.made + " of 5"); endSport(false);
+    }
+
+    // ==================== Air Guard base: fighter jets you can steal, and a big airliner on the taxiway ====================
+    function makeJet(x, z, yaw, name, kind) {
+      const g = new T.Group(), body = new T.Group(); g.add(body); const big = kind === "airliner";
+      const M = (c, r, m) => [new T.MeshLambertMaterial({ color: c }), new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m })];
+      const add = (geo, mats, px, py, pz) => { const m = new T.Mesh(geo, mats[0]); m.position.set(px, py, pz); dual(m, mats[1]); body.add(m); return m; };
+      const wing = (pts, th) => { const sh = new T.Shape(); sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach((q) => sh.lineTo(q[0], q[1])); const geo = new T.ExtrudeGeometry(sh, { depth: th, bevelEnabled: false }); geo.rotateX(Math.PI / 2); return geo; };
+      const dark = M(0x1a1f26, 0.6, 0.1), glass = M(0x1e3448, 0.08, 0.7), burn = [];
+      if (!big) {
+        const skin = M(0x6b7280, 0.45, 0.5), trim = M(0x374151, 0.5, 0.4); envMats.push(skin[1], glass[1]);
+        add(new T.CylinderGeometry(0.75, 0.6, 9, 16), skin, 0, 1.7, -0.5).rotation.x = Math.PI / 2;
+        add(new T.ConeGeometry(0.75, 3.2, 16), skin, 0, 1.7, 5.6).rotation.x = Math.PI / 2;
+        { const c = add(new T.SphereGeometry(0.62, 14, 10), glass, 0, 2.35, 2.6); c.scale.set(0.8, 0.7, 2.1); }
+        add(wing([[0, 2.2], [5.2, -2.6], [5.2, -3.6], [-5.2, -3.6], [-5.2, -2.6]], 0.16), skin, 0, 1.6, -0.6);
+        add(wing([[0, -3.4], [2.4, -5.6], [2.4, -6.1], [-2.4, -6.1], [-2.4, -5.6]], 0.12), skin, 0, 1.75, 0);
+        [-1, 1].forEach((sd) => { const f = add(new T.BoxGeometry(0.12, 2.2, 2.2), trim, sd * 1.1, 3.0, -4.4); f.rotation.z = sd * 0.35; f.rotation.x = -0.3;
+          add(new T.BoxGeometry(0.7, 0.9, 2.6), trim, sd * 1.05, 1.35, 0.8);
+          const n = add(new T.CylinderGeometry(0.45, 0.5, 0.8, 12), dark, sd * 0.5, 1.6, -5.1); n.rotation.x = Math.PI / 2;
+          const b = new T.Mesh(new T.ConeGeometry(0.4, 2.4, 10, 1, true), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.position.set(sd * 0.5, 1.6, -6.7); b.visible = false; body.add(b); burn.push(b); });
+        { const st = new T.Mesh(new T.PlaneGeometry(1.2, 1.2), new T.MeshBasicMaterial({ map: signTex("\u2605", "#1e3a8a", "#ffffff"), transparent: true })); st.rotation.x = -Math.PI / 2; st.position.set(3.4, 1.79, -2.2); body.add(st); }
+        [[0.9, -0.6], [-0.9, -0.6], [0, 4.0]].forEach(([wx, wz]) => { const w = add(new T.CylinderGeometry(0.3, 0.3, 0.2, 12), dark, wx, 0.3, wz); w.rotation.z = Math.PI / 2; add(new T.BoxGeometry(0.1, 1.0, 0.1), dark, wx, 0.85, wz); });
+      } else {
+        const white = M(0xf8fafc, 0.35, 0.2), blue = M(0x1d4ed8, 0.35, 0.3), grey = M(0x9ca3af, 0.4, 0.5); envMats.push(white[1], blue[1]);
+        add(new T.CylinderGeometry(1.7, 1.7, 24, 20), white, 0, 3.4, 0).rotation.x = Math.PI / 2;
+        { const nose = add(new T.SphereGeometry(1.7, 20, 14), white, 0, 3.4, 12); nose.scale.set(1, 1, 1.6); }
+        add(new T.ConeGeometry(1.7, 6, 20), white, 0, 3.8, -15).rotation.x = -Math.PI / 2;
+        add(new T.BoxGeometry(3.5, 0.5, 24), blue, 0, 3.0, 0); add(new T.BoxGeometry(3.45, 0.32, 22), dark, 0, 4.1, 0.5);   // stripe + window band
+        add(new T.BoxGeometry(2.6, 0.7, 1.3), glass, 0, 4.0, 13.6);
+        add(wing([[1.5, 4], [15, -4], [15, -6], [-15, -6], [-15, -4], [-1.5, 4]], 0.35), white, 0, 2.4, 1);
+        add(wing([[0, -12.5], [6, -16.5], [6, -17.5], [-6, -17.5], [-6, -16.5]], 0.25), white, 0, 4.2, 0);
+        { const fin = add(new T.BoxGeometry(0.3, 6, 4.5), blue, 0, 7.2, -15.2); fin.rotation.x = -0.35; }
+        [-1, 1].forEach((sd) => { const e = add(new T.CylinderGeometry(0.95, 0.85, 4, 14), grey, sd * 6, 1.7, 3.2); e.rotation.x = Math.PI / 2; add(new T.BoxGeometry(0.3, 0.9, 1.6), white, sd * 6, 2.3, 3.4);
+          const b = new T.Mesh(new T.ConeGeometry(0.7, 1.8, 10, 1, true), new T.MeshBasicMaterial({ color: 0xffd7a0, transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.position.set(sd * 6, 1.7, 0.4); b.visible = false; body.add(b); burn.push(b); });
+        [[2.2, -1], [-2.2, -1], [0, 10]].forEach(([wx, wz]) => { const w = add(new T.CylinderGeometry(0.6, 0.6, 0.5, 14), dark, wx, 0.6, wz); w.rotation.z = Math.PI / 2; add(new T.BoxGeometry(0.2, 1.6, 0.2), dark, wx, 1.4, wz); });
+        { const nm = new T.Mesh(new T.PlaneGeometry(10, 1.1), new T.MeshBasicMaterial({ map: signTex("HARBOR AIR", "#ffffff", "#1d4ed8"), transparent: true })); nm.position.set(1.72, 4.9, 2); nm.rotation.y = Math.PI / 2; body.add(nm); const nm2 = nm.clone(); nm2.position.x = -1.72; nm2.rotation.y = -Math.PI / 2; body.add(nm2); }
+      }
+      const prop = new T.Object3D(); body.add(prop);
+      shadowify(g); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+      const p = { g, body, prop, name, pos: new T.Vector3(x, 0, z), yaw, pitch: 0, roll: 0, speed: 0, thr: 0, onGround: true, home: { x, z, yaw }, wreck: false, wreckT: 0, burn,
+        thrK: big ? 1.7 : 2.6, vmax: big ? 95 : 130, camK: big ? 2.1 : 1.15, reach: big ? 15 : 8, military: !big, airliner: big };
+      planes.push(p); return p;
+    }
+    function buildAirBase() {
+      const bx = 360, bz = 104;
+      { const m = new T.Mesh(new T.PlaneGeometry(130, 36), new T.MeshLambertMaterial({ color: 0x9ca3af })); m.rotation.x = -Math.PI / 2; m.position.set(bx, 0.06, bz); scene.add(m); dual(m, new T.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.95 })); m.receiveShadow = true; }
+      { const m = new T.Mesh(new T.PlaneGeometry(14, 22), new T.MeshLambertMaterial({ color: 0x9ca3af })); m.rotation.x = -Math.PI / 2; m.position.set(bx, 0.065, 80); scene.add(m); dual(m, new T.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.95 })); }   // taxi link to the runway
+      const g = new T.Group(); g.position.set(bx, 0, bz); scene.add(g);
+      // hangar
+      wbox(g, 30, 10, 14, -48, 5, 8, 0x64748b); { const roof = new T.Mesh(new T.CylinderGeometry(7.4, 7.4, 30, 20, 1, false, 0, Math.PI), new T.MeshLambertMaterial({ color: 0x475569 })); roof.rotation.z = Math.PI / 2; roof.rotation.y = 0; roof.position.set(-48, 10, 8); g.add(roof); dual(roof, new T.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 })); }
+      buildings.push({ x: bx - 48, z: bz + 8, hw: 15.5, hd: 7.5, h: 16 });
+      // control hut + sign
+      wbox(g, 6, 4, 5, 52, 2, 10, 0x94a3b8); wbox(g, 6.4, 0.4, 5.4, 52, 4.2, 10, 0x1e3a8a); buildings.push({ x: bx + 52, z: bz + 10, hw: 3.5, hd: 3, h: 5 });
+      { const sign = new T.Mesh(new T.PlaneGeometry(14, 2), glowMat(0xffffff, 1.2, { map: signTex("HARBOR AIR GUARD BASE", "#1e3a8a", "#facc15") })); sign.position.set(30, 3.6, 18.4); sign.rotation.y = Math.PI; g.add(sign); wbox(g, 0.3, 4.6, 0.3, 23.5, 2.3, 18.4, 0x334155); wbox(g, 0.3, 4.6, 0.3, 36.5, 2.3, 18.4, 0x334155); }
+      // fence posts along the back and sides
+      for (let i = -64; i <= 64; i += 4) { wbox(g, 0.15, 2.4, 0.15, i, 1.2, 18, 0x9ca3af); }
+      { const f = new T.Mesh(new T.PlaneGeometry(128, 2.2), new T.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false })); f.position.set(0, 1.3, 18); g.add(f); }
+      // guard tower
+      wbox(g, 0.3, 7, 0.3, 60, 3.5, -14, 0x475569); wbox(g, 0.3, 7, 0.3, 62.5, 3.5, -14, 0x475569); wbox(g, 3.4, 2, 3.4, 61.2, 8, -14, 0x334155); { const l = new T.Mesh(new T.SphereGeometry(0.4, 10, 8), glowMat(0xef4444, 2)); l.position.set(61.2, 9.4, -14); g.add(l); fg.beacon = l; }
+      // the jets, noses pointing at the runway
+      [["Thunderhawk", -14], ["Nightjar", 6], ["Silver Falcon", 26]].forEach(([n, dx]) => makeJet(bx + dx, bz + 2, Math.PI, n, "jet"));
+      makeJet(238, 34, Math.PI / 2, "Harbor Air 77", "airliner");
+    }
     // ---- every frame
     function updateWorld(dt) {
-      updateClock(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
+      updateClock(dt); updateSport(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
       if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
       if (world.bankRoof && world.bankRect) { const r = world.bankRect, ins = !inCar && Math.abs(player.pos.x - r.x) < r.hw && Math.abs(player.pos.z - r.z) < r.hd + 1; world.bankRoof.visible = !ins; }
@@ -2279,7 +2563,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (!inCar && talkTo()) return;
       if (inCar) {
@@ -2584,8 +2868,10 @@
     // W/S or GAS/BRAKE: throttle · A/D or stick left/right: bank and turn · ↑/Space or stick up: climb · ↓ or stick down: dive
     const fltEl = host.querySelector("#gta-flt");
     const VR = 22, VSTALL = 17, VMAX = 72, CEIL = 420;
-    function nearestPlane() { let best = null, bd = 1e9; planes.forEach((p) => { if (p.wreck || p === inPlane) return; const d = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z); if (d < bd) { bd = d; best = p; } }); return bd < 7.5 ? best : null; }
+    function nearestPlane() { let best = null, bd = 1e9; planes.forEach((p) => { if (p.wreck || p === inPlane) return; const d = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) - (p.reach || 7.5) + 7.5; if (d < bd) { bd = d; best = p; } }); return bd < 7.5 ? best : null; }
     function enterPlane(p) {
+      if (p.military && !p.stolen) { p.stolen = true; addWanted(Math.max(1, 3 - wanted)); pdone("jet"); toast("messages", "Air Guard Base", "\u{1F6A8} INTRUDER ON THE FLIGHT LINE! Somebody just took " + p.name + "!"); }
+      if (p.airliner && !p.stolen) { p.stolen = true; addWanted(Math.max(1, 4 - wanted)); pdone("hijack"); toast("messages", "Harbor County Tower", "Heavy " + p.name + ", you are NOT cleared to taxi! Who is flying that plane?!"); }
       inPlane = p; p.thr = 0; if (char) char.visible = false; carHintEl.textContent = ""; camYaw = p.yaw; camMode = 0;
       setDriving(true); host.classList.add("flying"); stats.plane = true;
       flash(isTouch ? "Hold GAS · stick up to climb" : "Hold W · then ↑ to climb");
@@ -2641,9 +2927,9 @@
       p.thr = clamp(p.thr + thrIn * 0.6 * dt, 0, 1);
       const braking = p.onGround && thrIn < 0 && p.thr === 0;
       // speed: thrust, drag, gravity along the flight path
-      let acc = p.thr * 15 - 0.0026 * p.speed * p.speed - Math.sin(p.pitch) * 9.8 * 0.7;
+      let acc = p.thr * 15 * (p.thrK || 1) - 0.0026 * p.speed * p.speed - Math.sin(p.pitch) * 9.8 * 0.7;
       if (p.onGround) acc -= braking ? 9 : 0.8;
-      p.speed = clamp(p.speed + acc * dt, 0, VMAX);
+      p.speed = clamp(p.speed + acc * dt, 0, p.vmax || VMAX); if (p.burn) p.burn.forEach((b) => { b.visible = p.thr > 0.75; b.scale.z = 0.7 + Math.random() * 0.6; });
       if (p.onGround) {
         p.roll += (0 - p.roll) * clamp(dt * 6, 0, 1);
         p.yaw -= roll * 0.9 * dt * clamp(p.speed / 6, 0, 1) * (p.speed > 30 ? 0.5 : 1);
@@ -2693,7 +2979,7 @@
       fltEl.innerHTML = `<div><small>SPEED</small><b>${kt}</b><small>kt</small></div><div><small>ALTITUDE</small><b>${ft.toLocaleString("en-US")}</b><small>ft</small></div><div class="thr"><small>THROTTLE</small><span><i style="width:${Math.round(p.thr * 100)}%"></i></span></div>${warn ? `<em>${warn}</em>` : ""}`;
     }
     function planeCamera(dt) {
-      const p = inPlane, dist = camMode === 1 ? 34 : 20;
+      const p = inPlane, dist = (camMode === 1 ? 34 : 20) * (p.camK || 1);
       if (!drag) camYaw = lerpAngle(camYaw, p.yaw, clamp(dt * 2.2, 0, 1));
       const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
       const want = new T.Vector3(p.pos.x - fx * dist, Math.max(2.2, p.pos.y + 5.5 + camPitch * 10 - Math.sin(p.pitch) * dist * 0.5), p.pos.z - fz * dist);
@@ -4427,6 +4713,7 @@
       if (mapOpen) { if (e.type === "keydown") { mapKey(k); e.preventDefault(); } return; }
       if (bookUI.open) { if (e.type === "keydown") { bookKey(k); e.preventDefault(); } return; }
       if (arc.open) { if (e.type === "keydown") { arcKey(k); e.preventDefault(); } return; }
+      if (sport.on && sportKey(k, e.type === "keydown")) { e.preventDefault(); return; }
       if (shopOpen) { if (e.type === "keydown") { shopKey(k); e.preventDefault(); } return; }
       if (osOpen) { if (e.type === "keydown" && k === "Escape") { osBack(); e.preventDefault(); } return; }
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
@@ -4531,7 +4818,7 @@
       } else {
       // movement input (camera-relative) — suspended during a cutscene
       let ix = 0, iz = 0;
-      if (!cine.active) {
+      if (!cine.active && !sport.on) {
         if (keys.w) iz -= 1; if (keys.s) iz += 1; if (keys.a) ix -= 1; if (keys.d) ix += 1;
         if (sMag > 0.15) { ix += Math.cos(sAng) * sMag; iz += Math.sin(sAng) * sMag; }
       }
@@ -4570,6 +4857,8 @@
       // camera
       if (cine.active) {
         cineCamera(dt);
+      } else if (sport.on) {
+        sportCamera(dt);
       } else if (selfieCamera()) {
         // phone camera in selfie mode faces the player
       } else if (inPlane) {
@@ -4730,7 +5019,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, clock: () => Math.round(gameMin()), setClock: (m) => { pset.clock = m; }, dayK: () => +dayK.toFixed(2), sleep: () => bedCrash(), arcade: () => ({ open: arc.open, score: arc.score, over: arc.over, best: pset.hiscore || 0 }), openArcade: () => openArcade(), arcJump: () => arcKey(" "), snakeDo: (a) => snakeDo(a), dent: () => +blanket.d.toFixed(2), books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, clock: () => Math.round(gameMin()), setClock: (m) => { pset.clock = m; }, dayK: () => +dayK.toFixed(2), sleep: () => bedCrash(), jets: () => planes.filter((q) => q.military || q.airliner).map((q) => ({ n: q.name, x: Math.round(q.pos.x), z: Math.round(q.pos.z), stolen: !!q.stolen })), sport: () => sport.on ? { kind: sport.kind, hole: golf.hole, strokes: golf.strokes, total: golf.total, ball: sport.kind === "golf" ? [+golf.bx.toFixed(2), +golf.bz.toFixed(2)] : [+fg.p.x.toFixed(1), +fg.p.y.toFixed(1), +fg.p.z.toFixed(1)], moving: sport.kind === "golf" ? Math.hypot(golf.vx, golf.vz) > 0.01 : fg.fly, stage: sport.stage, aim: +sport.aim.toFixed(2), kicks: fg.n, made: fg.made } : null, startGolf: () => startGolf(), startKicks: () => startKicks(), sportAct: () => sportAct(), sportAim: (a) => { sport.aim = a; }, sportPower: (p) => { sport.stage = 1; sport.pw = p; sport.pwT = 0; sportAct(true); }, cupOf: () => { const H = HOLES[golf.hole]; return [G0[0] + H.cup[0], G0[1] + H.cup[1]]; }, arcade: () => ({ open: arc.open, score: arc.score, over: arc.over, best: pset.hiscore || 0 }), openArcade: () => openArcade(), arcJump: () => arcKey(" "), snakeDo: (a) => snakeDo(a), dent: () => +blanket.d.toFixed(2), books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
