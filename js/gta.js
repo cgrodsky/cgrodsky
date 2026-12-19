@@ -2810,7 +2810,14 @@
     function drinkScene(hp) {
       if (cine.active || inCar || inPlane) { setHealth(health + hp); return; }
       renderer.localClippingEnabled = true;
-      const g = new T.Group(), fwd = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+      const g = new T.Group(); let fwd = null, side = null;
+      // find an open spot so the close-up camera isn't inside a wall
+      const free = (v, d) => { for (let k = 0.5; k <= d; k += 0.5) if (nearestBlocked(player.pos.x + v.x * k, player.pos.z + v.z * k)) return false; return true; };
+      for (let i = 0; i < 16 && !fwd; i++) { const a = player.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, f = new T.Vector3(Math.sin(a), 0, Math.cos(a));
+        for (const sg of [1, -1]) { const sd = new T.Vector3(f.z * sg, 0, -f.x * sg), cam = f.clone().multiplyScalar(1.4).addScaledVector(sd, 3.4);
+          if (free(f, 1.8) && free(cam.clone().normalize(), cam.length() + 0.4)) { fwd = f; side = sd; break; } } }
+      if (!fwd) { fwd = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); side = new T.Vector3(fwd.z, 0, -fwd.x); }
+      player.yaw = Math.atan2(fwd.x, fwd.z);
       const prof = [[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.42], [0.165, 0.55], [0.085, 0.68], [0.065, 0.82], [0.076, 0.85], [0.07, 0.9], [0.0, 0.9]];
       const glass = new T.Mesh(new T.LatheGeometry(prof.map(([r, y]) => new T.Vector2(r, y)), 32), new T.MeshStandardMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, depthWrite: false, side: T.DoubleSide }));
       const plane = new T.Plane(new T.Vector3(0, -1, 0), 0);
@@ -2822,11 +2829,11 @@
       const cap = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.05, 18), new T.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.8, roughness: 0.3 })); cap.position.y = 0.915;
       [glass, liquid, label, cap].forEach((m) => g.add(m));
       g.scale.setScalar(2.2); g.position.copy(player.pos).addScaledVector(fwd, 1.4); g.position.y = 1.6; scene.add(g);
-      drink = { g, glass, liquid, plane, cap, hp, fwd, frac: 0.8, popped: false, capV: new T.Vector3(), bubbles: [], slosh: 0, sloshV: 0, lastTilt: 0, gulpT: 0 };
+      drink = { g, glass, liquid, plane, cap, hp, fwd, side, frac: 0.8, popped: false, capV: new T.Vector3(), bubbles: [], slosh: 0, sloshV: 0, lastTilt: 0, gulpT: 0 };
       startCine("drink", 6); titleEl.textContent = ""; subEl.textContent = "";
     }
     function updateDrink(dt) {
-      const d = drink; if (!d) return; const t = cine.t, side = new T.Vector3(d.fwd.z, 0, -d.fwd.x);
+      const d = drink; if (!d) return; const t = cine.t, side = d.side;
       // camera: a close-up from the side
       const c = d.g.position.clone().addScaledVector(side, 3.4).addScaledVector(d.fwd, -0.6); c.y = 2.9; camera.position.lerp(c, 0.2); camera.lookAt(d.g.position.x, 2.6, d.g.position.z);
       // pop the cap
