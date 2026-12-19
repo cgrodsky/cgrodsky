@@ -6568,3 +6568,12 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gta.rush canvas { animation: rush 1.2s linear infinite; }
 @keyframes rush { 0% { filter: hue-rotate(0deg) saturate(1.6); } 50% { filter: hue-rotate(40deg) saturate(2) contrast(1.1); } 100% { filter: hue-rotate(0deg) saturate(1.6); } }
 .gta-book[hidden] { display: none; }
+.gta-clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.3px;pointer-events:none;text-shadow:0 1px 2px #000}
+.gta.in-cine .gta-clock{display:none}
+.gta-arcade{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.78);outline:none}
+.gta-arcade[hidden]{display:none}
+.ga-box{width:min(94%,680px);background:#0f172a;border:2px solid #22d3ee;border-radius:16px;padding:10px;box-shadow:0 0 40px rgba(34,211,238,.35);color:#e2e8f0;font:14px system-ui,sans-serif}
+.ga-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ga-top b{flex:1}.ga-best{color:#fde047;font-weight:700}
+.ga-x{background:#1e293b;color:#fff;border:0;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer}
+.gta-arcade canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none;cursor:pointer}
+.ga-help{margin-top:8px;font-size:12px;opacity:.75;text-align:center}

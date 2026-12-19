@@ -544,13 +544,13 @@
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
       safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" },
-      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
+      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
     function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
@@ -676,7 +676,7 @@
         solid(-10.2, 1.4, 0.6, 1.6, 4); }
       { const rug = new T.Mesh(new T.PlaneGeometry(7, 5), new T.MeshLambertMaterial({ color: 0xc2410c })); rug.rotation.x = -Math.PI / 2; rug.position.set(-5.5, 0.06, -1.5); g.add(rug); }
       box(7, 1.2, 2.4, -5.5, 0.6, 4.6, 0x2563eb, { rough: 0.9 }); box(7, 1.7, 0.7, -5.5, 1.5, 5.75, 0x1d4ed8, { rough: 0.9 }); solid(-5.5, 4.9, 4, 1.8, 2);
-      box(5.6, 1.1, 8, 6.4, 0.55, 2.9, 0xe5e7eb, { rough: 0.9 }); box(5.6, 0.3, 6.2, 6.4, 1.2, 2.2, 0xf97316, { rough: 0.9 });   // bed with a blanket
+      box(5.6, 1.1, 8, 6.4, 0.55, 2.9, 0xe5e7eb, { rough: 0.9 }); home.blanketBox = box(5.6, 0.3, 6.2, 6.4, 1.2, 2.2, 0xf97316, { rough: 0.9 });   // bed with a blanket
       box(4.4, 0.5, 1.4, 6.4, 1.3, 6.1, 0xffffff, { rough: 0.9 }); box(5.8, 3, 0.3, 6.4, 1.5, 7, 0x8a6a4a); solid(6.4, 3, 3.3, 4.6, 2);
       box(1, 1, 1, 9.6, 0.5, -6.2, 0x92400e); { const pl = new T.Mesh(new T.IcosahedronGeometry(1.1, 0), new T.MeshLambertMaterial({ color: 0x15803d })); pl.position.set(9.6, 1.9, -6.2); g.add(pl); }
       box(0.15, 3.6, 0.15, -9.8, 1.8, 6.2, 0x1f2937); { const sh = new T.Mesh(new T.ConeGeometry(0.7, 0.9, 16, 1, true), glowMat(0xfff1c1, 1.4, { side: T.DoubleSide })); sh.position.set(-9.8, 3.7, 6.2); g.add(sh); }
@@ -760,7 +760,7 @@
     // ==================== new places and people (models: credits in the phone's Settings) ====================
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
-    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
+    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
       ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"]];
     function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
@@ -858,7 +858,7 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid(); makeMate(); buildLibrary(); buildGas(); placeGold();
+      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
@@ -1237,9 +1237,220 @@
       if (sayT > 0 && !cine.active) { sayT -= dt; if (sayT <= 0) { lineEl.innerHTML = ""; lineEl.classList.remove("on"); } }
       if (talkNpc) { talkT -= dt; const u = talkNpc.grp.userData; u.armR.rotation.x = -0.6 + Math.sin(talkT * 8) * 0.3; if (talkT <= 0) { u.armR.rotation.x = 0; talkNpc.talk = 0; talkNpc = null; } }
     }
+
+    // ==================== time of day: a game clock, day and night, a clock on the wall ====================
+    function gameMin() { if (pset.clock == null) pset.clock = 9 * 60; return pset.clock; }
+    const clockEl = document.createElement("div"); clockEl.className = "gta-clock"; host.appendChild(clockEl);
+    const DAY = { sky: skyCol.clone ? skyCol.clone() : new T.Color(0x9dc4e8), fog: fogLow.color.clone(), haze: hazeCol.clone(), hfog: fogHi.color.clone() }, NIGHT = new T.Color(0x0b1430), NIGHT_FOG = new T.Color(0x101a33), DUSK = new T.Color(0xf08a4b);
+    let dayK = 1, lastMin = -1, clockSave = 0;
+    const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    function fmtTime(m) { m = ((Math.floor(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ":" + String(mm).padStart(2, "0") + (h < 12 ? " AM" : " PM"); }
+    function updateClock(dt) {
+      if (!cine.active || cine.mode !== "sleep") pset.clock = (gameMin() + dt / 0.6) % 1440;   // one game minute every 0.6 seconds: a day takes about 14 minutes
+      const m = pset.clock; dayK = smooth(330, 450, m) * (1 - smooth(1080, 1200, m)); const dusk = Math.max(0, 1 - Math.abs(m - 1140) / 70) + Math.max(0, 1 - Math.abs(m - 390) / 60);
+      const hi = quality !== "low", bh = hi ? 1.75 : 0.95, bs = hi ? 3.4 : 1.0;
+      hemi.intensity = bh * (0.28 + 0.72 * dayK); sun.intensity = bs * (0.04 + 0.96 * dayK);
+      const sky = DAY.sky.clone().lerp(NIGHT, 1 - dayK).lerp(DUSK, dusk * 0.35);
+      if (skyCol.copy) skyCol.copy(sky); fogLow.color.copy(DAY.fog).lerp(NIGHT_FOG, 1 - dayK).lerp(DUSK, dusk * 0.25);
+      hazeCol.copy(DAY.haze).lerp(NIGHT, 1 - dayK).lerp(DUSK, dusk * 0.3); fogHi.color.copy(DAY.hfog).lerp(NIGHT_FOG, 1 - dayK).lerp(DUSK, dusk * 0.25);
+      if (hi && skyMesh) { const night = dayK < 0.35; skyMesh.visible = !night; scene.background = night ? hazeCol : null; } else if (!hi) scene.background = skyCol;
+      winMats.forEach((w) => { w.emissiveIntensity = 1 + (1 - dayK) * 1.8; });
+      const mi = Math.floor(m); if (mi !== lastMin) { lastMin = mi; clockEl.textContent = (dayK < 0.3 ? "\u{1F319} " : "\u2600\uFE0F ") + fmtTime(m); if (home.clockTex && (home.inside || mi % 5 === 0)) drawWallClock(); }
+      clockSave += dt; if (clockSave > 20) { clockSave = 0; saveP(); }
+    }
+    function drawWallClock() {
+      const c = home.clockCv, x = c.getContext("2d"), R = 120, m = pset.clock; x.clearRect(0, 0, 256, 256);
+      x.fillStyle = "#fffbeb"; x.beginPath(); x.arc(128, 128, R, 0, 7); x.fill(); x.lineWidth = 10; x.strokeStyle = "#78350f"; x.stroke();
+      x.fillStyle = "#1c1917"; x.font = "bold 26px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+      for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2 - Math.PI / 2; x.fillText(i, 128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92); }
+      const hand = (a, len, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = "round"; x.beginPath(); x.moveTo(128, 128); x.lineTo(128 + Math.cos(a) * len, 128 + Math.sin(a) * len); x.stroke(); };
+      hand(((m / 60) % 12) / 12 * Math.PI * 2 - Math.PI / 2, 55, 9, "#1c1917"); hand((m % 60) / 60 * Math.PI * 2 - Math.PI / 2, 82, 6, "#1c1917"); x.fillStyle = "#dc2626"; x.beginPath(); x.arc(128, 128, 8, 0, 7); x.fill();
+      home.clockTex.needsUpdate = true;
+    }
+    // ==================== home extras: wall clock, Noodle the snake, a blanket that dents ====================
+    const snake = { g: null, tube: null, head: null, tongue: null, phase: 0, mat: null, lunge: 0, treat: null };
+    const blanket = { mesh: null, base: null, d: 0, v: 0, target: 0, ix: 0, iz: 0, t: 0 };
+    function buildHomeExtras() {
+      // wall clock above the couch
+      { const c = document.createElement("canvas"); c.width = c.height = 256; home.clockCv = c; home.clockTex = new T.CanvasTexture(c); canvasTex.push(home.clockTex);
+        const m = new T.Mesh(new T.CircleGeometry(1.15, 32), new T.MeshBasicMaterial({ map: home.clockTex, transparent: true })); m.position.set(HOME.x - 5.5, 4.7, HOME.z + 7.17); m.rotation.y = Math.PI; scene.add(m); drawWallClock(); }
+      // Noodle's terrarium
+      { const tx = HOME.x + 7.6, tz = HOME.z - 5.4, g = new T.Group(); g.position.set(tx, 0, tz); scene.add(g); snake.g = g;
+        wbox(g, 3.4, 1.6, 1.9, 0, 0.8, 0, 0x3f2a1d); const sand = wbox(g, 3.2, 0.12, 1.7, 0, 1.68, 0, 0xd6b47a);
+        const glass = new T.Mesh(new T.BoxGeometry(3.3, 1.9, 1.8), new T.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, depthWrite: false })); glass.position.y = 2.6; g.add(glass);
+        wbox(g, 3.4, 0.1, 1.9, 0, 3.58, 0, 0x1f2937); wbox(g, 0.7, 0.45, 0.6, 1.1, 1.9, -0.4, 0x6b7280, { geo: new T.DodecahedronGeometry(0.4, 0) });
+        { const br = wbox(g, 1, 1, 1, -0.4, 2.0, 0.3, 0x5b3a1e, { geo: new T.CylinderGeometry(0.06, 0.08, 2.4, 6) }); br.rotation.z = 1.3; }
+        { const lamp = new T.Mesh(new T.PlaneGeometry(1.2, 0.3), glowMat(0xfff1c1, 1.4)); lamp.rotation.x = Math.PI / 2; lamp.position.set(-0.6, 3.52, 0); g.add(lamp); }
+        snake.mat = new T.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.05 });
+        { const c = document.createElement("canvas"); c.width = 128; c.height = 16; const x = c.getContext("2d"); x.fillStyle = "#ea580c"; x.fillRect(0, 0, 128, 16); for (let i = 0; i < 128; i += 16) { x.fillStyle = "#b91c1c"; x.fillRect(i, 0, 8, 16); x.fillStyle = "#fde68a"; x.fillRect(i + 8, 6, 3, 4); } const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.repeat.set(6, 1); canvasTex.push(t); snake.mat.map = t; snake.mat.color.set(0xffffff); }
+        snake.head = new T.Mesh(new T.SphereGeometry(0.13, 12, 8), snake.mat); snake.head.scale.set(1, 0.7, 1.4); g.add(snake.head);
+        snake.tongue = new T.Mesh(new T.BoxGeometry(0.02, 0.01, 0.18), new T.MeshBasicMaterial({ color: 0xdc2626 })); g.add(snake.tongue);
+        [-1, 1].forEach((sx) => { const e = new T.Mesh(new T.SphereGeometry(0.025, 6, 4), new T.MeshBasicMaterial({ color: 0x111111 })); e.position.set(sx * 0.07, 0.05, 0.08); snake.head.add(e); });
+        buildSnakeBody(0); shadowify(g); buildings.push({ x: tx, z: tz, hw: 1.8, hd: 1.1, h: 4 });
+        props.push({ kind: "snake", x: tx, z: tz, yaw: -Math.PI / 2 }); }
+      // the blanket: a soft sheet that dents where you land
+      { const geo = new T.PlaneGeometry(5.6, 6.2, 28, 30), m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xf97316, roughness: 0.95, side: T.DoubleSide }));
+        m.rotation.x = -Math.PI / 2; m.position.set(HOME.x + 6.4, 1.32, HOME.z + 2.2); scene.add(m); m.receiveShadow = true; m.castShadow = true; blanket.mesh = m;
+        const pa = geo.attributes.position.array; for (let i = 0; i < pa.length; i += 3) { const ex = 2.8 - Math.abs(pa[i]), ey = 3.1 - Math.abs(pa[i + 1]), e = Math.min(ex, ey); pa[i + 2] = e < 0.35 ? -(0.35 - e) * 0.7 : 0; }
+        blanket.base = Float32Array.from(pa); geo.computeVertexNormals(); if (home.blanketBox) home.blanketBox.visible = false; }
+    }
+    function buildSnakeBody(t) {
+      const pts = [], N = 26, lg = snake.lunge;
+      for (let i = 0; i <= N; i++) { const s = i / N, wave = Math.sin(s * 10 - t * 2.2) * 0.32 * (0.35 + 0.65 * (1 - s)), x = 1.25 - s * 2.5 + (1 - s) * lg * -0.2, z = wave + Math.cos(s * 3 + t * 0.4) * 0.15;
+        pts.push(new T.Vector3(x, 1.86 + (1 - s) * lg * 0.35 * Math.max(0, 1 - s * 4), z)); }
+      const curve = new T.CatmullRomCurve3(pts.reverse()), geo = new T.TubeGeometry(curve, 48, 0.085, 8, false);
+      if (snake.tube) { snake.g.remove(snake.tube); snake.tube.geometry.dispose(); } snake.tube = new T.Mesh(geo, snake.mat); snake.tube.castShadow = true; snake.g.add(snake.tube);
+      const hp = curve.getPoint(1), tan = curve.getTangent(1); snake.head.position.copy(hp).addScaledVector(tan, 0.08); snake.head.rotation.y = Math.atan2(tan.x, tan.z);
+      const flick = Math.sin(t * 14) > 0.4; snake.tongue.visible = flick; snake.tongue.position.copy(hp).addScaledVector(tan, 0.28); snake.tongue.rotation.y = snake.head.rotation.y;
+    }
+    let snakeT = 0;
+    function updateSnake(dt) { if (!snake.g) return; const near = Math.hypot(player.pos.x - snake.g.position.x, player.pos.z - snake.g.position.z) < 30 || (cine.active && cine.mode === "feed"); if (!near) return; snakeT += dt * (cine.active && cine.mode === "feed" ? 1.6 : 0.6); buildSnakeBody(snakeT); }
+    const SNAKE_FACTS = ["Noodle is a corn snake. Corn snakes are gentle and don't have venom.", "Snakes smell with their tongues! That's why Noodle keeps flicking it.", "Noodle only eats about once a week. Snakes digest really slowly.",
+      "Snakes don't have eyelids, so Noodle sleeps with eyes open.", "Corn snakes can live 20 years. Noodle's going to be around a while!"];
+    function snakeDo(a) {
+      closeShop();
+      if (a === "pet") { toast("messages", "Noodle", "Noodle flicks its tongue at you. In snake, that means 'hi'. \u{1F40D}"); tone([660, 880], 0.05, 0.03); }
+      else if (a === "name") { sayLine("Narrator", SNAKE_FACTS[Math.floor(Math.random() * SNAKE_FACTS.length)]); }
+      else if (a === "feed") { if (ps.cash < 5) return flash("A treat costs $5"); setCash(ps.cash - 5, "Snake food"); startCine("feed", 4.6); snake.lunge = 0;
+        const t = new T.Mesh(new T.CapsuleGeometry(0.07, 0.16, 4, 8), new T.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.6 })); t.rotation.z = Math.PI / 2; t.position.set(-0.6, 3.3, 0); snake.g.add(t); snake.treat = t; }
+    }
+    function updateFeed() {
+      const t = cine.t, g = snake.g, cx = g.position.x, cz = g.position.z; camera.position.set(cx - 3.6, 3.2, cz + 1.4); camera.lookAt(cx, 2.1, cz);
+      if (snake.treat) { snake.treat.position.y = Math.max(1.86, 3.3 - Math.max(0, t - 0.4) * 3); if (t > 1.7) { snake.lunge = Math.min(1, (t - 1.7) * 6); } if (t > 2.05) { g.remove(snake.treat); snake.treat = null; tone([200, 150], 0.1, 0.06); } }
+      else if (t > 2.4) snake.lunge = Math.max(0, snake.lunge - 0.03);
+    }
+    function endFeed() { if (snake.treat) { snake.g.remove(snake.treat); snake.treat = null; } snake.lunge = 0; pset.snakeFed = gameMin(); pdone("snake"); saveP(); flash("Noodle loved it! \u{1F40D}\u2764"); }
+    // ---- crash on the bed after a long day: the blanket dents and crinkles where you land
+    let sleepS = null;
+    function bedCrash() {
+      if (cine.active) return; const b = makePed(0x15803d, { skin: 0xd9a066, hair: 0x1f1410, pants: 0x1f2937, longHair: false }); scene.add(b); shadowify(b, true, false);
+      sleepS = { b, landed: false, faded: false, woke: false };
+      b.position.set(HOME.x + 2.6, 0, HOME.z + 2.4); b.rotation.y = Math.PI / 2; player.pos.set(HOME.x + 2.6, 0, HOME.z + 2.4); if (char) char.visible = false;
+      startCine("sleep", 8); titleEl.textContent = "LONG DAY"; subEl.textContent = ""; sceneCut(true);
+    }
+    function updateSleep() {
+      const S = sleepS; if (!S) return; const t = cine.t, b = S.b, bx = HOME.x + 6.4, bz = HOME.z + 2.4;
+      if (char) char.visible = false;
+      const k = clamp((t - 0.9) / 0.55, 0, 1), fall = k * k;   // gravity: slow, then fast
+      b.rotation.set(0, Math.PI / 2, 0); b.rotateX(fall * Math.PI / 2 * 0.98); b.position.set(HOME.x + 2.6 + fall * 1.2, fall * 1.12 + (S.landed ? Math.max(0, Math.sin((t - 1.45) * 12) * 0.12 * Math.exp(-(t - 1.45) * 4)) : 0), bz);
+      const u = b.userData; if (t < 0.9) { u.armL.rotation.x = u.armR.rotation.x = Math.sin(t * 3) * 0.1; } else { u.armL.rotation.z = -fall * 1.2; u.armR.rotation.z = fall * 1.2; }
+      if (t > 1.45 && !S.landed) { S.landed = true; blanket.ix = (HOME.x + 2.6 + 1.2 + 2.0) - blanket.mesh.position.x; blanket.iz = bz - blanket.mesh.position.z; blanket.target = 0.16; blanket.v = -1.6; blanket.t = 0; tone([110, 80], 0.12, 0.08); shake = Math.max(shake, 0.15); titleEl.textContent = ""; }
+      const cp = t < 1.6 ? [bx - 6, 5.2, bz + 7] : [bx - 3.4 + (t - 1.6) * 0.3, 7.5 + (t - 1.6) * 0.4, bz + 3.2]; camera.position.lerp(new T.Vector3(...cp), 0.08); camera.lookAt(bx - 1, 1.4, bz);
+      if (t > 2.6 && t < 5) { titleEl.textContent = "z" + " z".repeat(Math.min(3, Math.floor((t - 2.6) * 1.5))); }
+      fadeEl.classList.toggle("on", t > 4.6 && t < 6.6);
+      if (t > 5.6 && !S.woke) { S.woke = true; pset.clock = 7 * 60; setHealth(100); titleEl.textContent = "GOOD MORNING"; subEl.textContent = fmtTime(pset.clock); pdone("sleep"); }
+    }
+    function endSleep() { const S = sleepS; sleepS = null; fadeEl.classList.remove("on"); sceneCut(false); if (S) scene.remove(S.b); blanket.target = 0; if (char) char.visible = true;
+      player.pos.set(HOME.x + 2.4, 0, HOME.z + 2.4); player.yaw = -Math.PI / 2; if (pset.clock > 8 * 60) pset.clock = 7 * 60; setHealth(100); saveP(); flash("Rested! Full health \u2600\uFE0F"); }
+    function updateBlanket(dt) {
+      const B = blanket; if (!B.mesh) return; const k = 60, c = 7; B.v += (-(B.d - B.target) * k - B.v * c) * dt; B.d += B.v * dt; B.t += dt;
+      if (Math.abs(B.d) < 0.002 && Math.abs(B.v) < 0.002 && B.target === 0) { if (B.flat) return; B.flat = true; } else B.flat = false;
+      const pos = B.mesh.geometry.attributes.position, a = pos.array, base = B.base;
+      for (let i = 0; i < a.length; i += 3) { const x = base[i], y = base[i + 1], dx = x - B.ix, dy = -y - B.iz, r2 = (dx * dx) / 2.2 + (dy * dy) / 5.5, dent = Math.exp(-r2);
+        const r = Math.sqrt(dx * dx + dy * dy), wr = Math.sin(r * 8 - Math.atan2(dy, dx) * 3) * 0.03 * Math.exp(-r2 * 0.35) * Math.min(1, Math.abs(B.d) * 4);
+        a[i + 2] = base[i + 2] - B.d * dent + wr + Math.sin(x * 3 + y * 2) * 0.01; }
+      pos.needsUpdate = true; B.mesh.geometry.computeVertexNormals();
+    }
+
+    // ==================== GameBox: a console for the safe house, with a game called Sky Hopper ====================
+    const arc = { open: false, cv: null, x: null, raf: 0, t: 0, last: 0, score: 0, over: false, started: false, y: 0, vy: 0, obs: [], gems: [], spd: 0, next: 0, clouds: [], dbl: true, boxMesh: null, flash: 0 };
+    const arcEl = document.createElement("div"); arcEl.className = "gta-arcade"; arcEl.hidden = true; arcEl.tabIndex = -1;
+    arcEl.innerHTML = '<div class="ga-box"><div class="ga-top"><b>\u{1F3AE} GameBox \u00b7 Sky Hopper</b><span class="ga-best"></span><button class="ga-x" aria-label="Close">\u2715</button></div><canvas width="640" height="360"></canvas><div class="ga-help">Tap, click or press Space to jump (you can double-jump!). Grab the gems, dodge the spikes and birds. Esc to quit.</div></div>';
+    host.appendChild(arcEl); arc.cv = arcEl.querySelector("canvas"); arc.x = arc.cv.getContext("2d");
+    arcEl.querySelector(".ga-x").addEventListener("click", (e) => { e.stopPropagation(); closeArcade(); });
+    arc.cv.addEventListener("pointerdown", (e) => { e.preventDefault(); arcKey(" "); });
+    arcEl.addEventListener("keydown", (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; arcKey(k); e.preventDefault(); e.stopPropagation(); });
+    function buildConsole() {
+      props.push({ kind: "arcade", x: HOME.x - 5.5, z: HOME.z - 5.4, yaw: 0 });
+      if (pset.console) showConsole();
+    }
+    function showConsole() {
+      if (arc.boxMesh) return; const g = new T.Group(); g.position.set(HOME.x - 5.5, 0, HOME.z - 5.9); scene.add(g); arc.boxMesh = g;
+      wbox(g, 2.4, 0.9, 0.9, 0, 0.45, 0, 0x3f2a1d); wbox(g, 1.1, 0.25, 0.7, 0, 1.03, 0, 0x111827, { metal: 0.3, rough: 0.3 });
+      const led = new T.Mesh(new T.BoxGeometry(0.5, 0.03, 0.02), glowMat(0x22d3ee, 1.6)); led.position.set(0, 1.0, 0.36); g.add(led);
+      [-0.35, 0.35].forEach((dx) => { const pad = wbox(g, 0.5, 0.1, 0.3, dx + 0.6, 0.95, 0.2, 0xe5e7eb); pad.rotation.y = dx * 0.6; });
+      shadowify(g);
+    }
+    function openArcade() {
+      if (!pset.console) { flash("Buy a GameBox at the Corner Mart first \u{1F3AE}"); return; }
+      if (phoneOpen) togglePhone(false); arc.open = true; arcEl.hidden = false; host.classList.add("shop-open"); keys.w = keys.a = keys.s = keys.d = false;
+      arcReset(); arc.started = false; arc.last = 0; cancelAnimationFrame(arc.raf); arc.raf = requestAnimationFrame(arcLoop); try { arcEl.focus({ preventScroll: true }); } catch (_) {}
+      tone([392, 523, 659, 784], 0.07, 0.04); pdone("console");
+    }
+    function closeArcade() { if (!arc.open) return; arc.open = false; arcEl.hidden = true; cancelAnimationFrame(arc.raf); host.classList.remove("shop-open"); last = 0; try { dom.focus({ preventScroll: true }); } catch (_) {} }
+    function arcReset() { arc.y = 0; arc.vy = 0; arc.obs = []; arc.gems = []; arc.score = 0; arc.over = false; arc.spd = 260; arc.next = 1.2; arc.t = 0; arc.dbl = true; arc.dist = 0;
+      arc.clouds = Array.from({ length: 6 }, (_, i) => ({ x: i * 120 + Math.random() * 60, y: 30 + Math.random() * 90, s: 0.6 + Math.random() * 0.6 })); }
+    function arcKey(k) {
+      if (k === "Escape" || k === "e" || k === "Backspace") return closeArcade();
+      if (k !== " " && k !== "ArrowUp" && k !== "w" && k !== "Enter") return;
+      if (arc.over) { if (arc.t > 0.6) { arcReset(); arc.started = true; } return; }
+      if (!arc.started) { arc.started = true; }
+      if (arc.y <= 0.01) { arc.vy = 620; arc.dbl = true; tone([523, 784], 0.04, 0.03); }
+      else if (arc.dbl) { arc.vy = 520; arc.dbl = false; tone([659, 988], 0.04, 0.03); }
+    }
+    const GROUND = 300;
+    function arcLoop(now) {
+      if (!arc.open) return; arc.raf = requestAnimationFrame(arcLoop);
+      const dt = Math.min(0.05, arc.last ? (now - arc.last) / 1000 : 0.016); arc.last = now; arc.t += dt;
+      if (arc.started && !arc.over) arcStep(dt);
+      arcDraw();
+    }
+    function arcStep(dt) {
+      arc.spd += dt * 9; arc.dist += arc.spd * dt;
+      arc.vy -= 1700 * dt; arc.y = Math.max(0, arc.y + arc.vy * dt); if (arc.y === 0) arc.vy = Math.max(0, arc.vy);
+      arc.next -= dt;
+      if (arc.next <= 0) {
+        const r = Math.random(), lvl = Math.min(1, arc.score / 40);
+        if (r < 0.55) arc.obs.push({ k: "spike", x: 680, w: 26 + (Math.random() < lvl * 0.6 ? 30 : 0), h: 34 });
+        else if (r < 0.8) arc.obs.push({ k: "bird", x: 680, y: 60 + Math.random() * 70, w: 40, h: 24, ph: 0 });
+        else arc.obs.push({ k: "wall", x: 680, w: 30, h: 64 + lvl * 26 });
+        if (Math.random() < 0.6) arc.gems.push({ x: 720 + Math.random() * 80, y: 40 + Math.random() * 120 });
+        arc.next = Math.max(0.62, 1.35 - lvl * 0.55) + Math.random() * 0.6;
+      }
+      const px = 110, pw = 34, ph = 44, py = GROUND - arc.y;   // player box: px..px+pw, py-ph..py
+      arc.obs.forEach((o) => { o.x -= arc.spd * dt; if (o.k === "bird") o.ph += dt * 10;
+        const top = o.k === "bird" ? GROUND - o.y - o.h : GROUND - o.h, bot = o.k === "bird" ? GROUND - o.y : GROUND;
+        if (px + pw - 6 > o.x + 4 && px + 6 < o.x + o.w - 4 && py - 4 > top + 4 && py - ph + 4 < bot) arcOver();
+        if (!o.passed && o.x + o.w < px) { o.passed = true; arc.score += 1; } });
+      arc.gems.forEach((g) => { g.x -= arc.spd * dt; if (!g.got && Math.abs(g.x - (px + pw / 2)) < 26 && Math.abs((GROUND - g.y) - (py - ph / 2)) < 32) { g.got = true; arc.score += 3; arc.flash = 0.25; tone([1047, 1319], 0.04, 0.03); } });
+      arc.obs = arc.obs.filter((o) => o.x > -80); arc.gems = arc.gems.filter((g) => g.x > -40 && !g.got);
+      arc.clouds.forEach((c) => { c.x -= arc.spd * dt * 0.2 * c.s; if (c.x < -100) { c.x = 700; c.y = 30 + Math.random() * 90; } });
+      arc.flash = Math.max(0, arc.flash - dt);
+    }
+    function arcOver() {
+      arc.over = true; arc.t = 0; tone([330, 247, 165], 0.12, 0.05);
+      if (arc.score > (pset.hiscore || 0)) { pset.hiscore = arc.score; saveP(); }
+      if (arc.score >= 30) pdone("arcade");
+    }
+    function arcDraw() {
+      const x = arc.x, W = 640, H = 360, s = arc.dist;
+      const sky = x.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#38bdf8"); sky.addColorStop(1, "#bae6fd"); x.fillStyle = sky; x.fillRect(0, 0, W, H);
+      x.fillStyle = "#fde047"; x.beginPath(); x.arc(560, 60, 30, 0, 7); x.fill();
+      x.fillStyle = "rgba(255,255,255,.9)"; arc.clouds.forEach((c) => { x.beginPath(); x.ellipse(c.x, c.y, 40 * c.s, 14 * c.s, 0, 0, 7); x.ellipse(c.x + 22 * c.s, c.y - 8 * c.s, 26 * c.s, 14 * c.s, 0, 0, 7); x.fill(); });
+      for (let i = 0; i < 4; i++) { const hx = ((i * 220 - s * 0.35) % 880 + 880) % 880 - 120; x.fillStyle = "#4ade80"; x.beginPath(); x.ellipse(hx, GROUND + 10, 150, 70, 0, Math.PI, 0); x.fill(); }
+      x.fillStyle = "#65a30d"; x.fillRect(0, GROUND, W, H - GROUND); x.fillStyle = "#4d7c0f"; for (let i = 0; i < 20; i++) { const gx = ((i * 40 - s) % 800 + 800) % 800 - 40; x.fillRect(gx, GROUND, 20, 6); }
+      arc.gems.forEach((g) => { const gy = GROUND - g.y; x.fillStyle = "#a855f7"; x.beginPath(); x.moveTo(g.x, gy - 12); x.lineTo(g.x + 10, gy); x.lineTo(g.x, gy + 12); x.lineTo(g.x - 10, gy); x.fill(); x.fillStyle = "rgba(255,255,255,.7)"; x.fillRect(g.x - 3, gy - 6, 3, 5); });
+      arc.obs.forEach((o) => {
+        if (o.k === "spike") { x.fillStyle = "#64748b"; for (let i = 0; i < o.w; i += 13) { x.beginPath(); x.moveTo(o.x + i, GROUND); x.lineTo(o.x + i + 6.5, GROUND - o.h); x.lineTo(o.x + i + 13, GROUND); x.fill(); } }
+        else if (o.k === "wall") { x.fillStyle = "#b45309"; x.fillRect(o.x, GROUND - o.h, o.w, o.h); x.fillStyle = "#92400e"; for (let j = 0; j < o.h; j += 16) x.fillRect(o.x, GROUND - o.h + j, o.w, 2); }
+        else { const by = GROUND - o.y - o.h / 2, f = Math.sin(o.ph) * 10; x.fillStyle = "#1e293b"; x.beginPath(); x.ellipse(o.x + 20, by, 16, 9, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(o.x + 12, by); x.lineTo(o.x + 22, by - 8 - f); x.lineTo(o.x + 28, by); x.fill(); x.fillStyle = "#f59e0b"; x.beginPath(); x.moveTo(o.x + 4, by); x.lineTo(o.x - 4, by + 2); x.lineTo(o.x + 4, by + 4); x.fill(); }
+      });
+      // the hopper: a little round hero with a cape
+      { const px = 110, py = GROUND - arc.y, run = arc.started && !arc.over && arc.y === 0 ? Math.sin(arc.dist / 18) : 0;
+        x.fillStyle = "#ef4444"; x.beginPath(); x.moveTo(px + 6, py - 38); x.lineTo(px - 14 - Math.abs(run) * 6, py - 22 + run * 4); x.lineTo(px + 8, py - 18); x.fill();
+        x.fillStyle = "#1d4ed8"; x.fillRect(px + 6, py - 14, 8, 14 + run * 2); x.fillRect(px + 20, py - 14, 8, 14 - run * 2);
+        x.fillStyle = "#facc15"; x.beginPath(); x.arc(px + 17, py - 26, 17, 0, 7); x.fill();
+        x.fillStyle = "#111"; x.beginPath(); x.arc(px + 24, py - 30, 3, 0, 7); x.fill(); x.fillRect(px + 20, py - 21, 8, 2); }
+      if (arc.flash > 0) { x.fillStyle = "rgba(255,255,255," + arc.flash + ")"; x.fillRect(0, 0, W, H); }
+      x.fillStyle = "#0f172a"; x.font = "bold 26px system-ui"; x.textAlign = "left"; x.fillText("Score " + arc.score, 16, 34);
+      x.textAlign = "center";
+      if (!arc.started) { x.fillStyle = "rgba(15,23,42,.6)"; x.fillRect(120, 110, 400, 110); x.fillStyle = "#fff"; x.font = "bold 34px system-ui"; x.fillText("SKY HOPPER", 320, 155); x.font = "18px system-ui"; x.fillText("Tap or press Space to start", 320, 192); }
+      if (arc.over) { x.fillStyle = "rgba(15,23,42,.7)"; x.fillRect(120, 100, 400, 140); x.fillStyle = "#fff"; x.font = "bold 34px system-ui"; x.fillText("GAME OVER", 320, 145); x.font = "20px system-ui"; x.fillText("Score " + arc.score + "  \u00b7  Best " + (pset.hiscore || 0), 320, 180); x.font = "16px system-ui"; x.fillText(arc.t > 0.6 ? "Tap to play again" : "", 320, 215); }
+      arcEl.querySelector(".ga-best").textContent = "Best " + (pset.hiscore || 0);
+    }
     // ---- every frame
     function updateWorld(dt) {
-      updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
+      updateClock(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
       if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
       if (world.bankRoof && world.bankRect) { const r = world.bankRect, ins = !inCar && Math.abs(player.pos.x - r.x) < r.hw && Math.abs(player.pos.z - r.z) < r.hd + 1; world.bankRoof.visible = !ins; }
@@ -1283,6 +1494,7 @@
       { id: "sand", n: "Turkey sandwich", d: "+30 health", p: 9, hp: 30, i: "\u{1F96A}" },
       { id: "kit", n: "First-aid kit", d: "Full health", p: 25, hp: 100, i: "\u{1FA79}" },
       { id: "lotto", n: "Scratch card", d: "Win up to $500", p: 5, i: "\u{1F3AB}" },
+      { id: "console", n: "GameBox console", d: "Delivered to your safe house TV", p: 250, i: "\u{1F3AE}" },
     ];
     const FIZZ = [
       { id: "mega", n: "Mega FIZZ (sugar rush!)", d: "Run super fast for 25 seconds", p: 10, hp: 5, i: "\u26A1" },
@@ -1333,6 +1545,11 @@
           [["kiss", "\u{1F48B}", "Kiss on the cheek", "Aww"], ["follow", mate.follow ? "\u{1F3E0}" : "\u{1F46B}", mate.follow ? "See you at home" : "Come with me", mate.follow ? "Riley heads home" : "Riley follows you and rides along"],
            ["chat", "\u{1F4AC}", "How was your day?", "Riley always has a story"], ["date", "\u{1F3A1}", "Date night", "Ride the Harbor Wheel together ($10)"]]
             .map((r, i) => `<button class="gta-shop-it" data-buy="mate:${r[0]}"><kbd>${i + 1}</kbd><i>${r[1]}</i><span>${r[2]}<small>${r[3]}</small></span><b></b></button>`).join("");
+      } else if (p.kind === "snake") {
+        const ago = pset.snakeFed == null ? null : Math.max(0, Math.floor((gameMin() - pset.snakeFed) / 60));
+        body = `<div class="gta-shop-bal one"><span>Noodle<b>${ago == null ? "Hungry!" : ago < 24 ? "Full \u{1F60B}" : "Hungry!"}</b></span><span>Last meal<b>${ago == null ? "Never" : ago + "h ago"}</b></span></div>` +
+          [["feed", "\u{1F42D}", "Feed Noodle", "A frozen mouse treat ($5)"], ["pet", "\u270B", "Pet Noodle", "Very gently"], ["name", "\u{1F4AC}", "Snake facts", "Learn something about Noodle"]]
+            .map((r, i) => `<button class="gta-shop-it" data-buy="snake:${r[0]}"><kbd>${i + 1}</kbd><i>${r[1]}</i><span>${r[2]}<small>${r[3]}</small></span><b></b></button>`).join("");
       } else if (p.kind === "todo") {
         const L = TODO.map(([k, t]) => [k === "stars" ? t + " (" + starCount() + "/" + STARS_N + ")" : t, todoDone(k)]), n = L.filter((x) => x[1]).length;
         body = `<div class="gta-shop-bal one"><span>Done<b>${n} / ${L.length}</b></span><span>Cash<b>${money(ps.cash)}</b></span></div><div class="todo">` + L.map(([t, ok]) => `<div class="todo-i ${ok ? "ok" : ""}"><i>${ok ? "\u2714" : ""}</i>${escP(t)}</div>`).join("") + `</div>`;
@@ -1350,7 +1567,7 @@
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "snake" ? "Your pet corn snake" : p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
@@ -1403,6 +1620,7 @@
       if (id.startsWith("kid:")) return kidDo(id.slice(4));
       if (id.startsWith("body:")) return bodyDo(id.slice(5));
       if (id.startsWith("mate:")) return mateDo(id.slice(5));
+      if (id.startsWith("snake:")) return snakeDo(id.slice(6));
       if (id.startsWith("gun:") || id === "nades") {
         const k = id.slice(4), G2 = GUNS[k], cost = id === "nades" ? 150 : inv[k] ? G2.ammoP : G2.price;
         if (ps.cash < cost) return shopNote("You need " + money(cost - ps.cash) + " more cash. Try an ATM.", true);
@@ -1414,14 +1632,14 @@
       }
       if (id === "sleep") {
         if (wanted) return shopNote("You can't sleep with the police after you.", true);
-        setHealth(100); pset.homeSpawn = 1; saveP(); host.classList.add("sleeping"); setTimeout(() => host.classList.remove("sleeping"), 1400);
-        tone([392, 330, 262], 0.18, 0.03); renderShop(); return shopNote("You slept well. Full health, and you'll wake up here from now on.");
+        pset.homeSpawn = 1; saveP(); closeShop(); bedCrash(); return;
       }
       const it = (shopOpen.kind === "vend" ? FIZZ : MART).find((x) => x.id === id); if (!it) return;
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
       setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
       if (it.id === "glass") { closeShop(); pdone("fizz"); drinkScene(it.hp); return; }
-      if (it.id === "mega") { if (ps.cash < it.p) return shopNote("Not enough cash.", true); setCash(ps.cash - it.p, "Mega FIZZ"); closeShop(); sugarRush(); return; }
+      if (it.id === "mega") { closeShop(); sugarRush(); return; }
+      if (it.id === "console") { if (pset.console) { setCash(ps.cash + it.p, "Refund"); return shopNote("You already have a GameBox at home!", true); } pset.console = 1; saveP(); showConsole(); tone([523, 659, 784], 0.07, 0.04); renderShop(); return shopNote("GameBox delivered to your safe house! Play it at the TV."); }
       let note = "";
       if (it.id === "lotto") {
         const r = Math.random(), win = r < 0.02 ? 500 : r < 0.08 ? 100 : r < 0.25 ? 10 : r < 0.4 ? 5 : 0;
@@ -2061,7 +2279,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (!inCar && talkTo()) return;
       if (inCar) {
@@ -3088,7 +3306,7 @@
     // -- cutscenes --
     const nowMs = () => (window.performance && performance.now ? performance.now() : Date.now());
     function startCine(mode, dur) { cine.active = true; cine.t = 0; cine.start = nowMs(); cine.dur = dur; cine.mode = mode; cineEl.classList.add("on"); host.classList.add("in-cine"); }
-    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); if (cine.mode === "movie") endMovie(); if (cine.mode === "ferris") endFerris(); if (cine.mode === "metro") endMetro(); if (cine.mode === "kiss") endKiss(); hush(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
+    function endCine() { if (!cine.active) return; cine.active = false; if (cine.mode === "drink") endDrink(); if (cine.mode === "movie") endMovie(); if (cine.mode === "ferris") endFerris(); if (cine.mode === "metro") endMetro(); if (cine.mode === "sleep") endSleep(); if (cine.mode === "feed") endFeed(); if (cine.mode === "kiss") endKiss(); hush(); cineEl.classList.remove("on"); host.classList.remove("in-cine"); titleEl.textContent = ""; subEl.textContent = "";
       if (cine.mode === "scene") { lineEl.innerHTML = ""; lineEl.classList.remove("on"); sceneCut(false); const sc = cine.scene; cine.scene = null; if (sc && sc.actorObj) scene.remove(sc.actorObj); if (sc && sc.onEnd) sc.onEnd(); if (sc && sc.cb) sc.cb(); } }
     function startIntro() {
       startCine("intro", 6.5); titleEl.textContent = ""; subEl.textContent = "LOS SANTOS";
@@ -3460,6 +3678,8 @@
       } else if (cine.mode === "movie") { updateMovie(dt);
       } else if (cine.mode === "ferris") { updateFerris(dt);
       } else if (cine.mode === "metro") { updateMetro(dt);
+      } else if (cine.mode === "sleep") { updateSleep(dt);
+      } else if (cine.mode === "feed") { updateFeed(dt);
       } else if (cine.mode === "kiss") { updateKiss(dt);
       } else { // pickup close-up orbit
         const a = cine.t * 2.2 + player.yaw, r = 6.5;
@@ -4206,6 +4426,7 @@
       keys[k] = e.type === "keydown"; if (e.type === "keydown") ensureAudio();
       if (mapOpen) { if (e.type === "keydown") { mapKey(k); e.preventDefault(); } return; }
       if (bookUI.open) { if (e.type === "keydown") { bookKey(k); e.preventDefault(); } return; }
+      if (arc.open) { if (e.type === "keydown") { arcKey(k); e.preventDefault(); } return; }
       if (shopOpen) { if (e.type === "keydown") { shopKey(k); e.preventDefault(); } return; }
       if (osOpen) { if (e.type === "keydown" && k === "Escape") { osBack(); e.preventDefault(); } return; }
       if (phoneOpen && e.type === "keydown" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace", "Escape"].includes(e.key)) { phoneKey(e.key); e.preventDefault(); return; }
@@ -4286,7 +4507,8 @@
       }
 
       if (mapOpen) { if ((mapTick++ & 3) === 0) drawBigMap(); return; }
-      if (bookUI.open) { if (dead) closeBooks(); return; }                              // the game waits while you read
+      if (bookUI.open) { if (dead) closeBooks(); return; }
+      if (arc.open) { if (dead) closeArcade(); return; }                              // the game waits while you read
       if (shopOpen) { if ((shopOpen.kind !== "body" && nearProp() !== shopOpen) || dead) closeShop(); return; }   // the game waits while you shop
       if (osOpen) { if (dead) closeOS(); return; }                                    // ...and while you use a computer
       if (fireHeld && GUNS[equipped] && GUNS[equipped].auto && !inPlane && performance.now() >= nextShot) { nextShot = performance.now() + GUNS[equipped].auto; fire(); }   // hold to keep firing
@@ -4508,7 +4730,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, clock: () => Math.round(gameMin()), setClock: (m) => { pset.clock = m; }, dayK: () => +dayK.toFixed(2), sleep: () => bedCrash(), arcade: () => ({ open: arc.open, score: arc.score, over: arc.over, best: pset.hiscore || 0 }), openArcade: () => openArcade(), arcJump: () => arcKey(" "), snakeDo: (a) => snakeDo(a), dent: () => +blanket.d.toFixed(2), books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
