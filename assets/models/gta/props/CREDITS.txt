@@ -28,3 +28,12 @@ cash.glb
   "Cash bundle" (https://skfb.ly/6TnEz) by Dekrayzis
   Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
   Changes: converted from FBX to GLB, texture resized to 512 px.
+
+../world/palm.glb   "Palm Trees" by ElectroNick (https://sketchfab.com/ElectroNick), CC BY 4.0. One tree kept, textures resized.
+../world/maple.glb  "Maple Trees" by Jagobo (https://sketchfab.com/Jagobo), CC BY 4.0. One tree kept, leaves thinned, textures resized.
+../world/ferris.glb "ferriswheel" by Steven.Nabil (https://sketchfab.com/Steven.Nabil), CC BY 4.0. Simplified, textures resized.
+../world/subway.glb "Subway Car" by james_phan (https://sketchfab.com/james_phan), CC BY 4.0. Simplified, textures resized.
+../world/vault.glb  "Bank Vault" by AJ (https://sketchfab.com/ArneJans), CC BY 4.0. Textures resized.
+../world/clipboard.glb "Blue Clipboard" by Salehin Sajid (https://sketchfab.com/sajid65), CC BY 4.0. Textures resized.
+../world/fridge.glb "Commercial Drink Fridge" by cjpcpc (https://sketchfab.com/cpollack489), Sketchfab Standard license. Brand labels replaced with made-up sodas, textures resized.
+../world/projector.glb "Generic white digital Projector" by assetfactory (https://sketchfab.com/assetfactory), Sketchfab Standard license. Simplified.
