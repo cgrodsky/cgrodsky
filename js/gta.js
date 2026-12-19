@@ -240,8 +240,8 @@
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 
     // ---- ground ----
-    const ground = new T.Mesh(new T.PlaneGeometry(1000, 1000), new T.MeshLambertMaterial({ color: 0x3a3d44 }));
-    ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    const ground = new T.Mesh(new T.PlaneGeometry(1000, 680), new T.MeshLambertMaterial({ color: 0x3a3d44 }));   // stops at the beach, where the ocean starts
+    ground.rotation.x = -Math.PI / 2; ground.position.z = -160; scene.add(ground);
     dual(ground, new T.MeshStandardMaterial({ color: 0x464a52, roughness: 0.9, metalness: 0 })); ground.receiveShadow = true;
 
     // road markings: dashed centre lines on the streets between the blocks, plus stop lines at every intersection
@@ -369,6 +369,7 @@
       for (let x = -246; x <= 246; x += 30) for (let z = -246; z <= 246; z += 30) {
         const m = Math.max(Math.abs(x), Math.abs(z)); if (m < 170 || m > 250 || Math.random() < 0.25) continue;
         if (x > 130 && Math.abs(z) < 160) continue;           // keep the airport side open
+        if (z > 140) continue;                                // ...and the ocean side
         const jx = x + (Math.random() - 0.5) * 8, jz = z + (Math.random() - 0.5) * 8, sz = 18 + Math.random() * 8;
         put.push({ n: pick(FAR), x: jx, z: jz, w: sz, d: sz, hk: 1 + Math.random() * 1.6, rot: face(-jx, -jz), far: true });
       }
@@ -414,7 +415,8 @@
     // ==================== Harbor County Airport (east of the city, reached along the street at z = -22) ====================
     const AP = { x1: 470, z0: -125, z1: 125, rwZ: 62, rwX0: 205, rwX1: 455, rwW: 22, twZ: 30, rdZ: -22 };
     function inAirport(x, z) { return x >= 148 && x <= AP.x1 && z >= AP.z0 && z <= AP.z1; }
-    function outOfWorld(x, z) { return !((Math.abs(x) <= 150 && Math.abs(z) <= 150) || inAirport(x, z)); }
+    function outOfWorld(x, z) { return !((Math.abs(x) <= 150 && Math.abs(z) <= 150) || inAirport(x, z) || (Math.abs(x) <= 150 && z > 0 && z <= BEACH.sea - 0.5) || (Math.abs(x - BEACH.pierX) <= 2.6 && z > 0 && z <= BEACH.pierEnd)); }
+    const BEACH = { sea: 178, pierX: 30, pierEnd: 232 };
     const apMap = { flat: [], blds: [] };          // what the map draws: surfaces and buildings
     function apTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 8; canvasTex.push(t); return t; }
     function apFlat(x0, z0, x1, z1, y, col, tex, mapCol) {
@@ -544,13 +546,13 @@
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
       safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" },
-      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
+      kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, fish: { name: "Fishing spot", icon: "\u{1F3A3}", hint: "Go fishing" }, jetski: { name: "Jet ski rental", icon: "\u{1F6A4}", hint: "Rent a jet ski ($20)" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
     function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
@@ -760,7 +762,7 @@
     // ==================== new places and people (models: credits in the phone's Settings) ====================
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
-    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["golf", "Finish a round of mini golf"], ["football", "Make 3 field goals at the stadium"], ["jet", "Steal a fighter jet from the Air Guard base"], ["hijack", "Take the big airliner for a flight"], ["knock", "Send 25 things flying (cones, bins, hydrants...)"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
+    const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["golf", "Finish a round of mini golf"], ["football", "Make 3 field goals at the stadium"], ["jet", "Steal a fighter jet from the Air Guard base"], ["hijack", "Take the big airliner for a flight"], ["knock", "Send 25 things flying (cones, bins, hydrants...)"], ["fish", "Catch 3 fish off the pier"], ["ski", "Ride a jet ski on the ocean"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
       ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"]];
     function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
@@ -858,7 +860,7 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildGas(); placeGold();
+      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
@@ -1493,7 +1495,8 @@
         const el = document.createElement("div"); el.className = "gta-sport"; el.innerHTML = '<div class="sp-info"></div><div class="sp-row"><button class="sp-aim" data-aim="-1">\u25C0</button><div class="sp-meter"><i></i></div><button class="sp-aim" data-aim="1">\u25B6</button></div><div class="sp-row"><button class="sp-go">PUTT</button><button class="sp-quit">Quit</button></div><div class="sp-keys">A / D or \u25C0 \u25B6 to aim \u00b7 Space or the big button: start power, then tap again to hit</div>';
         host.appendChild(el); sport.el = el;
         el.querySelectorAll(".sp-aim").forEach((b) => { const d = +b.dataset.aim; b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); sport.aimDir = d; }); ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, () => { if (sport.aimDir === d) sport.aimDir = 0; })); });
-        el.querySelector(".sp-go").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); sportAct(); });
+        el.querySelector(".sp-go").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); sport.hold = true; sportAct(); });
+        ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.querySelector(".sp-go").addEventListener(ev, () => { sport.hold = false; }));
         el.querySelector(".sp-quit").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); endSport(true); });
         el.addEventListener("pointerdown", (e) => e.stopPropagation());
       }
@@ -1501,6 +1504,7 @@
     }
     function sportInfo(t) { if (sport.el) sport.el.querySelector(".sp-info").innerHTML = t; }
     function sportKey(k, down) {
+      if (sport.kind === "ski") { if (k === "Escape" || (k === "e" && down)) { if (down) endSport(true); return true; } return k === " " || k === "f" || k === "g" || k === "t" || k === "x"; }
       if (k === "a" || k === "ArrowLeft") { sport.aimDir = down ? -1 : (sport.aimDir === -1 ? 0 : sport.aimDir); return true; }
       if (k === "d" || k === "ArrowRight") { sport.aimDir = down ? 1 : (sport.aimDir === 1 ? 0 : sport.aimDir); return true; }
       if (!down) return k === " " || k === "Enter" || k === "e";
@@ -1510,6 +1514,8 @@
     }
     function sportAct(force) {
       if (!sport.on || sport.wait > 0) return;
+      if (sport.kind === "fish") return fishAct();
+      if (sport.kind === "ski") return;
       if (sport.kind === "golf" && Math.hypot(golf.vx, golf.vz) > 0.01) return;
       if (sport.kind === "kick" && fg.fly) return;
       if (sport.stage === 0) { sport.stage = 1; sport.pwT = 0; tone([440], 0.03, 0.02); return; }
@@ -1518,18 +1524,22 @@
     }
     const meterVal = () => { const u = (sport.pwT * 0.9) % 2; return u < 1 ? u : 2 - u; };
     function startSport(kind) {
-      if (inCar || cine.active || sport.on) return false; if (ps.cash < 10) { flash("It costs $10 to play"); return false; }
-      setCash(ps.cash - 10, kind === "golf" ? "Putt Palace" : "Stadium field goals"); sport.on = true; sport.kind = kind; sport.stage = 0; sport.aimDir = 0; sport.wait = 0; sportHUD(true, kind === "golf" ? "PUTT" : "KICK"); try { dom.focus({ preventScroll: true }); } catch (_) {} return true;
+      if (inCar || cine.active || sport.on) return false; const fee = kind === "fish" ? 0 : kind === "ski" ? 20 : 10; if (ps.cash < fee) { flash("It costs " + money(fee)); return false; }
+      if (fee) setCash(ps.cash - fee, kind === "golf" ? "Putt Palace" : kind === "ski" ? "Jet ski rental" : "Stadium field goals"); sport.on = true; sport.kind = kind; sport.stage = 0; sport.aimDir = 0; sport.wait = 0; sportHUD(true, kind === "golf" ? "PUTT" : kind === "fish" ? "CAST" : kind === "ski" ? "GAS" : "KICK"); sport.el.classList.toggle("ski", kind === "ski"); sport.el.classList.toggle("fish", kind === "fish"); sport.el.querySelector(".sp-keys").textContent = kind === "ski" ? "Hold GAS (or W) to go \u00b7 \u25C0 \u25B6 or A / D to steer" : kind === "fish" ? "CAST, wait for the bobber to dip, then REEL fast (Space works too)" : "\u25C0 \u25B6 or A / D to aim \u00b7 tap the big button (or Space) to start the power meter, then again to hit"; try { dom.focus({ preventScroll: true }); } catch (_) {} return true;
     }
     function endSport(quit) {
       if (!sport.on) return; const k = sport.kind; sport.on = false; sport.kind = null; sportHUD(false);
       golf.ball.visible = false; golf.line.visible = false; golf.putter.visible = false; if (fg.ball) { fg.ball.visible = false; fg.tee.visible = false; } golf.line.material.color.set(0xffffff);
       if (quit) flash(k === "golf" ? "Left the mini golf course" : "Left the field");
+      if (k === "ski") { ski.g.visible = true; ski.g.position.set(BEACH.rentX, 0, BEACH.sea + 3); ski.g.rotation.set(0, 0, 0); player.pos.set(BEACH.rentX, 0, BEACH.sea - 3); if (char) char.visible = true; }
+      if (k === "fish") { fish.bob.visible = false; fish.line.visible = false; fish.rod.visible = false; }
       if (k === "kick") player.pos.set(ST0[0] - 15, 0, ST0[1] + 4); if (k === "golf") player.pos.set(G0[0] - 13.5, 0, G0[1] + 11);
     }
     function sportCamera(dt) {
       const dx = Math.sin(sport.aim), dz = Math.cos(sport.aim);
       let bx, by, bz, back = 5.2, up = 2.6;
+      if (sport.kind === "ski") { const sx = ski.x, sz = ski.z, fy = Math.sin(ski.yaw), fz2 = Math.cos(ski.yaw); camera.position.lerp(new T.Vector3(sx - fy * 7, 3.2, sz - fz2 * 7), clamp(dt * 4, 0, 1)); camera.lookAt(sx + fy * 6, 0.8, sz + fz2 * 6); return; }
+      if (sport.kind === "fish") { const P = fish.spot; camera.position.lerp(new T.Vector3(P.x - 2.2, 3.4, P.z - 3.2), clamp(dt * 4, 0, 1)); camera.lookAt(fish.bobX, 0, fish.bobZ); return; }
       if (sport.kind === "golf") { bx = G0[0] + golf.bx; by = GREEN_Y; bz = G0[1] + golf.bz; } else { const fl = fg.fly; bx = fl ? fg.p.x : fg.spot.x; by = fl ? Math.max(0, fg.p.y - 1) : 0; bz = fl ? fg.p.z : fg.spot.z; back = fl ? 9 : 6.5; up = fl ? 3.5 : 2.4; }
       const want = new T.Vector3(bx - dx * back, by + up, bz - dz * back);
       if (sport.kind === "golf" && Math.hypot(golf.vx, golf.vz) > 0.01) { want.set(G0[0] + golf.lastX - dx * back, GREEN_Y + up + 1.2, G0[1] + golf.lastZ - dz * back); }
@@ -1543,7 +1553,7 @@
       if (sport.stage === 1) sport.pwT += dt;
       const mv = sport.stage === 1 ? meterVal() : 0; sport.el.querySelector(".sp-meter i").style.width = Math.round(mv * 100) + "%";
       if (sport.wait > 0) { sport.wait -= dt; if (sport.wait <= 0 && sport.next) { const f = sport.next; sport.next = null; f(); } }
-      if (sport.kind === "golf") updateGolf(dt); else updateKicks(dt);
+      if (sport.kind === "golf") updateGolf(dt); else if (sport.kind === "fish") updateFish(dt); else if (sport.kind === "ski") updateSki(dt); else updateKicks(dt);
     }
     const simNow = () => performance.now() / 1000;
     // ---- golf
@@ -1807,9 +1817,110 @@
         if (Math.hypot(S.x - px, S.z - pz) < 1.6 && on && !inCar && Math.random() < dt * 2) flash("\u{1F4A6} SPLASH!");
         if (S.t > 22) { scene.remove(S.pts); S.pts.geometry.dispose(); scene.remove(S.stub); sprays.splice(s, 1); const j = junk.find((q) => q.type === "hydrant" && q.home[0] === S.x && q.home[1] === S.z); if (j) j.sprayed = false; } }
     }
+
+    // ==================== Harbor Beach: sand, an ocean with waves, a pier for fishing and jet skis ====================
+    BEACH.rentX = -24;
+    const ocean = { mesh: null, base: null, t: 0 };
+    const fish = { state: "idle", t: 0, bite: 0, bob: null, line: null, rod: null, spot: new T.Vector3(BEACH.pierX, 0, BEACH.pierEnd - 1.5), bobX: 0, bobZ: 0, last: null };
+    const ski = { g: null, x: 0, z: 0, yaw: 0, speed: 0, roll: 0, spray: [], t: 0 };
+    function buildBeach() {
+      const zs = 150, ze = BEACH.sea;
+      // sand
+      { const sand = new T.Mesh(new T.PlaneGeometry(320, ze - zs + 3, 1, 1), new T.MeshLambertMaterial({ color: 0xe9d5a1 })); sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.025, (zs + ze) / 2 + 0.5); scene.add(sand); dual(sand, new T.MeshStandardMaterial({ color: 0xe9d5a1, roughness: 1 })); sand.receiveShadow = true; }
+      // ocean: a big sheet of gentle waves
+      { const geo = new T.PlaneGeometry(1400, 700, 70, 36); geo.rotateX(-Math.PI / 2); geo.translate(0, -0.15, ze + 350);
+        const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0x1e88c7, transparent: true, opacity: 0.92 })); scene.add(m); dual(m, new T.MeshStandardMaterial({ color: 0x1677b3, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.9 })); envMats.push(m.userData.hiMat || m.material);
+        ocean.mesh = m; ocean.base = Float32Array.from(geo.attributes.position.array); m.receiveShadow = true; }
+      { const foam = new T.Mesh(new T.PlaneGeometry(320, 1.6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false })); foam.rotation.x = -Math.PI / 2; foam.position.set(0, 0.06, ze + 0.4); scene.add(foam); ocean.foam = foam; }
+      // the pier
+      { const px = BEACH.pierX, len = BEACH.pierEnd - (zs + 6), cz = zs + 6 + len / 2, g = new T.Group(); scene.add(g);
+        const deck = new T.CanvasTexture((() => { const c = document.createElement("canvas"); c.width = 64; c.height = 256; const x = c.getContext("2d"); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? "#a47148" : "#94643d"; x.fillRect(0, i * 16, 64, 15); x.fillStyle = "#6b4426"; x.fillRect(0, i * 16 + 15, 64, 1); } return c; })());
+        deck.wrapT = T.RepeatWrapping; deck.repeat.set(1, len / 8); canvasTex.push(deck);
+        wbox(g, 5.2, 0.3, len, px, 0.45, cz, 0xffffff, { map: deck });
+        for (let z = zs + 8; z <= BEACH.pierEnd; z += 6) [-1, 1].forEach((sd) => { wbox(g, 0.35, 3.4, 0.35, px + sd * 2.4, -1.2, z, 0x5b3a1e); wbox(g, 0.15, 1.1, 0.15, px + sd * 2.5, 1.1, z, 0x7c5a3a); });
+        [-1, 1].forEach((sd) => wbox(g, 0.12, 0.12, len, px + sd * 2.5, 1.6, cz, 0x7c5a3a));
+        wbox(g, 1.2, 0.5, 0.8, px + 1.6, 0.85, BEACH.pierEnd - 1.2, 0x1d4ed8);   // tackle box
+        { const sign = new T.Mesh(new T.PlaneGeometry(6, 1), glowMat(0xffffff, 1.1, { map: signTex("HARBOR PIER \u{1F3A3}", "#0c4a6e", "#fef9c3") })); sign.position.set(px, 3.4, zs + 6.5); g.add(sign); wbox(g, 0.2, 3.6, 0.2, px - 2.8, 1.8, zs + 6.5, 0x5b3a1e); wbox(g, 0.2, 3.6, 0.2, px + 2.8, 1.8, zs + 6.5, 0x5b3a1e); }
+        shadowify(g); props.push({ kind: "fish", x: px, z: BEACH.pierEnd - 0.2, yaw: Math.PI }); }
+      // umbrellas, towels and a lifeguard tower
+      const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899, 0xf97316];
+      for (let i = 0; i < 12; i++) { const x = -130 + i * 21 + Math.sin(i * 7) * 4, z = 160 + (i % 3) * 5; if (Math.abs(x - BEACH.pierX) < 5 || Math.abs(x - BEACH.rentX) < 6) continue; const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
+        wbox(g, 0.1, 2.6, 0.1, 0, 1.3, 0, 0xf5f5f4); const top = new T.Mesh(new T.ConeGeometry(1.6, 0.7, 12), new T.MeshLambertMaterial({ color: cols[i % cols.length] })); top.position.y = 2.7; g.add(top);
+        const tw = new T.Mesh(new T.PlaneGeometry(1, 2.2), new T.MeshLambertMaterial({ color: cols[(i + 2) % cols.length] })); tw.rotation.x = -Math.PI / 2; tw.rotation.z = i; tw.position.set(1.4, 0.05, 0.5); g.add(tw); shadowify(g, true, false); }
+      { const g = new T.Group(); g.position.set(-70, 0, 166); scene.add(g); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => wbox(g, 0.2, 3, 0.2, a, 1.5, b, 0xf5f5f4)); wbox(g, 2.6, 1.6, 2.6, 0, 3.8, 0, 0xdc2626); wbox(g, 3, 0.2, 3, 0, 4.7, 0, 0xfef3c7); shadowify(g); buildings.push({ x: -70, z: 166, hw: 1.4, hd: 1.4, h: 5 }); }
+      // jet ski rental hut
+      { const x = BEACH.rentX, g = new T.Group(); g.position.set(x, 0, 168); scene.add(g); wbox(g, 4, 2.6, 2.6, 0, 1.3, 0, 0x0ea5e9); wbox(g, 4.6, 0.3, 3.2, 0, 2.75, 0, 0xfef08a);
+        const sign = new T.Mesh(new T.PlaneGeometry(4, 0.8), glowMat(0xffffff, 1.1, { map: signTex("JET SKIS $20", "#0369a1", "#ffffff") })); sign.position.set(0, 2.2, 1.32); g.add(sign); shadowify(g);
+        buildings.push({ x, z: 168, hw: 2.2, hd: 1.5, h: 3 }); props.push({ kind: "jetski", x, z: 169.6, yaw: 0 }); }
+      // the jet ski itself, waiting by the water
+      { const g = new T.Group(); const hull = new T.Mesh(new T.BoxGeometry(1.1, 0.5, 2.8), new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 })); hull.position.y = 0.25; g.add(hull);
+        const nose = new T.Mesh(new T.ConeGeometry(0.55, 0.9, 4), hull.material); nose.rotation.x = Math.PI / 2; nose.rotation.y = Math.PI / 4; nose.scale.set(1, 1, 0.5); nose.position.set(0, 0.25, 1.8); g.add(nose);
+        const seat = new T.Mesh(new T.BoxGeometry(0.6, 0.25, 1.2), new T.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 })); seat.position.set(0, 0.62, -0.3); g.add(seat);
+        const bar = new T.Mesh(new T.BoxGeometry(0.9, 0.08, 0.08), seat.material); bar.position.set(0, 0.95, 0.6); g.add(bar); const col = new T.Mesh(new T.BoxGeometry(0.15, 0.5, 0.15), seat.material); col.position.set(0, 0.7, 0.6); g.add(col);
+        g.position.set(BEACH.rentX, 0, BEACH.sea + 3); scene.add(g); shadowify(g, true, false); ski.g = g; }
+      // fishing gear (only shown while fishing)
+      fish.bob = new T.Mesh(new T.SphereGeometry(0.14, 10, 8), new T.MeshLambertMaterial({ color: 0xef4444 })); fish.bob.visible = false; scene.add(fish.bob);
+      { const geo = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]); fish.line = new T.Line(geo, new T.LineBasicMaterial({ color: 0xe5e7eb })); fish.line.visible = false; fish.line.frustumCulled = false; scene.add(fish.line); }
+      fish.rod = new T.Mesh(new T.CylinderGeometry(0.02, 0.04, 3, 6), new T.MeshLambertMaterial({ color: 0x1f2937 })); fish.rod.visible = false; scene.add(fish.rod);
+    }
+    const waveH = (x, z, t) => Math.sin(x * 0.08 + t * 1.3) * 0.18 + Math.sin(z * 0.11 - t * 1.7) * 0.22 + Math.sin((x + z) * 0.05 + t) * 0.12;
+    function updateOcean(dt) {
+      if (!ocean.mesh) return; ocean.t += dt; const t = ocean.t;
+      if (Math.abs(player.pos.z - BEACH.sea) > 260 && !(sport.on && sport.kind === "ski")) return;
+      const a = ocean.mesh.geometry.attributes.position.array, b = ocean.base;
+      for (let i = 0; i < a.length; i += 3) { const k = clamp((b[i + 2] - BEACH.sea) / 20, 0, 1); a[i + 1] = b[i + 1] + waveH(b[i], b[i + 2], t) * k; }
+      ocean.mesh.geometry.attributes.position.needsUpdate = true; if ((Math.floor(t * 10) & 1) === 0) ocean.mesh.geometry.computeVertexNormals();
+      if (ocean.foam) { ocean.foam.position.z = BEACH.sea + 0.4 + Math.sin(t * 0.9) * 0.6; ocean.foam.material.opacity = 0.35 + Math.sin(t * 0.9) * 0.2; }
+    }
+    // ---- fishing: cast, wait for the bobber to dip, then reel in fast
+    const FISH = [["Sunny Snapper", 30, 2, 6], ["Blue Tang", 40, 1, 3], ["Harbor Bass", 60, 3, 9], ["Spotted Flounder", 45, 2, 7], ["Silver Mackerel", 35, 1, 4], ["Old Boot", 0, 1, 2], ["Golden Koi", 500, 4, 8]];
+    function startFishing() { if (!startSport("fish")) return; fish.state = "ready"; fish.rod.visible = true; player.pos.copy(fish.spot); player.yaw = 0; sport.aim = 0; sportInfo("Tap <b>CAST</b> to throw your line."); toast("messages", "Harbor Pier", "Cast your line, wait for the bobber to dip, then tap REEL fast!"); }
+    function fishAct() {
+      if (fish.state === "ready" || fish.state === "missed") { fish.state = "cast"; fish.t = 0; fish.bite = 2 + Math.random() * 5; fish.bobX = fish.spot.x + (Math.random() - 0.5) * 6; fish.bobZ = fish.spot.z + 9 + Math.random() * 6; tone([660, 440], 0.05, 0.03); sport.el.querySelector(".sp-go").textContent = "REEL!"; sportInfo("Waiting for a bite..."); return; }
+      if (fish.state === "cast" || fish.state === "wait") { fish.state = "missed"; sport.el.querySelector(".sp-go").textContent = "CAST"; sportInfo("Too early! The fish swam off. Cast again."); fish.bob.visible = false; fish.line.visible = false; tone([300], 0.08, 0.03); return; }
+      if (fish.state === "bite") { const r = Math.random(), F = r < 0.04 ? FISH[6] : r < 0.14 ? FISH[5] : FISH[Math.floor(Math.random() * 5)], lb = (F[2] + Math.random() * (F[3] - F[2])).toFixed(1);
+        fish.state = "ready"; fish.last = F[0]; fish.bob.visible = false; fish.line.visible = false; sport.el.querySelector(".sp-go").textContent = "CAST";
+        if (F[1]) { setCash(ps.cash + F[1], "Sold a " + F[0]); pset.fishCaught = (pset.fishCaught || 0) + 1; if (pset.fishCaught >= 3) pdone("fish"); saveP(); }
+        flash((F[1] ? "\u{1F41F} " : "\u{1F462} ") + F[0] + (F[1] ? " \u00b7 " + lb + " lb" : "")); sportInfo(F[1] ? `You caught a <b>${F[0]}</b> (${lb} lb)! Sold for ${money(F[1])}. Caught so far: ${pset.fishCaught}` : "You reeled in... an old boot. Gross! Try again."); tone(F[1] >= 500 ? [523, 659, 784, 1047, 1319] : [523, 784], 0.07, 0.05); }
+    }
+    function updateFish(dt) {
+      const P = fish.spot; player.pos.copy(P); player.yaw = 0;
+      fish.rod.position.set(P.x + 0.5, 2.2, P.z + 1.1); fish.rod.rotation.set(0.9 + (fish.state === "bite" ? Math.sin(performance.now() / 50) * 0.08 : 0), 0, -0.15);
+      const tip = new T.Vector3(P.x + 0.62, 3.1, P.z + 2.1);
+      if (fish.state === "cast" || fish.state === "wait" || fish.state === "bite") {
+        fish.t += dt; const k = clamp(fish.t / 0.7, 0, 1), y = fish.state === "bite" ? -0.25 : waveH(fish.bobX, fish.bobZ, ocean.t) * 0.6 + 0.05;
+        fish.bob.visible = true; fish.bob.position.set(lerp(tip.x, fish.bobX, k), k < 1 ? lerp(tip.y, y, k) + Math.sin(k * Math.PI) * 3 : y + (fish.state === "wait" && Math.random() < 0.02 ? -0.06 : 0), lerp(tip.z, fish.bobZ, k));
+        fish.line.visible = true; const a = fish.line.geometry.attributes.position.array; a[0] = tip.x; a[1] = tip.y; a[2] = tip.z; a[3] = fish.bob.position.x; a[4] = fish.bob.position.y; a[5] = fish.bob.position.z; fish.line.geometry.attributes.position.needsUpdate = true;
+        if (fish.state === "cast" && k >= 1) { fish.state = "wait"; tone([200], 0.03, 0.03); }
+        if (fish.state === "wait" && fish.t > fish.bite) { fish.state = "bite"; fish.t2 = 0; sportInfo("<b style='color:#facc15'>BITE! Tap REEL now!</b>"); tone([880, 880], 0.05, 0.05); }
+        if (fish.state === "bite") { fish.t2 += dt; if (fish.t2 > 1.4) { fish.state = "missed"; fish.bob.visible = false; fish.line.visible = false; sport.el.querySelector(".sp-go").textContent = "CAST"; sportInfo("Too slow! It got away. Cast again."); } }
+      }
+    }
+    // ---- jet ski: steer with WASD or the stick, hold GAS
+    function startSki() { if (!startSport("ski")) return; ski.x = BEACH.rentX; ski.z = BEACH.sea + 3; ski.yaw = 0; ski.speed = 0; ski.roll = 0; pdone("ski"); sportInfo("\u{1F6A4} W / GAS to go \u00b7 A D or the stick to steer \u00b7 E or Quit to return"); toast("messages", "Jet ski rental", "Have fun! Stay out past the waves. We'll bring you back when you're done."); }
+    function updateSki(dt) {
+      let thr = (keys.w || keys.ArrowUp || pedal.gas || sport.hold ? 1 : 0) - (keys.s || keys.ArrowDown || pedal.brake ? 1 : 0), steer = (keys.d || keys.ArrowRight ? 1 : 0) - (keys.a || keys.ArrowLeft ? 1 : 0);
+      if (sMag > 0.15) { steer += Math.cos(sAng) * sMag; thr = Math.max(thr, -Math.sin(sAng) * sMag); }
+      steer = clamp(steer + sport.aimDir, -1, 1); sport.el.querySelector(".sp-meter i").style.width = Math.round(clamp(Math.abs(ski.speed) / 30, 0, 1) * 100) + "%";
+      ski.speed += (thr * 16 - ski.speed * 0.35) * dt; ski.speed = clamp(ski.speed, -4, 30);
+      ski.yaw -= steer * dt * (0.6 + Math.min(1.4, Math.abs(ski.speed) * 0.08));
+      ski.roll += (-steer * Math.min(1, Math.abs(ski.speed) / 10) * 0.45 - ski.roll) * clamp(dt * 4, 0, 1);
+      let nx = ski.x + Math.sin(ski.yaw) * ski.speed * dt, nz = ski.z + Math.cos(ski.yaw) * ski.speed * dt;
+      if (nz < BEACH.sea + 1.5) { nz = BEACH.sea + 1.5; ski.speed *= 0.6; }
+      if (Math.abs(nx - BEACH.pierX) < 3 && nz < BEACH.pierEnd + 0.5) { nx = ski.x; ski.speed *= -0.3; tone([140], 0.05, 0.05); }
+      if (nz > BEACH.sea + 320 || Math.abs(nx) > 600) { ski.yaw = lerpAngle(ski.yaw, Math.atan2(-nx, BEACH.sea + 40 - nz), clamp(dt * 1.5, 0, 1)); }
+      ski.x = nx; ski.z = nz; ski.t += dt;
+      const y = waveH(ski.x, ski.z, ocean.t) * 0.6 + 0.02, pitch = (waveH(ski.x + Math.sin(ski.yaw), ski.z + Math.cos(ski.yaw), ocean.t) - waveH(ski.x, ski.z, ocean.t)) * 0.6 - Math.min(0.18, ski.speed * 0.006);
+      ski.g.position.set(ski.x, y, ski.z); ski.g.rotation.order = "YXZ"; ski.g.rotation.set(pitch, ski.yaw, ski.roll);
+      player.pos.set(ski.x, 0, ski.z); player.yaw = ski.yaw; if (char) { char.visible = true; char.position.set(ski.x - Math.sin(ski.yaw) * 0.3, y + 0.55, ski.z - Math.cos(ski.yaw) * 0.3); char.rotation.y = ski.yaw + faceOffset; }
+      sport.el.querySelector(".sp-info").innerHTML = `\u{1F6A4} <b>${Math.round(Math.abs(ski.speed) * 2.24)} mph</b> \u00b7 E or Quit to return`;
+      // spray behind
+      if (Math.abs(ski.speed) > 4 && Math.random() < 0.8) { const m = new T.Mesh(new T.SphereGeometry(0.12 + Math.random() * 0.1, 6, 4), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); m.position.set(ski.x - Math.sin(ski.yaw) * 1.6 + (Math.random() - 0.5) * 0.6, y + 0.2, ski.z - Math.cos(ski.yaw) * 1.6); scene.add(m); ski.spray.push({ m, vy: 2 + Math.random() * 2, life: 0.8 }); }
+      for (let i = ski.spray.length - 1; i >= 0; i--) { const q = ski.spray[i]; q.life -= dt; q.vy -= 9 * dt; q.m.position.y += q.vy * dt; q.m.material.opacity = Math.max(0, q.life); if (q.life <= 0) { scene.remove(q.m); q.m.geometry.dispose(); ski.spray.splice(i, 1); } }
+    }
     // ---- every frame
     function updateWorld(dt) {
-      updateClock(dt); updateSport(dt); updateJunk(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
+      updateClock(dt); updateSport(dt); updateJunk(dt); updateOcean(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
       if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
       if (world.bankRoof && world.bankRect) { const r = world.bankRect, ins = !inCar && Math.abs(player.pos.x - r.x) < r.hw && Math.abs(player.pos.z - r.z) < r.hd + 1; world.bankRoof.visible = !ins; }
@@ -2638,7 +2749,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "fish" ? startFishing() : pr.kind === "jetski" ? startSki() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (!inCar && talkTo()) return;
       if (inCar) {
@@ -4915,7 +5026,7 @@
         fadeTo("idle", 0.3);
       }
       if (actions.walk) actions.walk.setEffectiveTimeScale(running ? 1.6 : 1.0);
-      if (char) { char.visible = true; char.position.set(player.pos.x, 0, player.pos.z); char.rotation.y = player.yaw + faceOffset; }
+      if (char) { char.visible = true; char.position.set(player.pos.x, sport.on && sport.kind === "ski" ? ski.g.position.y + 0.45 : 0, player.pos.z); char.rotation.y = player.yaw + faceOffset; }
       // proximity hint for stealing a car
       const nv = nearestVehicle(), np = nearestPlane();
       const npr = nearProp();
@@ -5094,7 +5205,7 @@
     host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
-      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, clock: () => Math.round(gameMin()), setClock: (m) => { pset.clock = m; }, dayK: () => +dayK.toFixed(2), sleep: () => bedCrash(), junk: () => ({ n: junk.length, flying: junk.filter((j) => !j.rest).length, knocks: pset.knocks || 0, sprays: sprays.length, first: junk.length ? [+junk[0].p.x.toFixed(1), +junk[0].p.z.toFixed(1), junk[0].type] : null }), gas: (on) => { pedal.gas = !!on; return inCar ? +inCar.speed.toFixed(1) : null; }, junkOf: (t) => { const j = junk.find((q) => q.type === t && q.rest); return j ? [+j.p.x.toFixed(1), +j.p.z.toFixed(1)] : null; }, kickNow: () => { oneShot("kick"); return [charReady, !!actions.kick, +player.yaw.toFixed(2)]; }, junkNear: () => { let b = null, bd = 1e9; junk.forEach((j) => { const d = Math.hypot(j.p.x - player.pos.x, j.p.z - player.pos.z); if (d < bd) { bd = d; b = j; } }); return b ? [+b.p.x.toFixed(1), +b.p.z.toFixed(1), b.type, b.rest] : null; }, jets: () => planes.filter((q) => q.military || q.airliner).map((q) => ({ n: q.name, x: Math.round(q.pos.x), z: Math.round(q.pos.z), stolen: !!q.stolen })), sport: () => sport.on ? { kind: sport.kind, hole: golf.hole, strokes: golf.strokes, total: golf.total, ball: sport.kind === "golf" ? [+golf.bx.toFixed(2), +golf.bz.toFixed(2)] : [+fg.p.x.toFixed(1), +fg.p.y.toFixed(1), +fg.p.z.toFixed(1)], moving: sport.kind === "golf" ? Math.hypot(golf.vx, golf.vz) > 0.01 : fg.fly, stage: sport.stage, aim: +sport.aim.toFixed(2), kicks: fg.n, made: fg.made } : null, startGolf: () => startGolf(), startKicks: () => startKicks(), sportAct: () => sportAct(), sportAim: (a) => { sport.aim = a; }, sportPower: (p) => { sport.stage = 1; sport.pw = p; sport.pwT = 0; sportAct(true); }, cupOf: () => { const H = HOLES[golf.hole]; return [G0[0] + H.cup[0], G0[1] + H.cup[1]]; }, arcade: () => ({ open: arc.open, score: arc.score, over: arc.over, best: pset.hiscore || 0 }), openArcade: () => openArcade(), arcJump: () => arcKey(" "), snakeDo: (a) => snakeDo(a), dent: () => +blanket.d.toFixed(2), books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
+      setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, clock: () => Math.round(gameMin()), setClock: (m) => { pset.clock = m; }, dayK: () => +dayK.toFixed(2), sleep: () => bedCrash(), junk: () => ({ n: junk.length, flying: junk.filter((j) => !j.rest).length, knocks: pset.knocks || 0, sprays: sprays.length, first: junk.length ? [+junk[0].p.x.toFixed(1), +junk[0].p.z.toFixed(1), junk[0].type] : null }), gas: (on) => { pedal.gas = !!on; return inCar ? +inCar.speed.toFixed(1) : null; }, junkOf: (t) => { const j = junk.find((q) => q.type === t && q.rest); return j ? [+j.p.x.toFixed(1), +j.p.z.toFixed(1)] : null; }, kickNow: () => { oneShot("kick"); return [charReady, !!actions.kick, +player.yaw.toFixed(2)]; }, junkNear: () => { let b = null, bd = 1e9; junk.forEach((j) => { const d = Math.hypot(j.p.x - player.pos.x, j.p.z - player.pos.z); if (d < bd) { bd = d; b = j; } }); return b ? [+b.p.x.toFixed(1), +b.p.z.toFixed(1), b.type, b.rest] : null; }, jets: () => planes.filter((q) => q.military || q.airliner).map((q) => ({ n: q.name, x: Math.round(q.pos.x), z: Math.round(q.pos.z), stolen: !!q.stolen })), fishing: () => ({ state: fish.state, caught: pset.fishCaught || 0, last: fish.last }), skiPos: () => sport.kind === "ski" ? [+ski.x.toFixed(1), +ski.z.toFixed(1), +ski.speed.toFixed(1)] : null, sport: () => sport.on ? { kind: sport.kind, hole: golf.hole, strokes: golf.strokes, total: golf.total, ball: sport.kind === "golf" ? [+golf.bx.toFixed(2), +golf.bz.toFixed(2)] : [+fg.p.x.toFixed(1), +fg.p.y.toFixed(1), +fg.p.z.toFixed(1)], moving: sport.kind === "golf" ? Math.hypot(golf.vx, golf.vz) > 0.01 : fg.fly, stage: sport.stage, aim: +sport.aim.toFixed(2), kicks: fg.n, made: fg.made } : null, startGolf: () => startGolf(), startKicks: () => startKicks(), sportAct: () => sportAct(), sportAim: (a) => { sport.aim = a; }, sportPower: (p) => { sport.stage = 1; sport.pw = p; sport.pwT = 0; sportAct(true); }, cupOf: () => { const H = HOLES[golf.hole]; return [G0[0] + H.cup[0], G0[1] + H.cup[1]]; }, arcade: () => ({ open: arc.open, score: arc.score, over: arc.over, best: pset.hiscore || 0 }), openArcade: () => openArcade(), arcJump: () => arcKey(" "), snakeDo: (a) => snakeDo(a), dent: () => +blanket.d.toFixed(2), books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
       drv: () => inCar ? { spd: +(inCar.speed * 2.2).toFixed(0), gear: DRV.gear, rpm: Math.round(DRV.rpm), slip: +DRV.slip.toFixed(1), hp: Math.round(inCar.hp), boost: +DRV.boost.toFixed(2), drift: Math.round(DRV.drift), fov: +camera.fov.toFixed(1), pos: [Math.round(inCar.pos.x), Math.round(inCar.pos.z)], cash: ps.cash } : null,
       loose: () => vehicles.filter((v) => !v.ai).map((v) => ({ n: v.name, spd: +Math.hypot(v.vx || 0, v.vz || 0).toFixed(1), hp: v.hp == null ? null : Math.round(v.hp), wreck: !!v.wreck })),
       crashTest: () => { if (!inCar) return "no car"; const b = buildings.reduce((a, c) => (Math.hypot(c.x - inCar.pos.x, c.z - inCar.pos.z) < Math.hypot(a.x - inCar.pos.x, a.z - inCar.pos.z) ? c : a)); const yaw = Math.atan2(b.x - inCar.pos.x, b.z - inCar.pos.z); inCar.yaw = yaw; inCar.vx = Math.sin(yaw) * 30; inCar.vz = Math.cos(yaw) * 30; inCar.speed = inCar._spd = 30; return { hpBefore: inCar.hp }; },
