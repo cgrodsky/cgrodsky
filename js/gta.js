@@ -2455,18 +2455,20 @@
     function buildSnackBar(x, z) {
       const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
       wbox(g, 7, 1.1, 1.2, 0, 0.55, 0, 0x7c2d12); wbox(g, 7.2, 0.08, 1.3, 0, 1.14, 0, 0xe7e5e4, { rough: 0.3 });
-      wbox(g, 7, 2.6, 0.3, 0, 2.2, 0.75, 0x44403c); [1.55, 2.3].forEach((y) => wbox(g, 6.6, 0.06, 0.4, 0, y, 0.7, 0xd6d3d1));
+      wbox(g, 7, 2.6, 0.3, 0, 2.2, 0.75, 0x44403c); [1.55, 2.3].forEach((y) => wbox(g, 6.6, 0.06, 0.4, 0, y, 0.4, 0xd6d3d1));
       { const sg = new T.Mesh(new T.PlaneGeometry(5, 0.8), glowMat(0xffffff, 1.4, { map: signTex("SNACK BAR", "#7c2d12", "#fde68a", 512, 90) })); sg.position.set(0, 3.9, 0.6); sg.rotation.y = Math.PI; g.add(sg); }
       wsolid(x, z, 3.6, 0.7, 1.2);
-      const put = (m, px, py, pz, ry) => { m.position.set(px, py, pz); if (ry) m.rotation.y = ry; g.add(m); shadowify(m, true, false); return m; };
+      const put = (m, px, py, pz, ry, big) => { m.position.set(px, py, pz); if (ry) m.rotation.y = ry; g.add(m); shadowify(m, !!big, false);
+        m.traverse((o) => { if (o.isMesh) { o.frustumCulled = true; if (o.userData.hiSrc) dual(o, o.userData.hiSrc); } }); return m; };
       // normModel centres a model; this sets it down on a surface at height y
-      const stand = (src, len, px, y, pz, ry) => { const m = normModel(src, len), box = new T.Box3().setFromObject(m); return put(m, px, y - box.min.y, pz, ry); };
-      loadGLB("assets/models/gta/world/espresso.glb").then((o) => { foodModels.espresso = o; stand(o, 2.3, -2.1, 1.18, 0.05, Math.PI); }).catch((e) => console.warn("[GTA] espresso", e));
-      loadGLB("assets/models/gta/world/donut.glb").then((o) => { foodModels.donut = o; const tray = wbox(g, 1.9, 0.06, 0.9, 0.6, 1.21, -0.05, 0xfef3c7);
+      const stand = (src, len, px, y, pz, ry, big) => { const m = normModel(src, len), box = new T.Box3().setFromObject(m); return put(m, px, y - box.min.y, pz, ry, big); };
+      const prep = (o) => { o.traverse((q) => { if (q.isMesh && q.material && q.material.transmission) { q.material.transmission = 0; q.material.transparent = true; q.material.opacity = 0.45; q.material.depthWrite = false; } }); return lowify(o); };
+      loadGLB("assets/models/gta/world/espresso.glb").then((o) => { foodModels.espresso = prep(o); stand(o, 2.3, -2.1, 1.18, 0.05, Math.PI, true); }).catch((e) => console.warn("[GTA] espresso", e));
+      loadGLB("assets/models/gta/world/donut.glb").then((o) => { foodModels.donut = prep(o); const tray = wbox(g, 1.9, 0.06, 0.9, 0.6, 1.21, -0.05, 0xfef3c7);
         for (let i = 0; i < 6; i++) stand(o, 0.46, 0.6 - 0.62 + (i % 3) * 0.62, 1.24, -0.05 - 0.22 + Math.floor(i / 3) * 0.44, i * 0.7); }).catch((e) => console.warn("[GTA] donut", e));
-      loadGLB("assets/models/gta/world/apple.glb").then((o) => { foodModels.apple = o; const bowl = new T.Mesh(new T.CylinderGeometry(0.55, 0.35, 0.22, 16, 1, true), new T.MeshLambertMaterial({ color: 0x1e40af, side: T.DoubleSide })); put(bowl, 2.5, 1.29, -0.05);
+      loadGLB("assets/models/gta/world/apple.glb").then((o) => { foodModels.apple = prep(o); const bowl = new T.Mesh(new T.CylinderGeometry(0.55, 0.35, 0.22, 16, 1, true), new T.MeshLambertMaterial({ color: 0x1e40af, side: T.DoubleSide })); put(bowl, 2.5, 1.29, -0.05);
         for (let i = 0; i < 5; i++) stand(o, 0.34, 2.5 + Math.cos(i * 1.26) * 0.22, 1.2 + (i === 4 ? 0.2 : 0), -0.05 + Math.sin(i * 1.26) * 0.22, i); }).catch((e) => console.warn("[GTA] apple", e));
-      loadGLB("assets/models/gta/world/cider.glb").then((o) => { foodModels.cider = o; for (let i = 0; i < 4; i++) stand(o, 0.95, -2.4 + i * 0.5, 1.58, 0.68, i * 0.4); for (let i = 0; i < 3; i++) stand(o, 0.95, 1.6 + i * 0.5, 2.33, 0.68, i); }).catch((e) => console.warn("[GTA] cider", e));
+      loadGLB("assets/models/gta/world/cider.glb").then((o) => { foodModels.cider = prep(o); for (let i = 0; i < 4; i++) stand(o, 0.65, -2.4 + i * 0.5, 1.58, 0.4, i * 0.4); for (let i = 0; i < 3; i++) stand(o, 0.65, 1.6 + i * 0.5, 2.33, 0.4, i); }).catch((e) => console.warn("[GTA] cider", e));
       addProp("snack", x, z, Math.PI);
     }
     function resetRack(all) {
@@ -2763,7 +2765,7 @@
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
       setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : shopOpen.kind === "snack" ? "STRIKE BAY snack bar · " : "Corner Mart · ") + it.n);
       if (it.id === "glass") { closeShop(); pdone("fizz"); drinkScene(it.hp); return; }
-      if (it.id === "cider") { closeShop(); pdone("cider"); drinkScene(it.hp, "cider"); return; }
+      if (it.id === "cider") { closeShop(); const go = () => { pdone("cider"); drinkScene(it.hp, "cider"); }; if (foodModels.cider) go(); else loadGLB("assets/models/gta/world/cider.glb").then((o) => { foodModels.cider = o; }).catch(() => {}).then(go); return; }
       if (it.id === "mega") { closeShop(); sugarRush(); return; }
       if (it.id === "console") { if (pset.console) { setCash(ps.cash + it.p, "Refund"); return shopNote("You already have a GameBox at home!", true); } pset.console = 1; saveP(); showConsole(); tone([523, 659, 784], 0.07, 0.04); renderShop(); return shopNote("GameBox delivered to your safe house! Play it at the TV."); }
       let note = "";
@@ -4780,6 +4782,7 @@
       const cider = kind === "cider" && foodModels.cider; let shell = glass;
       if (cider) {   // the sparkling cider bottle: the uploaded model, a cork that pops, foam instead of a visible liquid
         const m = normModel(foodModels.cider, 0.9), bx = new T.Box3().setFromObject(m); m.position.y -= bx.min.y; shell = m; g.add(m);
+        m.traverse((o) => { if (o.isMesh) { o.frustumCulled = true; if (o.userData.hiSrc) dual(o, o.userData.hiSrc); } });
         cap.geometry = new T.CylinderGeometry(0.055, 0.05, 0.1, 12); cap.material = new T.MeshStandardMaterial({ color: 0xb8864e, roughness: 0.9 }); cap.position.y = 0.93; g.add(cap);
       } else [glass, liquid, label, cap].forEach((m) => g.add(m));
       g.scale.setScalar(2.2); g.position.copy(player.pos).addScaledVector(fwd, 1.4); g.position.y = 1.6; scene.add(g);
