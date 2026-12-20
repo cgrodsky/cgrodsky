@@ -545,15 +545,15 @@
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
-      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" },
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" },
       kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, fish: { name: "Fishing spot", icon: "\u{1F3A3}", hint: "Go fishing" }, jetski: { name: "Jet ski rental", icon: "\u{1F6A4}", hint: "Rent a jet ski ($20)" }, hoops: { name: "Beach court", icon: "\u{1F3C0}", hint: "Shoot hoops (free)" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
@@ -570,6 +570,8 @@
       // the gun counter: a service window in the front wall of AMMU-NATION
       const gs = bldPlan.find((p) => p.shop && p.shop.key === "revolver");
       if (gs) { const [nx, nz] = gs.shop.front; addProp("guns", gs.cx + nx * (gs.hw - 0.1) + (nz ? 6 : 0), gs.cz + nz * (gs.hd - 0.1) + (nx ? 6 : 0), Math.atan2(nx, nz)); }
+      const su = bldPlan.find((p) => p.shop && p.shop.key === "grenade");
+      if (su) { const [nx, nz] = su.shop.front; addProp("surplus", su.cx + nx * (su.hw - 0.1) + (nz ? -6 : 0), su.cz + nz * (su.hd - 0.1) + (nx ? -6 : 0), Math.atan2(nx, nz)); }
     }
     function buildGunCounter(x, z, yaw) {
       const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
@@ -581,6 +583,21 @@
       for (let i = 0; i < 4; i++) { const k = ["pistol", "revolver", "shotgun", "smg"][i]; if (!weaponModels[k] && k !== "revolver") continue; }
       ["pistol", "shotgun", "smg"].forEach((k, i) => { const m = buildGun(k); m.scale.setScalar(k === "pistol" ? 0.9 : 0.7); m.rotation.set(0, Math.PI / 2, 0); m.position.set(-1.6 + i * 1.6, 2.7, 0.62); g.add(m); });
       { const c = document.createElement("canvas"); c.width = 512; c.height = 96; const x2 = c.getContext("2d"); x2.fillStyle = "#7f1d1d"; x2.fillRect(0, 0, 512, 96); x2.fillStyle = "#fde68a"; x2.font = "bold 52px system-ui"; x2.textAlign = "center"; x2.textBaseline = "middle"; x2.fillText("GUN COUNTER", 256, 50);
+        const t = new T.CanvasTexture(c); canvasTex.push(t); const sign = new T.Mesh(new T.PlaneGeometry(5, 0.95), glowMat(0xffffff, 1.3, { map: t })); sign.position.set(0, 4.15, 0.52); g.add(sign); }
+      shadowify(g); return g;
+    }
+    function buildSurplusCounter(x, z, yaw) {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+      const box = (w, h, d, px, py, pz, col, m) => { const lo = new T.MeshLambertMaterial({ color: col }), hi = new T.MeshStandardMaterial({ color: col, roughness: 0.7, metalness: m || 0.05 }); const b = new T.Mesh(new T.BoxGeometry(w, h, d), lo); b.position.set(px, py, pz); g.add(b); dual(b, hi); return b; };
+      box(6.4, 4.6, 0.5, 0, 2.3, 0.25, 0x2f3a1f);
+      { const gl = new T.Mesh(new T.PlaneGeometry(5.2, 2.2), glowMat(0x1d2614, 1.2)); gl.position.set(0, 2.6, 0.52); g.add(gl); }
+      box(6.2, 0.18, 1.3, 0, 1.75, 0.95, 0x8b7d5a, 0.2); box(6.2, 1.66, 0.3, 0, 0.83, 0.6, 0x4b5a2e);
+      // smoke canisters and an ammo crate on the counter
+      const can = new T.CylinderGeometry(0.22, 0.22, 0.75, 10);
+      [-2, -1.4, -0.8].forEach((cx, i) => { const c = new T.Mesh(can, new T.MeshLambertMaterial({ color: [0x9aa0a6, 0x6b7280, 0x9aa0a6][i] })); c.position.set(cx, 2.22, 0.95); g.add(c);
+        const top = new T.Mesh(new T.CylinderGeometry(0.23, 0.23, 0.12, 10), new T.MeshLambertMaterial({ color: 0x334155 })); top.position.set(cx, 2.63, 0.95); g.add(top); });
+      box(1.6, 0.7, 0.9, 1.4, 2.19, 0.95, 0x55653a); box(1.62, 0.12, 0.92, 1.4, 2.4, 0.95, 0x3f4a2b);
+      { const c = document.createElement("canvas"); c.width = 512; c.height = 96; const x2 = c.getContext("2d"); x2.fillStyle = "#3c4a28"; x2.fillRect(0, 0, 512, 96); x2.fillStyle = "#f5f0d0"; x2.font = "bold 44px system-ui"; x2.textAlign = "center"; x2.textBaseline = "middle"; x2.fillText("SURPLUS \u00b7 SMOKE $50", 256, 50);
         const t = new T.CanvasTexture(c); canvasTex.push(t); const sign = new T.Mesh(new T.PlaneGeometry(5, 0.95), glowMat(0xffffff, 1.3, { map: t })); sign.position.set(0, 4.15, 0.52); g.add(sign); }
       shadowify(g); return g;
     }
@@ -860,7 +877,7 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildLamps(); buildRace(); buildHoops(); buildHeadlights(); buildGas(); placeGold();
+      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildLamps(); buildVents(); buildRace(); buildHoops(); buildHeadlights(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
@@ -1110,7 +1127,7 @@
         if (q.state === "ok" && inCar && Math.abs(inCar.speed) > 5 && Math.hypot(inCar.pos.x - q.x, inCar.pos.z - q.z) < 3.8) ignitePump(q, 0);
         if (q.state === "burning") { q.t -= dt; q.fire.children.forEach((f, i) => { f.scale.set(1, 0.8 + Math.sin(nowMs() / 60 + i * 2) * 0.3, 1); });
           if (q.t <= 0) { q.state = "gone"; q.t = 120; q.fire.visible = false; q.g.children.forEach((c) => { if (c !== q.fire && c !== q.scorch) c.visible = false; }); q.scorch.visible = true;
-            const at = new T.Vector3(q.x, 2, q.z); explode(at); explode(at.clone().setY(5)); pdone("pump"); tone([60, 45], 0.6, 0.1);
+            const at = new T.Vector3(q.x, 2, q.z); explode(at); explode(at.clone().setY(5)); pdone("pump"); addSmokeSource(q.x, 3, q.z, 30, null, 1.3); tone([60, 45], 0.6, 0.1);
             const pd = Math.hypot(player.pos.x - q.x, player.pos.z - q.z); if (!inCar && pd < 9) setHealth(health - (9 - pd) * 9);
             gas.pumps.forEach((o) => { if (o !== q && o.state === "ok" && Math.hypot(o.x - q.x, o.z - q.z) < 9) ignitePump(o, 0.4); }); } }
         else if (q.state === "gone") { q.t -= dt; if (q.t <= 0) { q.state = "ok"; q.hp = 3; q.scorch.visible = false; q.g.children.forEach((c) => { if (c !== q.fire && c !== q.scorch) c.visible = true; }); } }
@@ -2075,8 +2092,126 @@
       hl.light.intensity += ((want ? (quality === "low" ? 60 : 140) : 0) - hl.light.intensity) * 0.15; 
       if (inCar && hl.light.intensity > 0.5) { const v = inCar, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), L = (v.len || 4.4) * 0.5; hl.light.position.set(v.pos.x + fx * L, 1.1, v.pos.z + fz * L); hl.light.target.position.set(v.pos.x + fx * (L + 14), 0, v.pos.z + fz * (L + 14)); }
     }
+
+    // ---- smoke: one shared GPU particle cloud (tyre smoke, wrecks, smoke grenades, street steam) ----
+    const SMK_N = quality === "low" ? 360 : 620;
+    const smk = { pos: new Float32Array(SMK_N * 3), vel: new Float32Array(SMK_N * 3), size: new Float32Array(SMK_N), alpha: new Float32Array(SMK_N), col: new Float32Array(SMK_N * 3), seed: new Float32Array(SMK_N),
+      s0: new Float32Array(SMK_N), s1: new Float32Array(SMK_N), life: new Float32Array(SMK_N), age: new Float32Array(SMK_N), a0: new Float32Array(SMK_N), buoy: new Float32Array(SMK_N), drag: new Float32Array(SMK_N), lit: new Float32Array(SMK_N), i: 0, live: 0 };
+    const smkGeo = new T.BufferGeometry();
+    smkGeo.setAttribute("position", new T.BufferAttribute(smk.pos, 3).setUsage(T.DynamicDrawUsage));
+    smkGeo.setAttribute("aSize", new T.BufferAttribute(smk.size, 1).setUsage(T.DynamicDrawUsage));
+    smkGeo.setAttribute("aAlpha", new T.BufferAttribute(smk.alpha, 1).setUsage(T.DynamicDrawUsage));
+    smkGeo.setAttribute("aColor", new T.BufferAttribute(smk.col, 3).setUsage(T.DynamicDrawUsage));
+    smkGeo.setAttribute("aSeed", new T.BufferAttribute(smk.seed, 1));
+    smkGeo.setAttribute("aLit", new T.BufferAttribute(smk.lit, 1).setUsage(T.DynamicDrawUsage));
+    for (let i = 0; i < SMK_N; i++) smk.seed[i] = Math.random() * 6.28;
+    const smkMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uScale: { value: 400 }, uLight: { value: 1 } },
+      vertexShader: "attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aSeed; attribute float aLit; uniform float uScale; varying float vA; varying vec3 vC; varying float vS; varying float vL;" +
+        "void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vA = aAlpha; vC = aColor; vS = aSeed; vL = aLit;" +
+        " gl_PointSize = aAlpha > 0.002 ? min(aSize * uScale / max(-mv.z, 0.5), 420.0) : 0.0; }",
+      fragmentShader: "uniform float uLight; varying float vA; varying vec3 vC; varying float vS; varying float vL;" +
+        "void main(){ vec2 d = gl_PointCoord - 0.5; float ang = atan(d.y, d.x); float r = dot(d, d) * 4.0 * (1.0 + 0.16 * sin(ang * 5.0 + vS) + 0.08 * sin(ang * 9.0 - vS * 2.0));" +
+        " if (r > 1.0) discard; float a = vA * (1.0 - r) * (1.0 - r * 0.6); float sh = 0.82 + 0.18 * (0.5 - d.y);" +
+        " gl_FragColor = vec4(vC * sh * mix(1.0, uLight, vL), a); }" });
+    const smkPts = new T.Points(smkGeo, smkMat); smkPts.frustumCulled = false; smkPts.renderOrder = 5; scene.add(smkPts);
+    // emit one puff. size grows s0 -> s1 over its life, fades out; buoy pushes it up, drag slows it
+    function emitSmoke(x, y, z, vx, vy, vz, s0, s1, life, r, g, b, a0, buoy, drag, lit) {
+      const i = smk.i; smk.i = (smk.i + 1) % SMK_N;
+      smk.pos[i * 3] = x; smk.pos[i * 3 + 1] = y; smk.pos[i * 3 + 2] = z; smk.vel[i * 3] = vx; smk.vel[i * 3 + 1] = vy; smk.vel[i * 3 + 2] = vz;
+      smk.col[i * 3] = r; smk.col[i * 3 + 1] = g; smk.col[i * 3 + 2] = b;
+      smk.s0[i] = s0; smk.s1[i] = s1; smk.life[i] = life; smk.age[i] = 0; smk.a0[i] = a0; smk.buoy[i] = buoy || 0; smk.drag[i] = drag == null ? 0.8 : drag; smk.lit[i] = lit == null ? 1 : lit;
+      smk.size[i] = s0; smk.alpha[i] = 0.001;
+    }
+    const SMK_RATE = quality === "low" ? 0.5 : 1;
+    // how many puffs to emit this frame for a given rate per second (keeps the fraction)
+    function smkCount(o, key, rate, dt) { o[key] = (o[key] || 0) + rate * SMK_RATE * dt; const n = Math.floor(o[key]); o[key] -= n; return n; }
+    // long-lived smoke sources: wrecks, blown-up pumps, crashed planes
+    const smokeSrc = [];
+    function addSmokeSource(x, y, z, dur, ref, big) { const o = smokeSrc.find((s) => ref && s.ref === ref); if (o) { o.t = dur; return; } smokeSrc.push({ x, y, z, t: dur, dur, ref, big: big || 1 }); }
+    // smoke grenade clouds
+    const smokeClouds = []; let smokeHideT = 0;
+    function cloudR(c) { return c.t > c.dur ? 0 : Math.min(15, 5 + c.t * 4) * (c.t > c.dur - 2 ? (c.dur - c.t) / 2 : 1); }
+    function inSmoke(pt) { return smokeClouds.some((c) => Math.hypot(pt.x - c.x, pt.z - c.z) < cloudR(c) * 0.9); }
+    function smokeBlocks(ax, az, bx, bz) {
+      for (const c of smokeClouds) { const R = cloudR(c) * 0.85; if (R <= 0) continue; const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1; const k = clamp(((c.x - ax) * dx + (c.z - az) * dz) / L, 0, 1);
+        if (Math.hypot(ax + dx * k - c.x, az + dz * k - c.z) < R) return true; }
+      return false;
+    }
+    function popSmoke(x, z) {
+      smokeClouds.push({ x, z, t: 0, dur: 15 }); pdone && pdone("smoke");
+      for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, sp = 3 + Math.random() * 5; emitSmoke(x, 1 + Math.random(), z, Math.cos(a) * sp, 1 + Math.random() * 1.5, Math.sin(a) * sp, 3, 12 + Math.random() * 5, 6, 0.74, 0.76, 0.78, 0.75, 0.1, 0.7, 1); }
+      hiss(1.4);
+    }
+    function hiss(dur) {
+      if (!pset.sound) return; try { ensureAudio(); if (!actx) return; const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.5);
+        const src = actx.createBufferSource(), f = actx.createBiquadFilter(), gn = actx.createGain(); f.type = "highpass"; f.frequency.value = 2500; gn.gain.value = 0.08;
+        src.buffer = buf; src.connect(f); f.connect(gn); gn.connect(actx.destination); src.start(); } catch (e) {}
+    }
+    // steam vents in the streets: they puff more at night and in the rain
+    const VENTS = [];
+    function buildVents() {
+      const mids = [-88, -44, 0, 44, 88];
+      STREETS.forEach((s, si) => mids.forEach((m, mi) => { if ((si * 3 + mi * 2) % 4 !== 0) return; const side = (si + mi) % 2 ? 2.6 : -2.6;
+        VENTS.push({ x: s + side, z: m + (mi % 2 ? 7 : -7) }); VENTS.push({ x: m + (si % 2 ? -7 : 7), z: s - side }); }));
+      const im = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 0.08, 14), new T.MeshLambertMaterial({ color: 0x2b2b2b }), VENTS.length), grate = new T.InstancedMesh(new T.BoxGeometry(1.5, 0.1, 0.12), new T.MeshLambertMaterial({ color: 0x111111 }), VENTS.length * 3);
+      const M = new T.Matrix4(); VENTS.forEach((v, i) => { M.makeTranslation(v.x, 0.05, v.z); im.setMatrixAt(i, M); for (let k = 0; k < 3; k++) { M.makeTranslation(v.x, 0.07, v.z + (k - 1) * 0.45); grate.setMatrixAt(i * 3 + k, M); } v.ph = Math.random() * 10; });
+      im.receiveShadow = true; scene.add(im); scene.add(grate);
+    }
+    function updateVents(dt) {
+      const night = 1 - dayK, wet = wthr.rain || 0, rate = (0.9 + night * 2.2 + wet * 2.5);
+      for (const v of VENTS) {
+        const dx = v.x - camera.position.x, dz = v.z - camera.position.z; if (dx * dx + dz * dz > 150 * 150) continue;
+        v.ph += dt; const gust = 0.6 + 0.4 * Math.sin(v.ph * 0.9) + (Math.sin(v.ph * 0.23) > 0.85 ? 1.5 : 0);
+        const n = smkCount(v, "acc", rate * gust, dt);
+        for (let i = 0; i < n; i++) emitSmoke(v.x + (Math.random() - 0.5) * 1.2, 0.4, v.z + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, 2.6 + Math.random() * 1.5, (Math.random() - 0.5) * 0.8, 1.2, 5.5 + wet * 2, 2.6 + night, 0.96, 0.97, 1, 0.32 + night * 0.12 + wet * 0.1, 0.5, 0.9, 0.3);
+      }
+    }
+    function updateSmokeFx(dt) {
+      // point size: world size -> pixels at this screen height and field of view
+      smkMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      // tyre smoke, wrecks and steam
+      for (let i = smokeSrc.length - 1; i >= 0; i--) { const s = smokeSrc[i]; s.t -= dt;
+        if (s.t <= 0 || (s.ref && s.ref.wreck === false)) { smokeSrc.splice(i, 1); continue; }
+        const k = s.t / s.dur, n = smkCount(s, "acc", (3 + 9 * k) * s.big, dt);
+        for (let j = 0; j < n; j++) emitSmoke(s.x + (Math.random() - 0.5) * 2, s.y, s.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.5, 4 + Math.random() * 3, (Math.random() - 0.5) * 1.5, 2.2 * s.big, (9 + Math.random() * 4) * s.big, 4.5, 0.07, 0.065, 0.06, 0.62 + 0.25 * k, 0.9, 0.5, 1);
+        if (s.dur - s.t < 10 && Math.random() < dt * 8) emitSmoke(s.x + (Math.random() - 0.5) * 1.5, s.y - 0.5, s.z + (Math.random() - 0.5) * 1.5, 0, 3, 0, 1.2, 2.4, 0.5, 2.4, 0.9, 0.25, 0.8, 1, 0.5, 0);
+      }
+      for (let i = smokeClouds.length - 1; i >= 0; i--) { const c = smokeClouds[i]; c.t += dt; if (c.t > c.dur + 6) { smokeClouds.splice(i, 1); continue; }
+        if (c.t < c.dur - 2.5) { const R = cloudR(c), n = smkCount(c, "acc", 16, dt);
+          for (let j = 0; j < n; j++) { const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * R * 0.75; emitSmoke(c.x + Math.cos(a) * rr, 1 + Math.random() * 3, c.z + Math.sin(a) * rr, Math.cos(a) * 1.2, 0.4 + Math.random() * 0.6, Math.sin(a) * 1.2, 6, 15 + Math.random() * 6, 5.5, 0.7, 0.72, 0.74, 0.7, 0.05, 0.6, 1); } } }
+      // hiding in smoke: the police lose sight and your stars drain away
+      if (wanted > 0 && !dead && inSmoke(player.pos)) { smokeHideT += dt; heat.seen = false;
+        if (smokeHideT > 3.5) { smokeHideT = 0; if (wanted <= 1) { loseCops(); flash("HIDDEN IN THE SMOKE"); } else { wanted--; updateStars(); flash("HIDING IN SMOKE  \u2605-1"); } } }
+      else smokeHideT = Math.max(0, smokeHideT - dt);
+      updateVents(dt);
+      // move, grow and fade every puff
+      let live = 0; const wind = 0.7;
+      for (let i = 0; i < SMK_N; i++) { if (smk.life[i] <= 0) continue; smk.age[i] += dt; const k = smk.age[i] / smk.life[i];
+        if (k >= 1) { smk.life[i] = 0; smk.alpha[i] = 0; continue; } live++;
+        const dr = Math.exp(-smk.drag[i] * dt), j = i * 3;
+        smk.vel[j] *= dr; smk.vel[j + 1] = smk.vel[j + 1] * dr + smk.buoy[i] * dt; smk.vel[j + 2] *= dr;
+        smk.pos[j] += (smk.vel[j] + wind) * dt; smk.pos[j + 1] += smk.vel[j + 1] * dt; smk.pos[j + 2] += (smk.vel[j + 2] + wind * 0.4) * dt;
+        const e = 1 - (1 - k) * (1 - k); smk.size[i] = smk.s0[i] + (smk.s1[i] - smk.s0[i]) * e;
+        smk.alpha[i] = smk.a0[i] * Math.min(1, k * 8) * Math.pow(1 - k, 1.4);
+      }
+      smk.live = live;
+      // night darkens smoke (steam stays a bit brighter)
+      smkMat.uniforms.uLight.value = 0.38 + 0.62 * dayK;
+      if (live || smk.was) { const at = smkGeo.attributes; at.position.needsUpdate = at.aSize.needsUpdate = at.aAlpha.needsUpdate = at.aColor.needsUpdate = at.aLit.needsUpdate = true; }
+      smk.was = live > 0;
+    }
+    // rear-wheel smoke for burnouts and drifts
+    function wheelSmoke(v, rate, dt, big) {
+      const n = smkCount(DRV, "smk", rate, dt); if (!n) return;
+      const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), half = (v.len || 4.4) * 0.32;
+      for (let i = 0; i < n; i++) { const sd = i % 2 ? 0.95 : -0.95, x = v.pos.x - fx * half + rx * sd, z = v.pos.z - fz * half + rz * sd;
+        emitSmoke(x, 0.6, z, -fx * (2 + Math.random() * 2) + rx * sd * 1.2 + (Math.random() - 0.5), 0.8 + Math.random(), -fz * (2 + Math.random() * 2) + rz * sd * 1.2 + (Math.random() - 0.5),
+          1.6 * big, (6 + Math.random() * 3) * big, 2.6 + Math.random(), 0.95, 0.95, 0.96, 0.5, 0.35, 0.9, 1); }
+    }
     // ---- every frame
     function updateWorld(dt) {
+      updateSmokeFx(dt);
       updateClock(dt); updateLamps(); updateRace(dt); updateHeadlights(); updateSport(dt); updateJunk(dt); updateOcean(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
       if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
@@ -2090,6 +2225,7 @@
       props.filter((p) => p.kind === "mart").forEach((p) => { p.g = buildMart(p.x, p.z, p.yaw); });
       props.filter((p) => p.kind === "pc").forEach((p) => { p.g = buildPC(p.x, p.z, p.yaw); });
       props.filter((p) => p.kind === "guns").forEach((p) => { p.g = buildGunCounter(p.x, p.z, p.yaw); });
+      props.filter((p) => p.kind === "surplus").forEach((p) => { p.g = buildSurplusCounter(p.x, p.z, p.yaw); });
       loadGLB("assets/models/gta/props/water.glb").then((src) => { if (torn) return; const mart = props.find((p) => p.kind === "mart"); if (!mart) return;
         for (let i = 0; i < 5; i++) { const b = normModel(src, 0.34); b.position.set(-1.6 + i * 0.26, 1.35, 0.45); mart.g.add(b); shadowify(b, true, false); } }).catch(() => {});
       ["atm", "vend"].forEach((kind) => {
@@ -2185,6 +2321,11 @@
         body = atmStage === "rob" ? `<div class="atm"><div class="atm-scr warn"><div class="atm-logo">\u26A0 VAULT ALARM</div><div class="atm-msg">Drilling the time lock\u2026</div><div class="atm-bar"><i style="width:${Math.round(atmRob * 100)}%"></i></div><small>Every cop in Harbor County is coming</small></div></div>`
           : `<div class="atm"><div class="atm-scr"><div class="atm-logo">COASTLINE BANK \u00b7 VAULT</div><div class="atm-msg">${robbed ? "The vault is empty. Come back later." : "Time lock: CLOSED"}</div><small>${robbed ? "They're still counting what's missing" : "There's a LOT of cash behind this door"}</small></div>
             <button class="atm-rob" data-rob="1" ${robbed ? "disabled" : ""}>${robbed ? "Already cracked" : "\u{1F529} Drill the vault (crime, 3 stars)"}</button></div>`;
+      } else if (p.kind === "surplus") {
+        body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Smoke<b>${inv.smoke}</b></span><span>Grenades<b>${inv.grenade}</b></span></div>` +
+          `<button class="gta-shop-it" data-buy="smoke:1"><kbd>1</kbd><i>\u{1F32B}\uFE0F</i><span>Smoke grenade<small>Huge gray cloud for 15 s. Cops can't see you inside it.</small></span><b>${money(50)}</b></button>` +
+          `<button class="gta-shop-it" data-buy="smoke:3"><kbd>2</kbd><i>\u{1F32B}\uFE0F</i><span>Smoke grenades \u00d73<small>Throw with G. H or tap the label to switch</small></span><b>${money(150)}</b></button>` +
+          `<button class="gta-shop-it" data-buy="nades"><kbd>3</kbd><i>\u{1F4A3}</i><span>Grenades \u00d73<small>The loud kind</small></span><b>${money(150)}</b></button>`;
       } else if (p.kind === "guns") {
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Grenades<b>${inv.grenade}</b></span></div>` +
           GUN_ORDER.map((k, i) => { const G2 = GUNS[k], own = inv[k]; return `<button class="gta-shop-it" data-buy="gun:${k}"><kbd>${i + 1}</kbd><i>${{ pistol: "\u{1F52B}", revolver: "\u{1F920}", shotgun: "\u{1F4A5}", smg: "\u26A1", rifle: "\u{1F3AF}" }[k]}</i><span>${own ? "Ammo: " : ""}${escP(G2.n)}<small>${own ? "Refill to " + G2.mag + " rounds" : { pistol: "12 rounds, quick and light", revolver: "6 heavy rounds", shotgun: "Close range, hits up to 3", smg: "40 rounds, hold FIRE", rifle: "30 rounds, long range" }[k]}</small></span><b>${money(own ? G2.ammoP : G2.price)}</b></button>`; }).join("") +
@@ -2194,7 +2335,7 @@
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "snake" ? "Your pet corn snake" : p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "snake" ? "Your pet corn snake" : p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "surplus" ? "Smoke grenades and gear" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
@@ -2248,12 +2389,18 @@
       if (id.startsWith("body:")) return bodyDo(id.slice(5));
       if (id.startsWith("mate:")) return mateDo(id.slice(5));
       if (id.startsWith("snake:")) return snakeDo(id.slice(6));
+      if (id.startsWith("smoke:")) {
+        const n = +id.slice(6), cost = n * 50;
+        if (ps.cash < cost) return shopNote("You need " + money(cost - ps.cash) + " more cash. Try an ATM.", true);
+        setCash(ps.cash - cost, "ARMY SURPLUS · Smoke grenade" + (n > 1 ? "s" : "")); inv.smoke += n; nadeSel = "smoke"; updateWeaponHUD(); renderShop(); tone([300, 420], 0.05, 0.04);
+        return shopNote((n > 1 ? "Three smoke grenades." : "One smoke grenade.") + " Throw with G.");
+      }
       if (id.startsWith("gun:") || id === "nades") {
         const k = id.slice(4), G2 = GUNS[k], cost = id === "nades" ? 150 : inv[k] ? G2.ammoP : G2.price;
         if (ps.cash < cost) return shopNote("You need " + money(cost - ps.cash) + " more cash. Try an ATM.", true);
         if (id !== "nades" && inv[k] && getAmmo(k) >= G2.mag) return shopNote("Your " + G2.n + " is already full.", true);
         setCash(ps.cash - cost, "AMMU-NATION · " + (id === "nades" ? "Grenades" : G2.n));
-        if (id === "nades") { inv.grenade += 3; updateWeaponHUD(); renderShop(); tone([300, 420], 0.05, 0.04); return shopNote("Three grenades. Throw with G."); }
+        if (id === "nades") { inv.grenade += 3; nadeSel = "grenade"; updateWeaponHUD(); renderShop(); tone([300, 420], 0.05, 0.04); return shopNote("Three grenades. Throw with G."); }
         const fresh = !inv[k]; inv[k] = true; setAmmo(k, G2.mag); if (fresh || !equipped) equip(k); else updateWeaponHUD();
         gunSound2("pistol"); renderShop(); return shopNote(fresh ? "Bought the " + G2.n + ". Swap guns with X or tap the gun name." : "Refilled the " + G2.n + ".");
       }
@@ -2473,7 +2620,7 @@
     const carHintEl = host.querySelector("#gta-carhint"), speedEl = host.querySelector("#gta-speed");
     const cops = []; let wanted = 0, wantedT = 0, health = 100, dead = false;
     const healthFill = host.querySelector("#gta-health-fill"), starsEl = host.querySelector("#gta-stars"), wastedEl = host.querySelector("#gta-wasted");
-    const inv = { revolver: false, rifle: false, grenade: 0, pistol: false, smg: false, shotgun: false };
+    const inv = { revolver: false, rifle: false, grenade: 0, pistol: false, smg: false, shotgun: false, smoke: 0 }; let nadeSel = "grenade";
     // every gun: name on the HUD, magazine size, full-auto fire delay (ms), and how big it is in the hand
     const GUNS = {
       pistol: { n: "HARBOR 9MM", mag: 12, hand: 30, price: 300, ammoP: 40 },
@@ -2765,11 +2912,15 @@
       let s = "";
       if (GUNS[equipped]) s = `<span class="wpn">${GUNS[equipped].n}</span> <span class="ammo">${getAmmo(equipped)} / ${GUNS[equipped].mag}</span>`;
       if (GUN_ORDER.filter((k) => inv[k]).length > 1) s += ` <span class="swap" title="Switch weapon (X)">\u21C4</span>`;
-      if (inv.grenade > 0) s += `${s ? " &nbsp; " : ""}<span class="wpn">GRENADE ×${inv.grenade}</span>`;
+      if (inv.smoke > 0 && inv.grenade <= 0) nadeSel = "smoke"; if (inv.grenade > 0 && inv.smoke <= 0) nadeSel = "grenade";
+      const both = inv.grenade > 0 && inv.smoke > 0;
+      if (inv.grenade > 0) s += `${s ? " &nbsp; " : ""}<span class="wpn nade${both && nadeSel === "grenade" ? " sel" : ""}">${both && nadeSel === "grenade" ? "▸ " : ""}GRENADE ×${inv.grenade}</span>`;
+      if (inv.smoke > 0) s += `${s ? " &nbsp; " : ""}<span class="wpn nade${both && nadeSel === "smoke" ? " sel" : ""}">${both && nadeSel === "smoke" ? "▸ " : ""}SMOKE ×${inv.smoke}</span>`;
       weaponEl.innerHTML = s;
     }
     function swapWeapon() { if (dead || reloading || inCar || inPlane) return; const own = GUN_ORDER.filter((k) => inv[k]); if (own.length < 2) return; equip(own[(own.indexOf(equipped) + 1) % own.length]); tone([300, 420], 0.04, 0.03); }
-    weaponEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); swapWeapon(); });
+    function swapNade() { if (inv.grenade > 0 && inv.smoke > 0) { nadeSel = nadeSel === "smoke" ? "grenade" : "smoke"; updateWeaponHUD(); flash(nadeSel === "smoke" ? "SMOKE GRENADE READY" : "GRENADE READY"); } }
+    weaponEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); if (e.target && e.target.closest && e.target.closest(".nade")) return swapNade(); swapWeapon(); });
     // -- shooting --
     function muzzle() {
       if (!heldWeapon) return;
@@ -2832,12 +2983,14 @@
     }
     // -- grenades --
     function throwGrenade() { if (dead) return;
-      if (inv.grenade <= 0 || !char || !weaponModels.grenade) return;
-      inv.grenade--; updateWeaponHUD(); oneShot("wave");
+      const smoky = (nadeSel === "smoke" && inv.smoke > 0) || (inv.grenade <= 0 && inv.smoke > 0);
+      if ((!smoky && inv.grenade <= 0) || !char || !weaponModels.grenade) return;
+      if (smoky) inv.smoke--; else inv.grenade--; updateWeaponHUD(); oneShot("wave");
       const m = normModel(weaponModels.grenade, 0.9); shadowify(m, true, false);
+      if (smoky) m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); if (o.material.color) o.material.color.setHex(0x8a9099); } });
       const fwd = new T.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
       m.position.set(player.pos.x, 3.4, player.pos.z).addScaledVector(fwd, 1.5); scene.add(m);
-      grenadesLive.push({ m, vel: fwd.clone().multiplyScalar(24).setY(13), t: 0 });
+      grenadesLive.push({ m, vel: fwd.clone().multiplyScalar(24).setY(13), t: 0, smoke: smoky });
     }
     function explode(pos) { blastJunk(pos);
       shake = Math.max(shake, 0.8);
@@ -2856,7 +3009,7 @@
     function updateEffects(dt) {
       shake = Math.max(0, shake - dt * 1.6); recoil = Math.max(0, recoil - dt * 0.4);
       for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; b.t += dt; b.ln.material.opacity = 0.9 * (1 - b.t / 0.12); if (b.t > 0.12) { scene.remove(b.ln); b.ln.geometry.dispose(); b.ln.material.dispose(); bullets.splice(i, 1); } }
-      for (let i = grenadesLive.length - 1; i >= 0; i--) { const g = grenadesLive[i]; g.vel.y -= 30 * dt; g.m.position.addScaledVector(g.vel, dt); g.m.rotation.x += dt * 9; g.t += dt; if (g.m.position.y <= 0.5 || g.t > 2) { explode(g.m.position.clone().setY(0.6)); scene.remove(g.m); grenadesLive.splice(i, 1); } }
+      for (let i = grenadesLive.length - 1; i >= 0; i--) { const g = grenadesLive[i]; g.vel.y -= 30 * dt; g.m.position.addScaledVector(g.vel, dt); g.m.rotation.x += dt * 9; g.t += dt; if (g.m.position.y <= 0.5 || g.t > 2) { if (g.smoke) popSmoke(g.m.position.x, g.m.position.z); else explode(g.m.position.clone().setY(0.6)); scene.remove(g.m); grenadesLive.splice(i, 1); } }
       for (let i = explosions.length - 1; i >= 0; i--) {
         const e = explosions[i]; e.t += dt;
         if (e.flash) { e.mesh.material.opacity = 0.95 * Math.max(0, 1 - (e.t) / 0.08); if (e.t > 0.08) { scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); explosions.splice(i, 1); } continue; }
@@ -2980,6 +3133,10 @@
       steerIn = clamp(steerIn, -1, 1);
       const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
       let fwd = v.vx * fx + v.vz * fz, lat = v.vx * rx + v.vz * rz;
+      // burnout: gas + brake (or handbrake) while nearly stopped spins the back wheels on the spot
+      const burnout = thr > 0 && (brk > 0 || hb) && Math.abs(fwd) < 5 && !v.wreck;
+      DRV.burn = burnout ? (DRV.burn || 0) + dt : 0;
+      if (burnout) { thr = 0; brk = 0; }
       const dmgK = v.hp < 35 ? 0.6 + v.hp / 35 * 0.4 : 1;
       const boosting = (keys.Shift || pedal.boost) && DRV.boost > 0.02 && thr > 0 && fwd > 2;
       const top = v.maxSpeed * dmgK * (boosting ? 1.3 : 1);
@@ -3012,6 +3169,7 @@
       lat *= Math.exp(-grip * dt);
       v.vx = fx * fwd + rx * lat; v.vz = fz * fwd + rz * lat;
       v.yaw += yawRate * dt;
+      if (burnout) v.yaw += steerIn * 1.9 * dt;          // donuts
       const [px0, pz0] = moveCar(v, dt);
       carCollisions(v, px0, pz0);
       // compatibility: v.speed is the forward speed
@@ -3027,7 +3185,7 @@
         else if (DRV.gear > 1 && sp < GEAR_TOP[DRV.gear - 2] * v.maxSpeed * 0.62) DRV.gear--;
         const lo = DRV.gear > 1 ? GEAR_TOP[DRV.gear - 2] * v.maxSpeed * 0.55 : 0, hi = GEAR_TOP[DRV.gear - 1] * v.maxSpeed;
         const r = clamp((sp - lo) / (hi - lo), 0, 1.05);
-        DRV.rpm += ((900 + r * 6100 + (thr && sp < 3 ? 1800 : 0)) - DRV.rpm) * Math.min(1, dt * 10);
+        DRV.rpm += ((900 + r * 6100 + (thr && sp < 3 ? 1800 : 0) + (burnout ? 5200 : 0)) - DRV.rpm) * Math.min(1, dt * 10);
       }
       DRV.shiftT = Math.max(0, DRV.shiftT - dt);
       // body lean: squat under power, dive under braking, roll in corners
@@ -3038,6 +3196,8 @@
       // drifting: marks, smoke and a combo that pays out
       const skidding = (DRV.slip > 4.5 && sp > 6) || (DRV.braking && sp > 14 && brk) || (hb && sp > 8);
       if (skidding) tyreMarks(v, true, dt); else tyreMarks(v, false, dt);
+      if (burnout) { wheelSmoke(v, 16 + Math.min(DRV.burn, 2) * 8, dt, 1.25); if (DRV.burn > 1.2) pdone("burnout"); shake = Math.max(shake, 0.05); if (Math.abs(steerIn) > 0.3) tyreMarks(v, true, dt); }
+      else if (skidding) wheelSmoke(v, 6 + Math.min(DRV.slip, 14) * 1.4, dt, 0.8 + Math.min(DRV.slip, 14) / 30);
       const hyp = Math.hypot(v.vx, v.vz); if (DRV.slip > 5 && hyp > 10) { DRV.drift += DRV.slip * hyp * dt * 0.5; DRV.driftIdle = 0; }
       else if (DRV.drift > 0) { DRV.driftIdle += dt; if (DRV.driftIdle > 1.1) endDrift(); }
       if (DRV.drift > 0) { driftEl.textContent = "DRIFT  " + Math.round(DRV.drift).toLocaleString("en-US"); driftEl.classList.add("on"); }
@@ -3092,7 +3252,7 @@
     const charMat = new T.MeshStandardMaterial({ color: 0x1b1a19, roughness: 1, metalness: 0 });
     function blowUp(v) {
       const inside = v === inCar;
-      v.wreck = true; explode(v.pos.clone().setY(1.5));
+      v.wreck = true; explode(v.pos.clone().setY(1.5)); addSmokeSource(v.pos.x, 2.2, v.pos.z, 30, v, 1);
        v.wreckT = 0; v.vx = v.vz = 0; v.speed = v._spd = 0; v.burnT = 0; v.warned = false;
       v._mats = []; v.g.traverse((o) => { if (o.isMesh) { v._mats.push([o, o.material]); o.material = charMat; } });
       if (v.lights) v.lights.r.visible = v.lights.b.visible = false;
@@ -3236,7 +3396,7 @@
     let flashT = 0;
     function flash(t) { actionEl.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => { if (actionEl.textContent === t) actionEl.textContent = ""; }, 1600); }
     function crashPlane(p) {
-      if (p.wreck) return; p.wreck = true; p.wreckT = 0;
+      if (p.wreck) return; p.wreck = true; p.wreckT = 0; addSmokeSource(p.pos.x, Math.max(1.5, p.pos.y), p.pos.z, 30, null, 1.5);
       explode(new T.Vector3(p.pos.x, Math.max(0.8, p.pos.y), p.pos.z)); shake = Math.max(shake, 1.2);
       p.g.visible = false;
       if (inPlane === p) {
@@ -3530,7 +3690,8 @@
     }
     function policeSees(pt) {
       const R = 46 + wanted * 10;
-      const look = (x, z) => Math.hypot(x - pt.x, z - pt.z) < R && segClear(x, z, pt.x, pt.z);
+      if (smokeClouds.length && inSmoke(pt)) return false;
+      const look = (x, z) => Math.hypot(x - pt.x, z - pt.z) < R && segClear(x, z, pt.x, pt.z) && !(smokeClouds.length && smokeBlocks(x, z, pt.x, pt.z));
       return vehicles.some((v) => v.ai && v.ai.kind === "police" && look(v.pos.x, v.pos.z)) || cops.some((c) => !c.dead && look(c.grp.position.x, c.grp.position.z));
     }
     // a crime: police nearby see it; otherwise a bystander may call it in
@@ -3624,7 +3785,7 @@
     function busted() {
       dead = true; bustT = 0; actionEl.textContent = "";
       const fine = Math.min(ps.cash, Math.max(100, Math.round(ps.cash * 0.1)));
-      setCash(ps.cash - fine, "Police fine"); inv.grenade = 0; updateWeaponHUD();
+      setCash(ps.cash - fine, "Police fine"); inv.grenade = 0; inv.smoke = 0; updateWeaponHUD();
       deathScreen("busted", "Fine: " + money(fine) + " · grenades taken");
     }
     // radar (top-left): turns with the camera; shows roads, police, the search zone and pickups
@@ -5075,6 +5236,7 @@
         if (k === "t") togglePhone();
         if (k === "m") openMap(true);
         if (k === "g" && !inPlane) throwGrenade();
+        if (k === "h") swapNade();
         if (k === " " && !inCar && !inPlane) oneShot("kick");
         if (k === "e") toggleCar();                // enter / exit vehicle
         if (hotwire && /^[123]$/.test(k)) wire(+k - 1);
@@ -5366,7 +5528,8 @@
     initMissions();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; if (home.rect) mapRects.push(home.rect); return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
-    host.__gta = { player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
+    host.__gta = { smokeLive: () => smk.live, smokeSrcN: () => smokeSrc.length, cloudsN: () => smokeClouds.length, smokeInv: () => inv.smoke, inSmoke: () => inSmoke(player.pos), giveSmoke: (n) => { inv.smoke += n; nadeSel = "smoke"; updateWeaponHUD(); }, burn: () => DRV.burn, brake: (on) => { pedal.brake = !!on; }, wanted: () => wanted, blowNear: () => { const v = vehicles.find((q) => !q.ai && q.hp != null && !q.wreck && q !== inCar); if (v) blowUp(v); return !!v; }, ventsN: () => VENTS.length, vent0: () => VENTS[0], clouds: () => smokeClouds.map((c) => ({ x: c.x, z: c.z, t: c.t })),
+      player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,
       setQuality: (q) => setQuality(q), renderer, city: () => cityPlaced, plane: () => inPlane ? { x: Math.round(inPlane.pos.x), y: +inPlane.pos.y.toFixed(1), z: Math.round(inPlane.pos.z), spd: +inPlane.speed.toFixed(1), thr: +inPlane.thr.toFixed(2), pitch: +inPlane.pitch.toFixed(2), roll: +inPlane.roll.toFixed(2), yaw: +inPlane.yaw.toFixed(2), ground: inPlane.onGround } : null, planes: () => planes.map((p) => ({ n: p.name, wreck: p.wreck, x: Math.round(p.pos.x), z: Math.round(p.pos.z) })), placePlane: (x, z, yaw) => { if (!inPlane) return; inPlane.pos.set(x, 0, z); inPlane.yaw = yaw; inPlane.speed = 0; inPlane.onGround = true; inPlane.pitch = inPlane.roll = 0; camYaw = yaw; }, nearPlane: () => { const p = nearestPlane(); return p ? p.name : null; }, props: () => props.map((p) => ({ k: p.kind, x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +p.yaw.toFixed(2), loaded: !!p.g })), shop: () => shopOpen && shopOpen.kind, mis: () => mis ? { id: mis.m.id, step: mis.step, timer: mis.timer == null ? null : Math.round(mis.timer), ring: mis.ringI, obj: objEl.textContent } : null, missions: () => MISSIONS.map((m) => ({ id: m.id, at: m.at.map(Math.round), open: misOpen(m), done: misDone(m.id) })), startMission: (id, r) => startMission(MISSIONS.find((m) => m.id === id), r), thugs: () => thugs.map((t) => ({ x: Math.round(t.grp.position.x), z: Math.round(t.grp.position.z), alive: t.alive })), misCar: () => mis && mis.car ? { x: Math.round(mis.car.pos.x), z: Math.round(mis.car.pos.z) } : null, mres: () => mresEl.hidden ? null : mresEl.textContent, give: (k) => { inv[k] = true; setAmmo(k, GUNS[k].mag); equip(k); }, gAmmo: (k) => getAmmo(k), hotwire: () => hotwire ? { i: hotwire.i, seq: hotwire.seq } : null, wire: (c) => wire(c), drinkTest: () => drinkScene(25), kid: () => kid.g ? { x: Math.round(kid.x), z: Math.round(kid.z), follow: kid.follow, vis: kid.g.visible } : null, kidDo: (a) => kidDo(a), deathT: () => +deathT.toFixed(1), pumps: () => gas.pumps.map((q) => q.state), pumpAt: (i) => [gas.pumps[i].x, gas.pumps[i].z], ignite: (i) => ignitePump(gas.pumps[i || 0], 1), stars: () => ({ n: starCount(), live: stars.filter((q) => !q.got).length, first: (stars.find((q) => !q.got) || {}).x != null ? [stars.find((q) => !q.got).x, stars.find((q) => !q.got).z] : null }), bay: () => [gas.bay.x, gas.bay.z], rush: () => rushT, carHp: () => inCar ? inCar.hp : null, setCarHp: (h) => { if (inCar) { carVel(inCar); inCar.hp = h; } }, bodyDo: (a) => bodyDo(a), carColor: () => inCar && inCar._paint, mate: () => mate.g ? { x: Math.round(mate.x), z: Math.round(mate.z), follow: mate.follow } : null, mateDo: (a) => mateDo(a), hearts: () => hearts.length, talk: () => talkTo(), chats: () => pset.chats || 0, openMap: (on, k, x, z) => { openMap(on); if (on && k) { mapView.k = k; if (x != null) { mapView.x = x; mapView.z = z; } } }, setWanted: (n) => { wanted = n; }, misOn: () => !!mis, race: () => race.on ? { cp: race.i, n: RACE_CP.length, t: +race.t.toFixed(1), count: +race.count.toFixed(1) } : { best: pset.raceBest || null }, raceCP: () => race.on && RACE_CP[race.i] ? RACE_CP[race.i] : RACE_START, weather: () => ({ kind: wthr.kind, cloud: +wthr.cloud.toFixed(2), rain: +wthr.rain.toFixed(2) }), setWeather: (k, now) => { setWeather(k); if (now) { wthr.cloud = k === "clear" ? 0 : k === "cloudy" ? 0.55 : 0.9; wthr.rain = k === "rain" ? 1 : 0; } }, clock: () => Math.round(gameMin()), setClock: (m) => { pset.clock = m; }, dayK: () => +dayK.toFixed(2), sleep: () => bedCrash(), junk: () => ({ n: junk.length, flying: junk.filter((j) => !j.rest).length, knocks: pset.knocks || 0, sprays: sprays.length, first: junk.length ? [+junk[0].p.x.toFixed(1), +junk[0].p.z.toFixed(1), junk[0].type] : null }), gas: (on) => { pedal.gas = !!on; return inCar ? +inCar.speed.toFixed(1) : null; }, junkOf: (t) => { const j = junk.find((q) => q.type === t && q.rest); return j ? [+j.p.x.toFixed(1), +j.p.z.toFixed(1)] : null; }, kickNow: () => { oneShot("kick"); return [charReady, !!actions.kick, +player.yaw.toFixed(2)]; }, junkNear: () => { let b = null, bd = 1e9; junk.forEach((j) => { const d = Math.hypot(j.p.x - player.pos.x, j.p.z - player.pos.z); if (d < bd) { bd = d; b = j; } }); return b ? [+b.p.x.toFixed(1), +b.p.z.toFixed(1), b.type, b.rest] : null; }, jets: () => planes.filter((q) => q.military || q.airliner).map((q) => ({ n: q.name, x: Math.round(q.pos.x), z: Math.round(q.pos.z), stolen: !!q.stolen })), fishing: () => ({ state: fish.state, caught: pset.fishCaught || 0, last: fish.last }), skiPos: () => sport.kind === "ski" ? [+ski.x.toFixed(1), +ski.z.toFixed(1), +ski.speed.toFixed(1)] : null, hoops: () => ({ fly: hp.fly, n: hp.n, made: hp.made, streak: hp.streak, best: pset.hoopStreak || 0, ball: hp.fly ? [+hp.p.x.toFixed(2), +hp.p.y.toFixed(2), +hp.p.z.toFixed(2)] : null }), sport: () => sport.on ? { kind: sport.kind, hole: golf.hole, strokes: golf.strokes, total: golf.total, ball: sport.kind === "golf" ? [+golf.bx.toFixed(2), +golf.bz.toFixed(2)] : [+fg.p.x.toFixed(1), +fg.p.y.toFixed(1), +fg.p.z.toFixed(1)], moving: sport.kind === "golf" ? Math.hypot(golf.vx, golf.vz) > 0.01 : fg.fly, stage: sport.stage, aim: +sport.aim.toFixed(2), kicks: fg.n, made: fg.made } : null, startGolf: () => startGolf(), startKicks: () => startKicks(), sportAct: () => sportAct(), sportAim: (a) => { sport.aim = a; }, sportPower: (p) => { sport.stage = 1; sport.pw = p; sport.pwT = 0; sportAct(true); }, cupOf: () => { const H = HOLES[golf.hole]; return [G0[0] + H.cup[0], G0[1] + H.cup[1]]; }, arcade: () => ({ open: arc.open, score: arc.score, over: arc.over, best: pset.hiscore || 0 }), openArcade: () => openArcade(), arcJump: () => arcKey(" "), snakeDo: (a) => snakeDo(a), dent: () => +blanket.d.toFixed(2), books: () => ({ all: ALLBOOKS.length, home: HOMEBOOKS.length, open: bookUI.open, view: bookUI.view, page: bookUI.page }), openBooks: (s) => openBooks(s || "library"), turn: (id) => turnPage(id), world: () => ({ palms: worldInfo.palms, models: Object.keys(worldInfo.loaded) }), movie: () => movieNight(), ferris: () => ferrisRide(), metro: (i) => metroRide(props.filter((q) => q.kind === "metro")[i || 0]), wasted: () => wasted(), done: () => Object.keys(pset.done || {}), look: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, drinkFrac: () => drink ? +drink.frac.toFixed(2) : null, openProp: (kind) => { const p = props.find((q) => q.kind === kind); if (p) openShop(p); return !!p; }, propAt: (kind) => { const p = props.find((q) => q.kind === kind); return p ? [+(p.x + Math.sin(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1), +(p.z + Math.cos(p.yaw) * (P_OFF[kind] || 2.6)).toFixed(1)] : null; }, carList: () => vehicles.filter((v) => !v.wreck).slice(0, 40).map((v) => [Math.round(v.pos.x), Math.round(v.pos.z), v.name]), planePos: (x, y, z) => { if (inPlane) { inPlane.pos.set(x, y, z); inPlane.onGround = y < 0.5; if (y > 1) { inPlane.speed = 40; inPlane.thr = 0.8; inPlane.pitch = 0; } } }, killThugs: () => thugs.forEach(killThug), scene: () => cine.active && cine.mode === "scene" ? cine.scene.id : null, line: () => lineEl.textContent, playScene: (id) => playScene(id, true), seen: () => Object.keys(pset.scenes || {}), loot: () => loot.map((l) => ({ x: Math.round(l.x), z: Math.round(l.z), v: l.v, live: l.live })), safe: () => pset.safe || 0, inside: () => home.inside, safeStack: () => home.safeCash.length, os: () => osOpen ? (osApp || "desktop") : null, openOS: () => openOS(null), osApp: (id) => osOpenApp(id), swap: () => swapWeapon(), rAmmo: () => rAmmo, savings: () => pset.savings || 0, anim: () => Object.keys(actions).find((k) => actions[k] === current), nearProp: () => { const p = nearProp(); return p && p.kind; }, wp: () => wp ? { x: Math.round(wp.x), z: Math.round(wp.z), t: wp.timer, label: wp.label } : null, courier: () => courier, cash: () => ps.cash,
