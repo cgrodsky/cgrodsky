@@ -545,15 +545,15 @@
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
-      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" }, dance: { name: "dance floor", icon: "\u{1FAA9}", hint: "Dance with Riley" }, bowl: { name: "lane 2", icon: "\u{1F3B3}", hint: "Bowl a game ($10)" }, bowldoor: { name: "STRIKE BAY", icon: "\u{1F3B3}", hint: "Go inside" }, bowlexit: { name: "exit", icon: "\u{1F6AA}", hint: "Go outside" },
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" }, dance: { name: "dance floor", icon: "\u{1FAA9}", hint: "Dance with Riley" }, bowl: { name: "lane 2", icon: "\u{1F3B3}", hint: "Bowl a game ($10)" }, bowldoor: { name: "STRIKE BAY", icon: "\u{1F3B3}", hint: "Go inside" }, bowlexit: { name: "exit", icon: "\u{1F6AA}", hint: "Go outside" }, snack: { name: "Snack Bar", icon: "\u{1F369}" },
       kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, fish: { name: "Fishing spot", icon: "\u{1F3A3}", hint: "Go fishing" }, jetski: { name: "Jet ski rental", icon: "\u{1F6A4}", hint: "Rent a jet ski ($20)" }, hoops: { name: "Beach court", icon: "\u{1F3C0}", hint: "Shoot hoops (free)" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, dance: 0.01, bowl: 0.01, bowldoor: 1.6, bowlexit: 1.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, dance: 6.5, bowl: 3.2, bowldoor: 3.4, bowlexit: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus", "dance", "bowl", "bowldoor", "bowlexit"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, dance: 0.01, bowl: 0.01, bowldoor: 1.6, bowlexit: 1.6, snack: 1.7, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, dance: 6.5, bowl: 3.2, bowldoor: 3.4, bowlexit: 3.4, snack: 3.6, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus", "dance", "bowl", "bowldoor", "bowlexit", "snack"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
@@ -780,7 +780,7 @@
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
     const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["golf", "Finish a round of mini golf"], ["football", "Make 3 field goals at the stadium"], ["jet", "Steal a fighter jet from the Air Guard base"], ["hijack", "Take the big airliner for a flight"], ["knock", "Send 25 things flying (cones, bins, hydrants...)"], ["fish", "Catch 3 fish off the pier"], ["race", "Win a medal in the street race"], ["hoops", "Make 3 baskets in a row at the beach court"], ["ski", "Ride a jet ski on the ocean"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
-      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"], ["burnout", "Do a burnout (gas + brake)"], ["smoke", "Throw a smoke grenade"], ["dance", "Dance with Riley at PULSE"], ["bowl", "Bowl a strike at STRIKE BAY"]];
+      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"], ["burnout", "Do a burnout (gas + brake)"], ["smoke", "Throw a smoke grenade"], ["dance", "Dance with Riley at PULSE"], ["bowl", "Bowl a strike at STRIKE BAY"], ["cider", "Pop a bottle of sparkling cider"]];
     function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
     let voices = [];
@@ -2425,6 +2425,7 @@
         const e = new T.Mesh(new T.PlaneGeometry(1.6, 0.5), glowMat(0x22c55e, 1.6, { map: signTex("EXIT", "#14532d", "#bbf7d0", 192, 60) })); e.position.set(-W / 2 + 0.13, 4.2, 0); e.rotation.y = Math.PI / 2; g.add(e); }
       addProp("bowldoor", minX - 0.5, cz, -Math.PI / 2); addProp("bowlexit", minX + 0.4, cz, Math.PI / 2);
       { const [x, z] = bwL(-1.2, 0); addProp("bowl", x, z, 0); }
+      buildSnackBar(55, maxZ - 1.0);
       // pins and a ball for lane 2, plus full racks on the other lanes
       const pg = pinGeo(), pm = new T.MeshLambertMaterial({ color: 0xf8fafc }), stripe = new T.MeshLambertMaterial({ color: 0xdc2626 });
       const rack = []; for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) rack.push([BW_U0 + r * 0.19, (k - r / 2) * 0.24]);
@@ -2448,6 +2449,25 @@
         m.traverse((o) => { if (!o.isMesh) return; if (/^Bowling_pin/.test(o.name)) o.visible = false; o.updateWorldMatrix(true, false); const bb = new T.Box3().setFromObject(o); if (bb.min.y > 3.2 * BWL.S) bw.ceil.push(o); });
         scene.add(m); bw.model = m;
       }).catch((e) => console.warn("[GTA] bowling", e));
+    }
+    // the snack bar along the back wall: espresso machine, juice dispenser, donuts, apples and cider
+    const foodModels = {};
+    function buildSnackBar(x, z) {
+      const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
+      wbox(g, 7, 1.1, 1.2, 0, 0.55, 0, 0x7c2d12); wbox(g, 7.2, 0.08, 1.3, 0, 1.14, 0, 0xe7e5e4, { rough: 0.3 });
+      wbox(g, 7, 2.6, 0.3, 0, 2.2, 0.75, 0x44403c); [1.55, 2.3].forEach((y) => wbox(g, 6.6, 0.06, 0.4, 0, y, 0.7, 0xd6d3d1));
+      { const sg = new T.Mesh(new T.PlaneGeometry(5, 0.8), glowMat(0xffffff, 1.4, { map: signTex("SNACK BAR", "#7c2d12", "#fde68a", 512, 90) })); sg.position.set(0, 3.9, 0.6); sg.rotation.y = Math.PI; g.add(sg); }
+      wsolid(x, z, 3.6, 0.7, 1.2);
+      const put = (m, px, py, pz, ry) => { m.position.set(px, py, pz); if (ry) m.rotation.y = ry; g.add(m); shadowify(m, true, false); return m; };
+      // normModel centres a model; this sets it down on a surface at height y
+      const stand = (src, len, px, y, pz, ry) => { const m = normModel(src, len), box = new T.Box3().setFromObject(m); return put(m, px, y - box.min.y, pz, ry); };
+      loadGLB("assets/models/gta/world/espresso.glb").then((o) => { foodModels.espresso = o; stand(o, 2.3, -2.1, 1.18, 0.05, Math.PI); }).catch((e) => console.warn("[GTA] espresso", e));
+      loadGLB("assets/models/gta/world/donut.glb").then((o) => { foodModels.donut = o; const tray = wbox(g, 1.9, 0.06, 0.9, 0.6, 1.21, -0.05, 0xfef3c7);
+        for (let i = 0; i < 6; i++) stand(o, 0.46, 0.6 - 0.62 + (i % 3) * 0.62, 1.24, -0.05 - 0.22 + Math.floor(i / 3) * 0.44, i * 0.7); }).catch((e) => console.warn("[GTA] donut", e));
+      loadGLB("assets/models/gta/world/apple.glb").then((o) => { foodModels.apple = o; const bowl = new T.Mesh(new T.CylinderGeometry(0.55, 0.35, 0.22, 16, 1, true), new T.MeshLambertMaterial({ color: 0x1e40af, side: T.DoubleSide })); put(bowl, 2.5, 1.29, -0.05);
+        for (let i = 0; i < 5; i++) stand(o, 0.34, 2.5 + Math.cos(i * 1.26) * 0.22, 1.2 + (i === 4 ? 0.2 : 0), -0.05 + Math.sin(i * 1.26) * 0.22, i); }).catch((e) => console.warn("[GTA] apple", e));
+      loadGLB("assets/models/gta/world/cider.glb").then((o) => { foodModels.cider = o; for (let i = 0; i < 4; i++) stand(o, 0.95, -2.4 + i * 0.5, 1.58, 0.68, i * 0.4); for (let i = 0; i < 3; i++) stand(o, 0.95, 1.6 + i * 0.5, 2.33, 0.68, i); }).catch((e) => console.warn("[GTA] cider", e));
+      addProp("snack", x, z, Math.PI);
     }
     function resetRack(all) {
       bw.rack.forEach(([u, v], i) => { const p = bw.pins[i]; if (all || !p.down) { p.u = u; p.v = v; p.vu = p.vv = 0; p.down = false; p.tilt = 0; p.dir = 0; p.gone = false; p.g.visible = true; } else { p.gone = true; p.g.visible = false; } placePin(p); });
@@ -2583,6 +2603,13 @@
       { id: "lotto", n: "Scratch card", d: "Win up to $500", p: 5, i: "\u{1F3AB}" },
       { id: "console", n: "GameBox console", d: "Delivered to your safe house TV", p: 250, i: "\u{1F3AE}" },
     ];
+    const SNACK = [
+      { id: "donut", n: "Glazed donut", d: "+15 health", p: 3, hp: 15, i: "\u{1F369}" },
+      { id: "apple", n: "Crisp apple", d: "+10 health", p: 2, hp: 10, i: "\u{1F34E}" },
+      { id: "juice", n: "Fresh orange juice", d: "+12 health", p: 3, hp: 12, i: "\u{1F9C3}" },
+      { id: "espresso", n: "Espresso", d: "+8 health \u00b7 wide awake", p: 4, hp: 8, i: "\u2615" },
+      { id: "cider", n: "Harbor Springs sparkling cider", d: "+25 health \u00b7 pop the cork!", p: 6, hp: 25, i: "\u{1F37E}" },
+    ];
     const FIZZ = [
       { id: "mega", n: "Mega FIZZ (sugar rush!)", d: "Run super fast for 25 seconds", p: 10, hp: 5, i: "\u26A1" },
       { id: "classic", n: "FIZZ Classic", d: "+8 health", p: 2, hp: 8, i: "\u{1F964}" },
@@ -2655,11 +2682,11 @@
           GUN_ORDER.map((k, i) => { const G2 = GUNS[k], own = inv[k]; return `<button class="gta-shop-it" data-buy="gun:${k}"><kbd>${i + 1}</kbd><i>${{ pistol: "\u{1F52B}", revolver: "\u{1F920}", shotgun: "\u{1F4A5}", smg: "\u26A1", rifle: "\u{1F3AF}" }[k]}</i><span>${own ? "Ammo: " : ""}${escP(G2.n)}<small>${own ? "Refill to " + G2.mag + " rounds" : { pistol: "12 rounds, quick and light", revolver: "6 heavy rounds", shotgun: "Close range, hits up to 3", smg: "40 rounds, hold FIRE", rifle: "30 rounds, long range" }[k]}</small></span><b>${money(own ? G2.ammoP : G2.price)}</b></button>`; }).join("") +
           `<button class="gta-shop-it" data-buy="nades"><kbd>6</kbd><i>\u{1F4A3}</i><span>Grenades \u00d73<small>Throw with G or GRENADE</small></span><b>${money(150)}</b></button>`;
       } else {
-        const list = p.kind === "vend" ? FIZZ : MART;
+        const list = p.kind === "vend" ? FIZZ : p.kind === "snack" ? SNACK : MART;
         body = `<div class="gta-shop-bal one"><span>Cash<b>${money(ps.cash)}</b></span><span>Health<b>${Math.round(health)}</b></span></div>` +
           list.map((it, i) => `<button class="gta-shop-it" data-buy="${it.id}"><kbd>${i + 1}</kbd><i>${it.i}</i><span>${escP(it.n)}<small>${escP(it.d)}</small></span><b>${money(it.p)}</b></button>`).join("");
       }
-      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "snake" ? "Your pet corn snake" : p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "guns" ? "Guns and ammo" : p.kind === "surplus" ? "Smoke grenades and gear" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
+      shopCard.innerHTML = `<div class="gta-shop-top"><i>${def.icon}</i><span>${p.kind === "safe" || p.kind === "bed" ? "Your " + def.name : def.name}<small>${p.kind === "snake" ? "Your pet corn snake" : p.kind === "partner" ? "Your partner" : p.kind === "body" ? "Repairs and fresh paint" : p.kind === "kid" ? "Your kid" : p.kind === "todo" ? "Things to do in Harbor County" : p.kind === "vault" ? "Coastline Bank" : p.kind === "atm" ? "Coastline Bank" : p.kind === "vend" ? "Ice-cold soda" : p.kind === "snack" ? "Donuts, drinks and apples" : p.kind === "guns" ? "Guns and ammo" : p.kind === "surplus" ? "Smoke grenades and gear" : p.kind === "safe" || p.kind === "bed" ? "12 Palm Court" : "Open 24 hours"}</small></span><button class="gta-shop-x" data-shop="close" aria-label="Close">\u2715</button></div>${body}<div class="gta-shop-note"></div><div class="gta-shop-hint">Number keys to choose · E or Esc to leave</div>`;
       shopCard.querySelector("[data-shop=close]").onclick = () => closeShop();
       shopCard.querySelectorAll("[data-atm]").forEach((b) => b.onclick = () => atmMove(b.dataset.atm, b.dataset.amt));
       shopCard.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => buyItem(b.dataset.buy));
@@ -2732,10 +2759,11 @@
         if (wanted) return shopNote("You can't sleep with the police after you.", true);
         pset.homeSpawn = 1; saveP(); closeShop(); bedCrash(); return;
       }
-      const it = (shopOpen.kind === "vend" ? FIZZ : MART).find((x) => x.id === id); if (!it) return;
+      const it = (shopOpen.kind === "vend" ? FIZZ : shopOpen.kind === "snack" ? SNACK : MART).find((x) => x.id === id); if (!it) return;
       if (ps.cash < it.p) return shopNote("You need " + money(it.p - ps.cash) + " more cash. Try an ATM.", true);
-      setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : "Corner Mart · ") + it.n);
+      setCash(ps.cash - it.p, (shopOpen.kind === "vend" ? "FIZZ machine · " : shopOpen.kind === "snack" ? "STRIKE BAY snack bar · " : "Corner Mart · ") + it.n);
       if (it.id === "glass") { closeShop(); pdone("fizz"); drinkScene(it.hp); return; }
+      if (it.id === "cider") { closeShop(); pdone("cider"); drinkScene(it.hp, "cider"); return; }
       if (it.id === "mega") { closeShop(); sugarRush(); return; }
       if (it.id === "console") { if (pset.console) { setCash(ps.cash + it.p, "Refund"); return shopNote("You already have a GameBox at home!", true); } pset.console = 1; saveP(); showConsole(); tone([523, 659, 784], 0.07, 0.04); renderShop(); return shopNote("GameBox delivered to your safe house! Play it at the TV."); }
       let note = "";
@@ -4729,7 +4757,7 @@
       } catch (_) {}
     }
     function gulp() { tone([150, 110], 0.07, 0.05); }
-    function drinkScene(hp) {
+    function drinkScene(hp, kind) {
       if (cine.active || inCar || inPlane) { setHealth(health + hp); return; }
       renderer.localClippingEnabled = true;
       const g = new T.Group(); let fwd = null, side = null;
@@ -4749,9 +4777,13 @@
       const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64; const x = cv.getContext("2d"); x.fillStyle = "#dc2626"; x.fillRect(0, 0, 256, 64); x.fillStyle = "#fff"; x.font = "800 40px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("FIZZ", 64, 34); x.fillText("FIZZ", 192, 34);
       const lt = new T.CanvasTexture(cv); const label = new T.Mesh(new T.CylinderGeometry(0.193, 0.193, 0.16, 32, 1, true), new T.MeshStandardMaterial({ map: lt, roughness: 0.5 })); label.position.y = 0.26;
       const cap = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.05, 18), new T.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.8, roughness: 0.3 })); cap.position.y = 0.915;
-      [glass, liquid, label, cap].forEach((m) => g.add(m));
+      const cider = kind === "cider" && foodModels.cider; let shell = glass;
+      if (cider) {   // the sparkling cider bottle: the uploaded model, a cork that pops, foam instead of a visible liquid
+        const m = normModel(foodModels.cider, 0.9), bx = new T.Box3().setFromObject(m); m.position.y -= bx.min.y; shell = m; g.add(m);
+        cap.geometry = new T.CylinderGeometry(0.055, 0.05, 0.1, 12); cap.material = new T.MeshStandardMaterial({ color: 0xb8864e, roughness: 0.9 }); cap.position.y = 0.93; g.add(cap);
+      } else [glass, liquid, label, cap].forEach((m) => g.add(m));
       g.scale.setScalar(2.2); g.position.copy(player.pos).addScaledVector(fwd, 1.4); g.position.y = 1.6; scene.add(g);
-      drink = { g, glass, liquid, plane, cap, hp, fwd, side, frac: 0.8, popped: false, capV: new T.Vector3(), bubbles: [], slosh: 0, sloshV: 0, lastTilt: 0, gulpT: 0 };
+      drink = { g, glass: shell, liquid, plane, cap, hp, cider: !!cider, fwd, side, frac: 0.8, popped: false, capV: new T.Vector3(), bubbles: [], slosh: 0, sloshV: 0, lastTilt: 0, gulpT: 0 };
       startCine("drink", 6); titleEl.textContent = ""; subEl.textContent = "";
     }
     function updateDrink(dt) {
@@ -5854,7 +5886,8 @@
     initMissions();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; if (home.rect) mapRects.push(home.rect); return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
-    host.__gta = { bowlSim: (off, p) => { const save = bw.b; resetRack(true); bw.b = { u: 0, v: off, vu: 6.5 + p * 5.5, vv: 0, hook: (p - 0.72) * 0.7, gutter: false }; for (let i = 0; i < 900; i++) { if (bw.b.u > 99) bw.b.u = 99; bowlStep(0.01); if (bw.b.u > BW_U0 + 1.3) bw.b.u = 99; } const n = bw.pins.filter((q) => q.down).length; resetRack(true); bw.b = save; return n; },
+    host.__gta = { food: () => Object.keys(foodModels), drinkOn: () => !!drink && drink.cider,
+      bowlSim: (off, p) => { const save = bw.b; resetRack(true); bw.b = { u: 0, v: off, vu: 6.5 + p * 5.5, vv: 0, hook: (p - 0.72) * 0.7, gutter: false }; for (let i = 0; i < 900; i++) { if (bw.b.u > 99) bw.b.u = 99; bowlStep(0.01); if (bw.b.u > BW_U0 + 1.3) bw.b.u = 99; } const n = bw.pins.filter((q) => q.down).length; resetRack(true); bw.b = save; return n; },
       bowl: () => ({ on: sport.on && sport.kind === "bowl", frame: bw.frame, roll: bw.roll, total: bw.total, fly: bw.fly, settle: bw.settle, over: !!bw.over, down: bw.pins.filter((p) => p.down).length, model: !!bw.model, frames: bw.frames }), bowlDoorPos: () => { const b = BWL.box; return [b.minX, (b.minZ + b.maxZ) / 2]; },
       dance: () => ({ on: dnc.on, hits: dnc.hits, score: dnc.score, next: (dnc.cues.find((c) => !c.res) || {}).m, nb: (dnc.cues.find((c) => !c.res) || {}).b, beat: clubBeat(), endT: dnc.endT }), danceHit, clubPos: () => [CLUB.x, CLUB.z], clubVol: () => club.gain ? club.gain.gain.value : 0, floorReady: () => !!club.mixer,
       smokeLive: () => smk.live, smokeSrcN: () => smokeSrc.length, cloudsN: () => smokeClouds.length, smokeInv: () => inv.smoke, inSmoke: () => inSmoke(player.pos), giveSmoke: (n) => { inv.smoke += n; nadeSel = "smoke"; updateWeaponHUD(); }, burn: () => DRV.burn, brake: (on) => { pedal.brake = !!on; }, wanted: () => wanted, blowNear: () => { const v = vehicles.find((q) => !q.ai && q.hp != null && !q.wreck && q !== inCar); if (v) blowUp(v); return !!v; }, ventsN: () => VENTS.length, vent0: () => VENTS[0], clouds: () => smokeClouds.map((c) => ({ x: c.x, z: c.z, t: c.t })),

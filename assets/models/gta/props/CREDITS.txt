@@ -65,3 +65,18 @@ cash.glb
   "Low poly stadium/sports arena seats" (https://sketchfab.com/3d-models/low-poly-stadiumsports-arena-seats-6bbe4c85d2a4489dbe5918831be5d886) by anDDDres (https://sketchfab.com/anDDDres)
   Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
   Changes: one seat style kept, textures resized.
+../world/espresso.glb
+  "Espresso Machine & Juice_Dispenser Low Poly" (https://skfb.ly/pRyRZ) by Renend Studio
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized.
+../world/cider.glb
+  "Sparkling Wine Bottle – Gold Foil" (https://skfb.ly/pRvq8) by Trace of Humanity
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: label repainted as a made-up "Harbor Springs" sparkling apple cider, simplified, textures resized.
+../world/donut.glb
+  "Low Poly Donut" (https://skfb.ly/pRvqz) by rosytoonz
+  Licensed under Creative Commons Attribution-NonCommercial 4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+  Changes: textures resized.
+../world/apple.glb
+  "Low poly apple (PS1 / PSX / old graphics)" (https://sketchfab.com/3d-models/low-poly-apple-ps1-psx-old-graphics-3e9ab93364544c43bdb2a783682a011a) by paraitum (https://sketchfab.com/paraitum)
+  Sketchfab Standard license. Changes: textures resized.
