@@ -545,15 +545,15 @@
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
-      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" },
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" }, dance: { name: "dance floor", icon: "\u{1FAA9}", hint: "Dance with Riley" },
       kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, fish: { name: "Fishing spot", icon: "\u{1F3A3}", hint: "Go fishing" }, jetski: { name: "Jet ski rental", icon: "\u{1F6A4}", hint: "Rent a jet ski ($20)" }, hoops: { name: "Beach court", icon: "\u{1F3C0}", hint: "Shoot hoops (free)" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, dance: 0.01, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, dance: 6.5, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus", "dance"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
@@ -780,7 +780,7 @@
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
     const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["golf", "Finish a round of mini golf"], ["football", "Make 3 field goals at the stadium"], ["jet", "Steal a fighter jet from the Air Guard base"], ["hijack", "Take the big airliner for a flight"], ["knock", "Send 25 things flying (cones, bins, hydrants...)"], ["fish", "Catch 3 fish off the pier"], ["race", "Win a medal in the street race"], ["hoops", "Make 3 baskets in a row at the beach court"], ["ski", "Ride a jet ski on the ocean"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
-      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"]];
+      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"], ["burnout", "Do a burnout (gas + brake)"], ["smoke", "Throw a smoke grenade"], ["dance", "Dance with Riley at PULSE"]];
     function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
     let voices = [];
@@ -877,7 +877,7 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildLamps(); buildVents(); buildRace(); buildHoops(); buildHeadlights(); buildGas(); placeGold();
+      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildLamps(); buildVents(); buildClub(); buildRace(); buildHoops(); buildHeadlights(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
@@ -1194,6 +1194,14 @@
     }
     function updateMate(dt) {
       if (!mate.g) return; const g = mate.g, inScene = cine.active && cine.mode === "scene" && cine.scene && cine.scene.id === "riley";
+      if (sport.on && sport.kind === "dance") {
+        const b = clubBeat() * Math.PI, u = g.userData, mv = dnc.mv, k = mv >= 0 ? Math.sin(Math.min(1, dnc.mvT / 0.9) * Math.PI) : 0;
+        g.visible = true; g.position.set(mate.x, Math.abs(Math.sin(b)) * 0.14, mate.z); g.rotation.x = 0;
+        g.rotation.y = mate.yaw + (mv === 0 ? 1 : mv === 1 ? -1 : 0) * Math.min(1, dnc.mvT / 0.5) * Math.PI * 2;
+        u.armL.rotation.x = mv === 2 ? -2.9 * k - 0.2 : -0.9 + Math.sin(b) * 0.7; u.armR.rotation.x = mv === 2 ? -2.9 * k - 0.2 : -0.9 - Math.sin(b) * 0.7;
+        u.legL.rotation.x = mv === 3 ? -1.1 * k : Math.max(0, Math.sin(b)) * 0.35; u.legR.rotation.x = Math.max(0, -Math.sin(b)) * 0.35; u.head.rotation.x = Math.sin(b * 2) * 0.12;
+        mate.prop.x = mate.prop.z = 9999; return;
+      }
       let spd = 0;
       if (cine.active && cine.mode === "kiss") { spd = 0; }
       else if (mate.follow) {
@@ -1542,6 +1550,7 @@
     }
     function sportInfo(t) { if (sport.el) sport.el.querySelector(".sp-info").innerHTML = t; }
     function sportKey(k, down) {
+      if (sport.kind === "dance") return danceKey(k, down);
       if (sport.kind === "ski") { if (k === "Escape" || (k === "e" && down)) { if (down) endSport(true); return true; } return k === " " || k === "f" || k === "g" || k === "t" || k === "x"; }
       if (k === "a" || k === "ArrowLeft") { sport.aimDir = down ? -1 : (sport.aimDir === -1 ? 0 : sport.aimDir); return true; }
       if (k === "d" || k === "ArrowRight") { sport.aimDir = down ? 1 : (sport.aimDir === 1 ? 0 : sport.aimDir); return true; }
@@ -1553,6 +1562,7 @@
     function sportAct(force) {
       if (!sport.on || sport.wait > 0) return;
       if (sport.kind === "fish") return fishAct();
+      if (sport.kind === "dance") return;
       if (sport.kind === "ski") return;
       if (sport.kind === "golf" && Math.hypot(golf.vx, golf.vz) > 0.01) return;
       if (sport.kind === "kick" && fg.fly) return;
@@ -1563,19 +1573,21 @@
     }
     const meterVal = () => { const u = (sport.pwT * 0.9) % 2; return u < 1 ? u : 2 - u; };
     function startSport(kind) {
-      if (inCar || cine.active || sport.on) return false; const fee = kind === "fish" || kind === "hoops" ? 0 : kind === "ski" ? 20 : 10; if (ps.cash < fee) { flash("It costs " + money(fee)); return false; }
+      if (inCar || cine.active || sport.on) return false; const fee = kind === "fish" || kind === "hoops" || kind === "dance" ? 0 : kind === "ski" ? 20 : 10; if (ps.cash < fee) { flash("It costs " + money(fee)); return false; }
       if (fee) setCash(ps.cash - fee, kind === "golf" ? "Putt Palace" : kind === "ski" ? "Jet ski rental" : "Stadium field goals"); sport.on = true; sport.kind = kind; sport.stage = 0; sport.aimDir = 0; sport.wait = 0; sportHUD(true, kind === "golf" ? "PUTT" : kind === "fish" ? "CAST" : kind === "ski" ? "GAS" : kind === "hoops" ? "SHOOT" : "KICK"); sport.el.classList.toggle("ski", kind === "ski"); sport.el.classList.toggle("fish", kind === "fish"); sport.el.querySelector(".sp-keys").textContent = kind === "ski" ? "Hold GAS (or W) to go \u00b7 \u25C0 \u25B6 or A / D to steer" : kind === "fish" ? "CAST, wait for the bobber to dip, then REEL fast (Space works too)" : "\u25C0 \u25B6 or A / D to aim \u00b7 tap the big button (or Space) to start the power meter, then again to hit"; try { dom.focus({ preventScroll: true }); } catch (_) {} return true;
     }
     function endSport(quit) {
       if (!sport.on) return; const k = sport.kind; sport.on = false; sport.kind = null; sportHUD(false);
       golf.ball.visible = false; golf.line.visible = false; golf.putter.visible = false; if (fg.ball) { fg.ball.visible = false; fg.tee.visible = false; } golf.line.material.color.set(0xffffff);
-      if (quit) flash(k === "golf" ? "Left the mini golf course" : "Left the field");
+      if (quit) flash(k === "golf" ? "Left the mini golf course" : k === "dance" ? "Left the dance floor" : "Left the field");
+      if (k === "dance") endDance();
       if (k === "ski") { ski.g.visible = true; ski.g.position.set(BEACH.rentX, 0, BEACH.sea + 3); ski.g.rotation.set(0, 0, 0); player.pos.set(BEACH.rentX, 0, BEACH.sea - 3); if (char) char.visible = true; }
       if (k === "hoops") { hp.ball.visible = false; player.pos.set(HOOP.x - 9, 0, HOOP.z + 3); }
       if (k === "fish") { fish.bob.visible = false; fish.line.visible = false; fish.rod.visible = false; }
       if (k === "kick") player.pos.set(ST0[0] - 15, 0, ST0[1] + 4); if (k === "golf") player.pos.set(G0[0] - 13.5, 0, G0[1] + 11);
     }
     function sportCamera(dt) {
+      if (sport.kind === "dance") return danceCamera(dt);
       const dx = Math.sin(sport.aim), dz = Math.cos(sport.aim);
       let bx, by, bz, back = 5.2, up = 2.6;
       if (sport.kind === "ski") { const sx = ski.x, sz = ski.z, fy = Math.sin(ski.yaw), fz2 = Math.cos(ski.yaw); camera.position.lerp(new T.Vector3(sx - fy * 7, 3.2, sz - fz2 * 7), clamp(dt * 4, 0, 1)); camera.lookAt(sx + fy * 6, 0.8, sz + fz2 * 6); return; }
@@ -1594,7 +1606,7 @@
       if (sport.stage === 1) sport.pwT += dt;
       const mv = sport.stage === 1 ? meterVal() : 0; sport.el.querySelector(".sp-meter i").style.width = Math.round(mv * 100) + "%";
       if (sport.wait > 0) { sport.wait -= dt; if (sport.wait <= 0 && sport.next) { const f = sport.next; sport.next = null; f(); } }
-      if (sport.kind === "golf") updateGolf(dt); else if (sport.kind === "fish") updateFish(dt); else if (sport.kind === "ski") updateSki(dt); else if (sport.kind === "hoops") updateHoops(dt); else updateKicks(dt);
+      if (sport.kind === "golf") updateGolf(dt); else if (sport.kind === "fish") updateFish(dt); else if (sport.kind === "ski") updateSki(dt); else if (sport.kind === "hoops") updateHoops(dt); else if (sport.kind === "dance") updateDance(dt); else updateKicks(dt);
     }
     const simNow = () => performance.now() / 1000;
     // ---- golf
@@ -1885,7 +1897,7 @@
         shadowify(g); props.push({ kind: "fish", x: px, z: BEACH.pierEnd - 0.2, yaw: Math.PI }); }
       // umbrellas, towels and a lifeguard tower
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899, 0xf97316];
-      for (let i = 0; i < 12; i++) { const x = -130 + i * 21 + Math.sin(i * 7) * 4, z = 160 + (i % 3) * 5; if (Math.abs(x - BEACH.pierX) < 5 || Math.abs(x - BEACH.rentX) < 6 || x > 112) continue; const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
+      for (let i = 0; i < 12; i++) { const x = -130 + i * 21 + Math.sin(i * 7) * 4, z = 160 + (i % 3) * 5; if (Math.abs(x - BEACH.pierX) < 5 || Math.abs(x - BEACH.rentX) < 6 || x > 112 || x < -101) continue; const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
         wbox(g, 0.1, 2.6, 0.1, 0, 1.3, 0, 0xf5f5f4); const top = new T.Mesh(new T.ConeGeometry(1.6, 0.7, 12), new T.MeshLambertMaterial({ color: cols[i % cols.length] })); top.position.y = 2.7; g.add(top);
         const tw = new T.Mesh(new T.PlaneGeometry(1, 2.2), new T.MeshLambertMaterial({ color: cols[(i + 2) % cols.length] })); tw.rotation.x = -Math.PI / 2; tw.rotation.z = i; tw.position.set(1.4, 0.05, 0.5); g.add(tw); shadowify(g, true, false); }
       { const g = new T.Group(); g.position.set(-70, 0, 166); scene.add(g); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => wbox(g, 0.2, 3, 0.2, a, 1.5, b, 0xf5f5f4)); wbox(g, 2.6, 1.6, 2.6, 0, 3.8, 0, 0xdc2626); wbox(g, 3, 0.2, 3, 0, 4.7, 0, 0xfef3c7); shadowify(g); buildings.push({ x: -70, z: 166, hw: 1.4, hd: 1.4, h: 5 }); }
@@ -2209,9 +2221,163 @@
         emitSmoke(x, 0.6, z, -fx * (2 + Math.random() * 2) + rx * sd * 1.2 + (Math.random() - 0.5), 0.8 + Math.random(), -fz * (2 + Math.random() * 2) + rz * sd * 1.2 + (Math.random() - 0.5),
           1.6 * big, (6 + Math.random() * 3) * big, 2.6 + Math.random(), 0.95, 0.95, 0.96, 0.5, 0.35, 0.9, 1); }
     }
+
+    // ---- PULSE: a beach club with a neon dance floor, a light show, a fog machine and music ----
+    const CLUB = { x: -120, z: 163, W: 30, D: 20, H: 9 };
+    const club = { g: null, inner: null, cones: [], ball: null, mixer: null, gain: null, noise: null, nextT: 0, step: 0, strips: [], tt: [], fogCol: [0.85, 0.8, 1], near: false };
+    function buildClub() {
+      const { x: cx, z: cz, W, D, H } = CLUB, g = new T.Group(); g.position.set(cx, 0, cz); scene.add(g); club.g = g;
+      wground(cx, cz, W, D, 0x120d1c).position.y = 0.06;
+      const C = 0x1c1830;
+      wbox(g, W, H, 0.6, 0, H / 2, D / 2, C); wbox(g, 0.6, H, D, -W / 2, H / 2, 0, C); wbox(g, 0.6, H, D, W / 2, H / 2, 0, C);
+      wbox(g, 12, H, 0.6, -9, H / 2, -D / 2, C); wbox(g, 12, H, 0.6, 9, H / 2, -D / 2, C); wbox(g, 6, H - 4.4, 0.6, 0, H - (H - 4.4) / 2, -D / 2, C);
+      wsolid(cx, cz + D / 2, W / 2, 0.5, H); wsolid(cx - W / 2, cz, 0.5, D / 2, H); wsolid(cx + W / 2, cz, 0.5, D / 2, H); wsolid(cx - 9, cz - D / 2, 6, 0.5, H); wsolid(cx + 9, cz - D / 2, 6, 0.5, H);
+      const roof = wbox(g, W + 1, 0.6, D + 1, 0, H + 0.3, 0, 0x0f0c18); world.halls.push({ roof, rect: { x: cx, z: cz, hw: W / 2, hd: D / 2 } });
+      // neon trim and the sign over the door
+      const strip = (w, x, y, z, col, rotY) => { const m = new T.Mesh(new T.BoxGeometry(w, 0.22, 0.12), glowMat(col, 1.6)); m.position.set(x, y, z); if (rotY) m.rotation.y = rotY; g.add(m); club.strips.push(m); return m; };
+      strip(W + 0.4, 0, H - 0.2, -D / 2 - 0.4, 0xff2bd6); strip(W + 0.4, 0, 0.5, -D / 2 - 0.4, 0x22d3ee); strip(D + 0.4, -W / 2 - 0.4, H - 0.2, 0, 0xff2bd6, Math.PI / 2); strip(D + 0.4, W / 2 + 0.4, H - 0.2, 0, 0xff2bd6, Math.PI / 2);
+      strip(6.4, 0, 4.5, -D / 2 - 0.4, 0x22d3ee);
+      const sign = new T.Mesh(new T.PlaneGeometry(10, 1.9), glowMat(0xffffff, 1.5, { map: signTex("PULSE \u00b7 BEACH CLUB", "#14061f", "#ff5be1", 640, 120) })); sign.position.set(0, H - 1.7, -D / 2 - 0.34); sign.rotation.y = Math.PI; g.add(sign);
+      const inner = new T.Group(); g.add(inner); club.inner = inner;
+      // DJ booth with spinning records
+      wbox(inner, 7, 1.5, 1.8, 0, 0.75, D / 2 - 2.6, 0x111827); { const p = new T.Mesh(new T.PlaneGeometry(6.6, 1.1), glowMat(0x22d3ee, 1.2)); p.position.set(0, 0.75, D / 2 - 3.52); p.rotation.y = Math.PI; inner.add(p); club.strips.push(p); }
+      [-1.6, 1.6].forEach((x) => { const t = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 0.06, 20), new T.MeshLambertMaterial({ color: 0x0a0a0a })); t.position.set(x, 1.54, D / 2 - 2.6); inner.add(t); const l = new T.Mesh(new T.BoxGeometry(0.5, 0.03, 0.08), new T.MeshBasicMaterial({ color: 0xff2bd6 })); l.position.y = 0.04; t.add(l); club.tt.push(t); });
+      wbox(inner, 1.4, 3.4, 1.2, -5.2, 1.7, D / 2 - 1.4, 0x0b0b10); wbox(inner, 1.4, 3.4, 1.2, 5.2, 1.7, D / 2 - 1.4, 0x0b0b10);          // speakers
+      [-5.2, 5.2].forEach((x) => [1, 2.5].forEach((y) => { const c = new T.Mesh(new T.CircleGeometry(0.45, 18), new T.MeshLambertMaterial({ color: 0x27272a })); c.position.set(x, y, D / 2 - 2.02); c.rotation.y = Math.PI; inner.add(c); }));
+      // fog machines either side of the booth
+      [-3.8, 3.8].forEach((x) => wbox(inner, 0.9, 0.6, 0.9, x, 0.3, D / 2 - 2, 0x3f3f46));
+      // disco ball and sweeping light cones from the ceiling
+      const ball = new T.Mesh(new T.IcosahedronGeometry(1.1, 2), new T.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.9, roughness: 0.15, flatShading: true, emissive: 0x3a3a46 })); ball.position.set(0, H - 2, 1.5); inner.add(ball); club.ball = ball;
+      wbox(inner, 0.05, 1.4, 0.05, 0, H - 0.7, 1.5, 0x9ca3af);
+      const ch = H - 0.6, cg = new T.ConeGeometry(2.4, ch, 18, 1, true); cg.translate(0, -ch / 2, 0);
+      [[-9, -4], [9, -4], [-9, 6], [9, 6], [0, -6]].forEach(([x, z], i) => { const piv = new T.Group(); piv.position.set(x, H - 0.4, z); inner.add(piv);
+        const m = new T.Mesh(cg, new T.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.14, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); piv.add(m);
+        const hd = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 0.6, 10), new T.MeshLambertMaterial({ color: 0x18181b })); piv.add(hd); club.cones.push({ piv, m, i }); });
+      // the dance floor (animated neon tiles)
+      new Promise((res, rej) => { if (!window.GLTFLoader) return rej(new Error("no loader")); new window.GLTFLoader().load("assets/models/gta/world/dancefloor.glb", res, undefined, rej); }).then((gl) => {
+        const f = gl.scene; f.scale.setScalar(2.2); f.position.set(0, 0.09, 1.5); inner.add(f);
+        if (gl.animations.length) { club.mixer = new T.AnimationMixer(f); gl.animations.forEach((a) => club.mixer.clipAction(a).play()); }
+      }).catch((e) => { console.warn("[GTA] dance floor", e); const f = new T.Mesh(new T.PlaneGeometry(15, 15), glowMat(0x7c3aed, 0.8)); f.rotation.x = -Math.PI / 2; f.position.set(0, 0.09, 1.5); inner.add(f); });
+      addProp("dance", cx, cz + 1.5, 0);
+    }
+    // ---- club music: a little four-on-the-floor loop made with WebAudio (120 BPM, A minor)
+    const CLUB_BASS = [55, 43.65, 65.41, 49], CLUB_CH = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+    function clubNote(type, f, t, dur, vol, f2, lp) {
+      const o = actx.createOscillator(), gn = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.5);
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      let last = o; if (lp) { const fl = actx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = lp; o.connect(fl); last = fl; }
+      last.connect(gn); gn.connect(club.gain); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function clubNoise(t, dur, vol, hp) {
+      const src = actx.createBufferSource(), fl = actx.createBiquadFilter(), gn = actx.createGain(); src.buffer = club.noise; fl.type = "highpass"; fl.frequency.value = hp;
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0008, t + dur); src.connect(fl); fl.connect(gn); gn.connect(club.gain); src.start(t); src.stop(t + dur + 0.02);
+    }
+    function clubStep(st, t) {
+      const bar = Math.floor(st / 16) % 4, s = st % 16, ch = CLUB_CH[bar];
+      if (s % 4 === 0) clubNote("sine", 150, t, 0.28, 0.9, 42);
+      if (s === 4 || s === 12) clubNoise(t, 0.16, 0.35, 1200);
+      if (s % 4 === 2) clubNoise(t, 0.09, 0.16, 7000); else if (s % 2 === 1) clubNoise(t, 0.035, 0.06, 9000);
+      if (s % 4 === 2 || s === 15) clubNote("sawtooth", CLUB_BASS[bar] * 2, t, 0.2, 0.22, 0, 500);
+      if (s === 0 || s === 6 || s === 10) ch.forEach((f) => clubNote("square", f, t, 0.18, 0.035, 0, 1800));
+      if (bar % 2 === 1 && s % 2 === 0) clubNote("triangle", ch[(s / 2) % 3] * 2, t, 0.12, 0.05);
+    }
+    function updateClubMusic(d) {
+      const inside = Math.abs(player.pos.x - CLUB.x) < CLUB.W / 2 && Math.abs(player.pos.z - CLUB.z) < CLUB.D / 2;
+      const vol = !pset.sound || dead ? 0 : inside ? 0.45 : 0.45 * clamp(1 - (d - 16) / 34, 0, 1) * 0.6;
+      if (vol <= 0.005 && !club.gain) return;
+      try { ensureAudio(); } catch (e) { return; } if (!actx) return;
+      if (!club.gain) { club.gain = actx.createGain(); club.gain.gain.value = 0; club.gain.connect(actx.destination); const n = actx.sampleRate; club.noise = actx.createBuffer(1, n, n); const dd = club.noise.getChannelData(0); for (let i = 0; i < n; i++) dd[i] = Math.random() * 2 - 1; }
+      club.gain.gain.setTargetAtTime(vol, actx.currentTime, 0.15);
+      if (vol <= 0.005) return;
+      const now = actx.currentTime; if (club.nextT < now - 0.1) { club.nextT = now + 0.05; club.step = 0; }
+      while (club.nextT < now + 0.25) { clubStep(club.step, club.nextT); club.nextT += 0.125; club.step++; }
+    }
+    // beat clock (seconds into the loop), shared by the lights and the dance game
+    const clubBeat = () => actx && actx.state === "running" && club.gain && pset.sound ? (actx.currentTime - (club.nextT - club.step * 0.125)) * 2 : simNow() * 2;
+    function updateClub(dt) {
+      if (!club.g) return;
+      const d = Math.hypot(player.pos.x - CLUB.x, player.pos.z - CLUB.z);
+      updateClubMusic(d);
+      club.near = d < 90; club.inner.visible = club.near; if (!club.near) return;
+      if (club.mixer) club.mixer.update(dt);
+      const b = clubBeat(), pulse = Math.pow(1 - (b % 1), 3), t = simNow();
+      club.ball.rotation.y += dt * 0.7; club.tt.forEach((r) => { r.rotation.y += dt * 3.5; });
+      club.cones.forEach((c) => { c.piv.rotation.x = Math.sin(t * 0.8 + c.i * 1.3) * 0.5; c.piv.rotation.z = Math.cos(t * 0.65 + c.i * 2.1) * 0.5;
+        c.m.material.color.setHSL(((Math.floor(b / 4) * 0.21 + c.i * 0.2) % 1), 1, 0.55); c.m.material.opacity = 0.08 + 0.12 * pulse; });
+      club.strips.forEach((m, i) => { m.material.color.setHSL((Math.floor(b / 2) * 0.13 + i * 0.09) % 1, 1, 0.45 + 0.25 * pulse); });
+      // fog machine: low clouds that roll across the dance floor, tinted by the lights
+      if (d < 60) { const hue = (Math.floor(b / 4) * 0.21) % 1, col = new T.Color().setHSL(hue, 0.6, 0.85);
+        const n = smkCount(club, "fogAcc", 9, dt);
+        for (let i = 0; i < n; i++) { const sx = i % 2 ? -3.8 : 3.8; emitSmoke(CLUB.x + sx, 0.5, CLUB.z + CLUB.D / 2 - 2.6, -sx * 0.35 + (Math.random() - 0.5), 0.15, -2.6 - Math.random() * 1.5, 1.5, 8 + Math.random() * 3, 6.5, col.r, col.g, col.b, 0.34, 0.03, 0.45, 0.15); } }
+    }
+    // ---- dance with Riley: hit the moves on the beat
+    const dnc = { on: false, cues: [], t: 0, score: 0, combo: 0, best: 0, hits: 0, el: null, spin: 0, mv: -1, mvT: 0, endT: 0 };
+    const DMOVES = ["\u2B05\uFE0F", "\u27A1\uFE0F", "\u2B06\uFE0F", "\u2B07\uFE0F"], DMOVE_NAMES = ["SPIN LEFT", "SPIN RIGHT", "HANDS UP", "KICK"];
+    function danceHUD(on) {
+      if (!dnc.el) {
+        const el = document.createElement("div"); el.className = "gta-dance"; el.innerHTML = '<div class="dn-top"><span>\u{1FAA9} <b class="dn-score">0</b></span><span class="dn-combo"></span><button class="dn-quit">Quit</button></div><div class="dn-lane"><div class="dn-target"></div><div class="dn-notes"></div><div class="dn-judge"></div></div><div class="dn-pads">' +
+          [0, 2, 3, 1].map((m) => `<button data-m="${m}">${DMOVES[m]}</button>`).join("") + '</div><div class="dn-keys">Tap the move when it reaches the ring \u00b7 arrow keys or WASD work too</div>';
+        host.appendChild(el); dnc.el = el;
+        el.querySelectorAll(".dn-pads button").forEach((bt) => bt.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); danceHit(+bt.dataset.m); }));
+        el.querySelector(".dn-quit").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); endSport(true); });
+        el.addEventListener("pointerdown", (e) => e.stopPropagation());
+      }
+      dnc.el.hidden = !on;
+    }
+    function startDance() {
+      if (!startSport("dance")) return; if (sport.el) sport.el.hidden = true;
+      danceHUD(true); dnc.on = true; dnc.score = 0; dnc.combo = 0; dnc.best = 0; dnc.hits = 0; dnc.spin = 0; dnc.endT = 0; dnc.mv = -1;
+      // the moves land on every other beat, starting two beats from the next bar line
+      const b0 = Math.ceil(clubBeat() / 4) * 4 + 4; dnc.b0 = b0; dnc.cues = [];
+      const notes = dnc.el.querySelector(".dn-notes"); notes.innerHTML = "";
+      for (let k = 0; k < 16; k++) { const m = k < 4 ? [2, 3, 0, 1][k] : Math.floor(Math.random() * 4), n = document.createElement("i"); n.textContent = DMOVES[m]; notes.appendChild(n); dnc.cues.push({ b: b0 + k * 2, m, res: null, el: n }); }
+      player.pos.set(CLUB.x - 1.8, 0, CLUB.z + 1.5); player.yaw = Math.PI / 2;
+      mate.follow = true; mate.rode = false; mate.x = CLUB.x + 1.8; mate.z = CLUB.z + 1.5; mate.yaw = -Math.PI / 2;
+      danceInfo(); sayLine("Riley", "Ooh, I love this song! Follow the moves!");
+    }
+    function danceInfo() { if (!dnc.el) return; dnc.el.querySelector(".dn-score").textContent = dnc.score.toLocaleString("en-US"); dnc.el.querySelector(".dn-combo").textContent = dnc.combo > 1 ? "COMBO \u00d7" + dnc.combo : ""; }
+    function danceJudge(txt, cls) { const j = dnc.el.querySelector(".dn-judge"); j.textContent = txt; j.className = "dn-judge " + cls; void j.offsetWidth; j.classList.add("pop"); }
+    function danceHit(m) {
+      if (!dnc.on || dnc.endT) return; const b = clubBeat();
+      const c = dnc.cues.find((q) => !q.res && Math.abs(q.b - b) < 0.75); if (!c) return;
+      const off = Math.abs(c.b - b);
+      if (c.m !== m) { c.res = "miss"; dnc.combo = 0; danceJudge("WRONG MOVE", "bad"); tone([200, 150], 0.05, 0.03); }
+      else { const perfect = off < 0.28; c.res = perfect ? "perfect" : "good"; dnc.combo++; dnc.best = Math.max(dnc.best, dnc.combo); dnc.hits++;
+        dnc.score += Math.round((perfect ? 100 : 50) * (1 + Math.min(dnc.combo, 10) * 0.1)); danceJudge(perfect ? "PERFECT!" : "GOOD", perfect ? "perf" : "good");
+        dnc.mv = m; dnc.mvT = 0; if (m === 0) dnc.spin += Math.PI * 2; else if (m === 1) dnc.spin -= Math.PI * 2; else if (m === 2) oneShot("wave"); else oneShot("kick"); }
+      c.el.classList.add(c.res); danceInfo();
+    }
+    function danceKey(k, down) {
+      const map = { ArrowLeft: 0, a: 0, ArrowRight: 1, d: 1, ArrowUp: 2, w: 2, ArrowDown: 3, s: 3 };
+      if (k in map) { if (down) danceHit(map[k]); return true; }
+      if (down && (k === "Escape" || k === "e")) { endSport(true); return true; }
+      return k === " " || k === "f" || k === "g" || k === "t" || k === "x";
+    }
+    function updateDance(dt) {
+      if (!dnc.on) return; const b = clubBeat();
+      const lane = dnc.el.querySelector(".dn-lane").clientWidth || 300;
+      dnc.cues.forEach((c) => { const ahead = c.b - b; if (!c.res && ahead < -0.75) { c.res = "miss"; c.el.classList.add("miss"); dnc.combo = 0; danceJudge("MISS", "bad"); danceInfo(); }
+        const x = 34 + ahead * (lane - 60) / 6; c.el.style.transform = `translateX(${Math.round(x)}px)`; c.el.style.opacity = ahead > 6 || ahead < -1.5 ? 0 : c.res === "miss" ? 0.25 : c.res ? 0 : 1; });
+      if (dnc.spin) { const st = Math.sign(dnc.spin) * Math.min(Math.abs(dnc.spin), dt * 14); player.yaw += st; dnc.spin -= st; if (Math.abs(dnc.spin) < 1e-3) { dnc.spin = 0; player.yaw = Math.PI / 2; } }
+      dnc.mvT += dt; if (dnc.mvT > 0.9) dnc.mv = -1;
+      const last = dnc.cues[dnc.cues.length - 1];
+      if (!dnc.endT && b > last.b + 1.5) {
+        dnc.endT = simNow(); const ok = dnc.hits >= 10;
+        danceJudge(ok ? (dnc.hits >= 15 ? "AMAZING!" : "NICE MOVES!") : "KEEP PRACTICING", ok ? "perf" : "good");
+        sayLine("Riley", ok ? (dnc.hits >= 15 ? "Wow! Who taught you to dance like that?!" : "You've got moves! That was so fun.") : "Ha! We'll get it next time.");
+        if (ok) { pdone("dance"); puffHearts(mate.x, 3, mate.z, 8); tone([523, 659, 784, 1047], 0.08, 0.05); }
+        toast("messages", "PULSE dance floor", dnc.hits + " / 16 moves \u00b7 " + dnc.score.toLocaleString("en-US") + " points \u00b7 best combo " + dnc.best);
+      }
+      if (dnc.endT && simNow() - dnc.endT > 3.2) endSport(false);
+    }
+    function endDance() { dnc.on = false; danceHUD(false); player.yaw = Math.PI / 2; }
+    function danceCamera(dt) {
+      const t = simNow(), want = new T.Vector3(CLUB.x + Math.sin(t * 0.4) * 2.5, 6.2, CLUB.z + 1.5 - 8.6);
+      camera.position.lerp(want, clamp(dt * 3, 0, 1)); camera.lookAt(CLUB.x, -1.2, CLUB.z + 1.5);
+    }
     // ---- every frame
     function updateWorld(dt) {
-      updateSmokeFx(dt);
+      updateSmokeFx(dt); updateClub(dt);
       updateClock(dt); updateLamps(); updateRace(dt); updateHeadlights(); updateSport(dt); updateJunk(dt); updateOcean(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
       if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
@@ -2882,6 +3048,8 @@
       loadGLB("assets/models/gta/rifle.glb").then((o) => { weaponModels.rifle = o; placePickup("rifle"); }).catch((e) => console.warn("[GTA] rifle", e));
       loadGLB("assets/models/gta/grenade.glb").then((o) => { weaponModels.grenade = o; placePickup("grenade"); }).catch((e) => console.warn("[GTA] grenade", e));
       ["pistol", "smg", "shotgun"].forEach((k) => { weaponModels[k] = buildGun(k); });
+      // detailed models replace the built pistol and machine gun once they load
+      [["pistol", "pistol.glb"], ["smg", "akm.glb"]].forEach(([k, f]) => loadGLB("assets/models/gta/" + f).then((o) => { weaponModels[k] = o; if (equipped === k) equip(k); }).catch((e) => console.warn("[GTA] " + k, e)));
     }
     function checkPickups() {
       pickups.forEach((pu) => {
@@ -3059,7 +3227,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "fish" ? startFishing() : pr.kind === "hoops" ? startHoops() : pr.kind === "jetski" ? startSki() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "fish" ? startFishing() : pr.kind === "hoops" ? startHoops() : pr.kind === "dance" ? startDance() : pr.kind === "jetski" ? startSki() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (!inCar && talkTo()) return;
       if (inCar) {
@@ -3832,7 +4000,7 @@
     let mapOpen = false, mapView = { x: 0, z: 0, k: 2 }, wp = null, route = [], routeT = 0;
     const FUN_PINS = [["\u{1F3E0}", "Safe house", -44, 44], ["\u{1F4DA}", "Library", -132, -88], ["\u{1F3E6}", "Bank", -88, 88], ["\u{1F3A1}", "Ferris wheel", 88, -88], ["\u{1F333}", "Harbor Park", 44, -44],
       ["\u{1F687}", "Metro", 88, 128], ["\u{1F687}", "Metro", -88, -128], ["\u26FD", "Gas & body shop", -132, 132], ["\u26F3", "Mini golf", 132, -132], ["\u{1F3C8}", "Stadium", 132, 88],
-      ["\u{1F6E9}\uFE0F", "Air Guard base", 360, 104], ["\u{1F3D6}\uFE0F", "Harbor Beach", -60, 166], ["\u{1F3A3}", "Fishing pier", 30, 228], ["\u{1F6A4}", "Jet skis", -24, 168], ["\u{1F3C1}", "Street race (drive in)", 22, 34], ["\u{1F3C0}", "Beach court", 125, 164]];
+      ["\u{1F6E9}\uFE0F", "Air Guard base", 360, 104], ["\u{1F3D6}\uFE0F", "Harbor Beach", -60, 166], ["\u{1F3A3}", "Fishing pier", 30, 228], ["\u{1F6A4}", "Jet skis", -24, 168], ["\u{1F3C1}", "Street race (drive in)", 22, 34], ["\u{1F3C0}", "Beach court", 125, 164], ["\u{1FAA9}", "PULSE club", -120, 163]];
     const SHOP_PINS = [{ n: "Gun Store", key: "revolver", col: "#ffd23f" }, { n: "Army Surplus", key: "grenade", col: "#66ff88" }, { n: "Ranger rifle", key: "rifle", col: "#ff8a3d" }];
     // GPS: Dijkstra over the street grid's intersections, entering and leaving at the nearest street point
     function streetPoint(x, z) {
@@ -5528,7 +5696,8 @@
     initMissions();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; if (home.rect) mapRects.push(home.rect); return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
-    host.__gta = { smokeLive: () => smk.live, smokeSrcN: () => smokeSrc.length, cloudsN: () => smokeClouds.length, smokeInv: () => inv.smoke, inSmoke: () => inSmoke(player.pos), giveSmoke: (n) => { inv.smoke += n; nadeSel = "smoke"; updateWeaponHUD(); }, burn: () => DRV.burn, brake: (on) => { pedal.brake = !!on; }, wanted: () => wanted, blowNear: () => { const v = vehicles.find((q) => !q.ai && q.hp != null && !q.wreck && q !== inCar); if (v) blowUp(v); return !!v; }, ventsN: () => VENTS.length, vent0: () => VENTS[0], clouds: () => smokeClouds.map((c) => ({ x: c.x, z: c.z, t: c.t })),
+    host.__gta = { dance: () => ({ on: dnc.on, hits: dnc.hits, score: dnc.score, next: (dnc.cues.find((c) => !c.res) || {}).m, nb: (dnc.cues.find((c) => !c.res) || {}).b, beat: clubBeat(), endT: dnc.endT }), danceHit, clubPos: () => [CLUB.x, CLUB.z], clubVol: () => club.gain ? club.gain.gain.value : 0, floorReady: () => !!club.mixer,
+      smokeLive: () => smk.live, smokeSrcN: () => smokeSrc.length, cloudsN: () => smokeClouds.length, smokeInv: () => inv.smoke, inSmoke: () => inSmoke(player.pos), giveSmoke: (n) => { inv.smoke += n; nadeSel = "smoke"; updateWeaponHUD(); }, burn: () => DRV.burn, brake: (on) => { pedal.brake = !!on; }, wanted: () => wanted, blowNear: () => { const v = vehicles.find((q) => !q.ai && q.hp != null && !q.wreck && q !== inCar); if (v) blowUp(v); return !!v; }, ventsN: () => VENTS.length, vent0: () => VENTS[0], clouds: () => smokeClouds.map((c) => ({ x: c.x, z: c.z, t: c.t })),
       player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
       vehicles: () => vehicles.length, inCar: () => !!inCar, nearCar: () => { const v = nearestVehicle(); return v ? v.name : null; }, toggleCar: () => toggleCar(), charReady: () => charReady, cineActive: () => cine.active,

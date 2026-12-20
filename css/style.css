@@ -6589,3 +6589,21 @@ body.dark .sni-input { color: #f4f4f5; } body.dark .sni-track { background: #272
 .gta.in-sport .gta-btns,.gta.in-sport .gta-stick,.gta.in-sport .gta-carhint{display:none}
 .gta-race{position:absolute;top:44px;left:50%;transform:translateX(-50%);z-index:7;padding:6px 16px;border-radius:12px;background:rgba(127,29,29,.85);color:#fff;font:600 16px system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 2px #000}
 .gta-race[hidden]{display:none}.gta-race b{font-size:22px}
+.gta-dance{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:30;width:min(94%,520px);background:rgba(20,6,31,.84);border:1px solid rgba(255,91,225,.55);box-shadow:0 0 24px rgba(255,43,214,.35);border-radius:18px;padding:10px 12px 8px;color:#fff;font:14px system-ui,sans-serif;text-align:center;backdrop-filter:blur(6px);user-select:none;-webkit-user-select:none}
+.gta-dance[hidden]{display:none}
+.gta-dance .dn-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.gta-dance .dn-score{font-size:18px;color:#ff9cf0}
+.gta-dance .dn-combo{color:#67e8f9;font-weight:800;letter-spacing:.5px}
+.gta-dance .dn-quit{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:10px;padding:6px 12px;font:600 13px system-ui}
+.gta-dance .dn-lane{position:relative;height:58px;margin:8px 0;border-radius:12px;background:linear-gradient(90deg,rgba(34,211,238,.18),rgba(255,43,214,.08));overflow:hidden}
+.gta-dance .dn-target{position:absolute;left:12px;top:5px;width:46px;height:46px;border-radius:50%;border:3px solid #67e8f9;box-shadow:0 0 14px #22d3ee}
+.gta-dance .dn-notes i{position:absolute;left:0;top:8px;width:42px;height:42px;margin-left:-21px;font-style:normal;font-size:28px;line-height:42px;transition:opacity .15s}
+.gta-dance .dn-notes i.perfect,.gta-dance .dn-notes i.good{opacity:0!important}
+.gta-dance .dn-judge{position:absolute;left:0;right:0;top:14px;font:900 22px system-ui;opacity:0;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.gta-dance .dn-judge.pop{animation:dnPop .7s ease-out}
+.gta-dance .dn-judge.perf{color:#fde047}.gta-dance .dn-judge.good{color:#67e8f9}.gta-dance .dn-judge.bad{color:#f87171}
+@keyframes dnPop{0%{opacity:1;transform:scale(1.35)}60%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-8px)}}
+.gta-dance .dn-pads{display:flex;justify-content:center;gap:10px}
+.gta-dance .dn-pads button{width:64px;height:64px;border-radius:16px;border:2px solid rgba(255,91,225,.6);background:rgba(255,255,255,.08);color:#fff;font-size:30px;touch-action:manipulation}
+.gta-dance .dn-pads button:active{background:rgba(255,43,214,.45);transform:scale(.94)}
+.gta-dance .dn-keys{margin-top:6px;font-size:11px;opacity:.7}

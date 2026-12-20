@@ -37,3 +37,15 @@ cash.glb
 ../world/clipboard.glb "Blue Clipboard" by Salehin Sajid (https://sketchfab.com/sajid65), CC BY 4.0. Textures resized.
 ../world/fridge.glb "Commercial Drink Fridge" by cjpcpc (https://sketchfab.com/cpollack489), Sketchfab Standard license. Brand labels replaced with made-up sodas, textures resized.
 ../world/projector.glb "Generic white digital Projector" by assetfactory (https://sketchfab.com/assetfactory), Sketchfab Standard license. Simplified.
+../pistol.glb  (the "Harbor 9mm" pistol)
+  "G17 Gen 5 Handgun + Olight - NSW Police Force" (https://sketchfab.com/3d-models/g17-gen-5-handgun-olight-nsw-police-force-0200c248eba14385ad2bee8d4dc4e586) by 8sianDude (https://sketchfab.com/haoliu95)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: spare magazines removed, re-oriented with the grip at the origin, simplified, textures resized.
+../akm.glb  (the machine gun)
+  "AKMN" (https://sketchfab.com/3d-models/akmn-8a32337fe2eb4d528f82021d44e13bc8) by suspensy (https://sketchfab.com/suspensy)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: re-oriented with the grip at the origin, simplified, textures resized.
+../world/dancefloor.glb
+  "Animated Dance Floor neon lights" (https://skfb.ly/oFQvv) by WwWuengy
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized, animation resampled.
