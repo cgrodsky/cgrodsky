@@ -49,3 +49,19 @@ cash.glb
   "Animated Dance Floor neon lights" (https://skfb.ly/oFQvv) by WwWuengy
   Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
   Changes: textures resized, animation resampled.
+../world/bowling.glb
+  "Bowling Club" (https://skfb.ly/oPoAC) by tiunov.se
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: simplified for tablets, textures resized.
+../world/pin.glb
+  "Skittles" (https://sketchfab.com/3d-models/skittles-8db91e514af34a60bbb075b6151a8c71) by local.yany (https://sketchfab.com/local.yany)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: one standing pin kept, simplified, textures resized.
+../world/ball.glb
+  "Bowling Ball" (https://sketchfab.com/3d-models/bowling-ball-a9e995cb9c5d4092afe8b2a05a04c1dd) by rawdom (https://sketchfab.com/rawdom)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: simplified, textures resized.
+../world/seat.glb
+  "Low poly stadium/sports arena seats" (https://sketchfab.com/3d-models/low-poly-stadiumsports-arena-seats-6bbe4c85d2a4489dbe5918831be5d886) by anDDDres (https://sketchfab.com/anDDDres)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: one seat style kept, textures resized.

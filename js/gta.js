@@ -545,15 +545,15 @@
     const PROPS = { atm: { url: "assets/models/gta/props/atm.glb", h: 3.5, yaw0: -Math.PI / 2, name: "ATM", icon: "\u{1F3E7}" },
       vend: { url: "assets/models/gta/props/vending.glb", h: 3.9, yaw0: 0, name: "FIZZ machine", icon: "\u{1F964}" },
       mart: { name: "Corner Mart", icon: "\u{1F6D2}" }, pc: { name: "computer", icon: "\u{1F4BB}" },
-      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" }, dance: { name: "dance floor", icon: "\u{1FAA9}", hint: "Dance with Riley" },
+      safe: { name: "safe", icon: "\u{1F512}" }, bed: { name: "bed", icon: "\u{1F6CF}\uFE0F" }, guns: { name: "AMMU-NATION", icon: "\u{1F52B}" }, surplus: { name: "ARMY SURPLUS", icon: "\u{1FA96}" }, dance: { name: "dance floor", icon: "\u{1FAA9}", hint: "Dance with Riley" }, bowl: { name: "lane 2", icon: "\u{1F3B3}", hint: "Bowl a game ($10)" }, bowldoor: { name: "STRIKE BAY", icon: "\u{1F3B3}", hint: "Go inside" }, bowlexit: { name: "exit", icon: "\u{1F6AA}", hint: "Go outside" },
       kid: { name: "Sam", icon: "\u{1F9D2}", hint: "Talk to Sam" }, arcade: { name: "GameBox", icon: "\u{1F3AE}", hint: "Play GameBox" }, fish: { name: "Fishing spot", icon: "\u{1F3A3}", hint: "Go fishing" }, jetski: { name: "Jet ski rental", icon: "\u{1F6A4}", hint: "Rent a jet ski ($20)" }, hoops: { name: "Beach court", icon: "\u{1F3C0}", hint: "Shoot hoops (free)" }, golf: { name: "Putt Palace", icon: "\u26F3", hint: "Play 3 holes of mini golf ($10)" }, kick: { name: "Field goal challenge", icon: "\u{1F3C8}", hint: "Field goal challenge ($10)" }, snake: { name: "Noodle", icon: "\u{1F40D}", hint: "Check on Noodle the snake" }, partner: { name: "Riley", icon: "\u2764\uFE0F", hint: "Talk to Riley" }, fridge: { name: "fridge", icon: "\u{1F9CA}", hint: "Grab a cold FIZZ from the fridge" },
       movie: { name: "projector", icon: "\u{1F3AC}", hint: "Movie night (projector)" }, todo: { name: "to-do list", icon: "\u{1F4CB}", hint: "Check your to-do list" },
       vault: { name: "bank vault", icon: "\u{1F3E6}", hint: "Crack the vault" }, metro: { name: "Metro", icon: "\u{1F687}", hint: "Ride the Metro ($5)" },
       ferris: { name: "Harbor Wheel", icon: "\u{1F3A1}", hint: "Ride the Harbor Wheel ($10)" },
       body: { name: "FIX & FRESH Auto Body", icon: "\u{1F527}" },
       library: { name: "library", icon: "\u{1F4DA}", hint: "Borrow a book (100 books)" }, shelf: { name: "bookshelf", icon: "\u{1F4D6}", hint: "Read one of your books" } };
-    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, dance: 0.01, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, dance: 6.5, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
-    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus", "dance"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
+    const P_OFF = { mart: 4.4, safe: 2.4, bed: 4.2, guns: 2.6, surplus: 2.6, dance: 0.01, bowl: 0.01, bowldoor: 1.6, bowlexit: 1.6, kid: 0.01, partner: 0.01, snake: 2.6, arcade: 2.6, hoops: 2, fish: 1.6, jetski: 2.6, golf: 2.4, kick: 2.4, fridge: 2.2, movie: 2, todo: 2, vault: 5, metro: 0.01, ferris: 3, library: 2.6, shelf: 2 }, P_RAD = { mart: 4.5, bed: 3.4, guns: 3.4, surplus: 3.4, dance: 6.5, bowl: 3.2, bowldoor: 3.4, bowlexit: 3.4, kid: 3.2, partner: 3.2, movie: 2.4, todo: 2.2, vault: 4.5, metro: 7, ferris: 4 };
+    function addProp(kind, x, z, yaw) { props.push({ kind, x, z, yaw }); if (!["mart", "pc", "safe", "bed", "guns", "surplus", "dance", "bowl", "bowldoor", "bowlexit"].includes(kind)) buildings.push({ x, z, hw: 1.1, hd: 1.1, h: 4 }); }
     function planProps() {
       // the kiosk on the plaza, facing where you start
       addProp("mart", 0, -13, 0); addProp("vend", -7.2, -13.6, 0); addProp("atm", 7, -13.6, 0);
@@ -780,7 +780,7 @@
     const WM = "assets/models/gta/world/", worldInfo = { palms: 0, loaded: {} };
     function pdone(k) { const d = pset.done || (pset.done = {}); if (!d[k]) { d[k] = 1; saveP(); } }
     const TODO = [["missions", "Finish all 5 story missions"], ["hi5", "High-five Sam"], ["snake", "Feed Noodle the snake"], ["arcade", "Score 30 in Sky Hopper on the GameBox"], ["golf", "Finish a round of mini golf"], ["football", "Make 3 field goals at the stadium"], ["jet", "Steal a fighter jet from the Air Guard base"], ["hijack", "Take the big airliner for a flight"], ["knock", "Send 25 things flying (cones, bins, hydrants...)"], ["fish", "Catch 3 fish off the pier"], ["race", "Win a medal in the street race"], ["hoops", "Make 3 baskets in a row at the beach court"], ["ski", "Ride a jet ski on the ocean"], ["sleep", "Crash in bed after a long day"], ["kiss", "Give Riley a kiss"], ["chat", "Chat with 5 people on the street"], ["ride", "Take Sam for a drive"], ["movie", "Movie night with Sam"], ["ferris", "Ride the Harbor Wheel"],
-      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"], ["burnout", "Do a burnout (gas + brake)"], ["smoke", "Throw a smoke grenade"], ["dance", "Dance with Riley at PULSE"]];
+      ["metro", "Take the Metro"], ["vault", "Crack the bank vault"], ["atm", "Break open an ATM"], ["hotwire", "Hotwire a car"], ["fizz", "Drink a glass-bottle FIZZ"], ["book", "Read a book to the end"], ["paint", "Repaint a car at FIX & FRESH"], ["pump", "Blow up a gas pump"], ["stars", "Find every gold star"], ["mega", "Drink a Mega FIZZ"], ["burnout", "Do a burnout (gas + brake)"], ["smoke", "Throw a smoke grenade"], ["dance", "Dance with Riley at PULSE"], ["bowl", "Bowl a strike at STRIKE BAY"]];
     function todoDone(k) { if (k === "chat") return (pset.chats || 0) >= 5; if (k === "stars") return starCount() >= STARS_N; if (k === "missions") return MISSIONS.length > 0 && MISSIONS.every((m) => misDone(m.id)); return !!(pset.done && pset.done[k]); }
     // talk out loud with the device's built-in voices (no account needed); each character keeps the same voice
     let voices = [];
@@ -877,7 +877,7 @@
       worldModel("fridge", (src) => placeModel(src, HOME.x - 0.5, HOME.z + 6.9, Math.PI, 4.4, { yaw0: -Math.PI / 2 }));
       worldModel("projector", (src) => { world.proj = placeModel(src, HOME.x - 5.5, HOME.z + 1.3, Math.PI, 0.5, { y: 0.9 }); });
       worldModel("clipboard", (src) => { const m = placeModel(src, HOME.x + 2, HOME.z + 6.5, Math.PI + 0.2, 0.06, { y: 2.22 }); m.scale.setScalar(1); m.children[0].scale.multiplyScalar(1); });
-      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildLamps(); buildVents(); buildClub(); buildRace(); buildHoops(); buildHeadlights(); buildGas(); placeGold();
+      makeKid(); makeMate(); buildLibrary(); buildHomeExtras(); buildConsole(); buildGolf(); buildStadium(); buildAirBase(); placeJunk(); buildBeach(); buildLamps(); buildVents(); buildClub(); buildBowling(); buildRace(); buildHoops(); buildHeadlights(); buildGas(); placeGold();
     }
     // ---- Sam, your kid: hangs out at home, or tags along with you
     const kid = { g: null, follow: false, x: HOME.x - 4, z: HOME.z - 1.5, yaw: 0, phase: 0, wT: 0, tx: 0, tz: 0, hi5: 0, rode: false, prop: null, sit: false };
@@ -1563,24 +1563,26 @@
       if (!sport.on || sport.wait > 0) return;
       if (sport.kind === "fish") return fishAct();
       if (sport.kind === "dance") return;
+      if (sport.kind === "bowl") { if (bw.over) { bw.over = false; startBowlingAgain(); return; } if (bw.fly || bw.settle) return; }
       if (sport.kind === "ski") return;
       if (sport.kind === "golf" && Math.hypot(golf.vx, golf.vz) > 0.01) return;
       if (sport.kind === "kick" && fg.fly) return;
       if (sport.kind === "hoops" && hp.fly) return;
       if (sport.stage === 0) { sport.stage = 1; sport.pwT = 0; tone([440], 0.03, 0.02); return; }
       if (!force) sport.pw = meterVal();
-      sport.stage = 0; if (sport.kind === "golf") golfHit(sport.pw); else if (sport.kind === "hoops") shootHoop(sport.pw); else kickBall(sport.pw);
+      sport.stage = 0; if (sport.kind === "golf") golfHit(sport.pw); else if (sport.kind === "hoops") shootHoop(sport.pw); else if (sport.kind === "bowl") bowlThrow(sport.pw); else kickBall(sport.pw);
     }
     const meterVal = () => { const u = (sport.pwT * 0.9) % 2; return u < 1 ? u : 2 - u; };
     function startSport(kind) {
       if (inCar || cine.active || sport.on) return false; const fee = kind === "fish" || kind === "hoops" || kind === "dance" ? 0 : kind === "ski" ? 20 : 10; if (ps.cash < fee) { flash("It costs " + money(fee)); return false; }
-      if (fee) setCash(ps.cash - fee, kind === "golf" ? "Putt Palace" : kind === "ski" ? "Jet ski rental" : "Stadium field goals"); sport.on = true; sport.kind = kind; sport.stage = 0; sport.aimDir = 0; sport.wait = 0; sportHUD(true, kind === "golf" ? "PUTT" : kind === "fish" ? "CAST" : kind === "ski" ? "GAS" : kind === "hoops" ? "SHOOT" : "KICK"); sport.el.classList.toggle("ski", kind === "ski"); sport.el.classList.toggle("fish", kind === "fish"); sport.el.querySelector(".sp-keys").textContent = kind === "ski" ? "Hold GAS (or W) to go \u00b7 \u25C0 \u25B6 or A / D to steer" : kind === "fish" ? "CAST, wait for the bobber to dip, then REEL fast (Space works too)" : "\u25C0 \u25B6 or A / D to aim \u00b7 tap the big button (or Space) to start the power meter, then again to hit"; try { dom.focus({ preventScroll: true }); } catch (_) {} return true;
+      if (fee) setCash(ps.cash - fee, kind === "golf" ? "Putt Palace" : kind === "ski" ? "Jet ski rental" : kind === "bowl" ? "STRIKE BAY bowling" : "Stadium field goals"); sport.on = true; sport.kind = kind; sport.stage = 0; sport.aimDir = 0; sport.wait = 0; sportHUD(true, kind === "golf" ? "PUTT" : kind === "fish" ? "CAST" : kind === "ski" ? "GAS" : kind === "hoops" ? "SHOOT" : kind === "bowl" ? "BOWL" : "KICK"); sport.el.classList.toggle("ski", kind === "ski"); sport.el.classList.toggle("fish", kind === "fish"); sport.el.querySelector(".sp-keys").textContent = kind === "ski" ? "Hold GAS (or W) to go \u00b7 \u25C0 \u25B6 or A / D to steer" : kind === "fish" ? "CAST, wait for the bobber to dip, then REEL fast (Space works too)" : "\u25C0 \u25B6 or A / D to aim \u00b7 tap the big button (or Space) to start the power meter, then again to hit"; try { dom.focus({ preventScroll: true }); } catch (_) {} return true;
     }
     function endSport(quit) {
       if (!sport.on) return; const k = sport.kind; sport.on = false; sport.kind = null; sportHUD(false);
       golf.ball.visible = false; golf.line.visible = false; golf.putter.visible = false; if (fg.ball) { fg.ball.visible = false; fg.tee.visible = false; } golf.line.material.color.set(0xffffff);
-      if (quit) flash(k === "golf" ? "Left the mini golf course" : k === "dance" ? "Left the dance floor" : "Left the field");
+      if (quit) flash(k === "golf" ? "Left the mini golf course" : k === "dance" ? "Left the dance floor" : k === "bowl" ? "Left the lane" : "Left the field");
       if (k === "dance") endDance();
+      if (k === "bowl") { bw.fly = false; bw.settle = 0; bw.over = false; bw.ball.visible = false; bw.line.visible = false; resetRack(true); const [x, z] = bwL(-3, 0); player.pos.set(x, 0, z); }
       if (k === "ski") { ski.g.visible = true; ski.g.position.set(BEACH.rentX, 0, BEACH.sea + 3); ski.g.rotation.set(0, 0, 0); player.pos.set(BEACH.rentX, 0, BEACH.sea - 3); if (char) char.visible = true; }
       if (k === "hoops") { hp.ball.visible = false; player.pos.set(HOOP.x - 9, 0, HOOP.z + 3); }
       if (k === "fish") { fish.bob.visible = false; fish.line.visible = false; fish.rod.visible = false; }
@@ -1588,6 +1590,7 @@
     }
     function sportCamera(dt) {
       if (sport.kind === "dance") return danceCamera(dt);
+      if (sport.kind === "bowl") return bowlCamera(dt);
       const dx = Math.sin(sport.aim), dz = Math.cos(sport.aim);
       let bx, by, bz, back = 5.2, up = 2.6;
       if (sport.kind === "ski") { const sx = ski.x, sz = ski.z, fy = Math.sin(ski.yaw), fz2 = Math.cos(ski.yaw); camera.position.lerp(new T.Vector3(sx - fy * 7, 3.2, sz - fz2 * 7), clamp(dt * 4, 0, 1)); camera.lookAt(sx + fy * 6, 0.8, sz + fz2 * 6); return; }
@@ -1606,7 +1609,7 @@
       if (sport.stage === 1) sport.pwT += dt;
       const mv = sport.stage === 1 ? meterVal() : 0; sport.el.querySelector(".sp-meter i").style.width = Math.round(mv * 100) + "%";
       if (sport.wait > 0) { sport.wait -= dt; if (sport.wait <= 0 && sport.next) { const f = sport.next; sport.next = null; f(); } }
-      if (sport.kind === "golf") updateGolf(dt); else if (sport.kind === "fish") updateFish(dt); else if (sport.kind === "ski") updateSki(dt); else if (sport.kind === "hoops") updateHoops(dt); else if (sport.kind === "dance") updateDance(dt); else updateKicks(dt);
+      if (sport.kind === "golf") updateGolf(dt); else if (sport.kind === "fish") updateFish(dt); else if (sport.kind === "ski") updateSki(dt); else if (sport.kind === "hoops") updateHoops(dt); else if (sport.kind === "dance") updateDance(dt); else if (sport.kind === "bowl") { /* updateBowl runs every frame */ } else updateKicks(dt);
     }
     const simNow = () => performance.now() / 1000;
     // ---- golf
@@ -1682,6 +1685,14 @@
         wbox(g, 30, 5.5, 0.4, 0, 2.75, s * 15.3, 0x6b7280); });
       { const geo = new T.BoxGeometry(0.5, 0.9, 0.4), im = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: 0xffffff }), crowd.length), m4 = new T.Matrix4(), c = new T.Color();
         crowd.forEach(([x, y, z, col], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); g.add(im); fg.crowd = im; fg.crowdBase = crowd; }
+      // real stadium seats on every step (the uploaded seat model, one instanced copy per part)
+      new Promise((res, rej) => { if (!window.GLTFLoader) return rej(new Error("no loader")); new window.GLTFLoader().load("assets/models/gta/world/seat.glb", (gl) => res(gl.scene), undefined, rej); }).then((m) => {
+        m.updateMatrixWorld(true); const box = new T.Box3().setFromObject(m), k = 1.1 / (box.max.y - box.min.y || 1), spots = [];
+        [-1, 1].forEach((sd) => { for (let r = 0; r < 4; r++) for (let i = 0; i < 26; i++) spots.push([-13.5 + i * 1.08, 0.75 + r * 1.1, sd * (8.75 + r * 1.6), -sd * Math.PI / 2]); });
+        const M = new T.Matrix4(), Q = new T.Quaternion(), Sv = new T.Vector3(k, k, k), P = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+        m.traverse((o) => { if (!o.isMesh) return; const geo = o.geometry.clone().applyMatrix4(o.matrixWorld), im = new T.InstancedMesh(geo, o.material, spots.length);
+          spots.forEach(([x, y, z, ry], i) => { Q.setFromAxisAngle(up, ry); P.set(x, y, z); M.compose(P, Q, Sv); im.setMatrixAt(i, M); }); im.castShadow = false; im.receiveShadow = true; g.add(im); });
+      }).catch((e) => console.warn("[GTA] seats", e));
       // scoreboard + light towers
       { const c = document.createElement("canvas"); c.width = 512; c.height = 160; fg.sbC = c; fg.sbT = new T.CanvasTexture(c); canvasTex.push(fg.sbT); const sb = new T.Mesh(new T.PlaneGeometry(9, 2.8), glowMat(0xffffff, 1.2, { map: fg.sbT })); sb.position.set(16.2, 7, 0); sb.rotation.y = -Math.PI / 2; g.add(sb); wbox(g, 0.6, 5.6, 0.6, 16.4, 2.8, 0, 0x374151); drawBoard("FIELD GOALS", "Step up and kick!"); }
       [[-15, -15], [15, -15], [-15, 15], [15, 15]].forEach(([x, z]) => { wbox(g, 0.5, 14, 0.5, x, 7, z, 0x6b7280); const lamp = new T.Mesh(new T.BoxGeometry(2.4, 1.2, 0.4), glowMat(0xfffbeb, 1.6)); lamp.position.set(x, 14.2, z); lamp.lookAt(sx, 0, sz); g.add(lamp); });
@@ -1897,7 +1908,7 @@
         shadowify(g); props.push({ kind: "fish", x: px, z: BEACH.pierEnd - 0.2, yaw: Math.PI }); }
       // umbrellas, towels and a lifeguard tower
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899, 0xf97316];
-      for (let i = 0; i < 12; i++) { const x = -130 + i * 21 + Math.sin(i * 7) * 4, z = 160 + (i % 3) * 5; if (Math.abs(x - BEACH.pierX) < 5 || Math.abs(x - BEACH.rentX) < 6 || x > 112 || x < -101) continue; const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
+      for (let i = 0; i < 12; i++) { const x = -130 + i * 21 + Math.sin(i * 7) * 4, z = 160 + (i % 3) * 5; if (Math.abs(x - BEACH.pierX) < 5 || Math.abs(x - BEACH.rentX) < 6 || (x > 34 && x < 112) || x > 112 || x < -101) continue; const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
         wbox(g, 0.1, 2.6, 0.1, 0, 1.3, 0, 0xf5f5f4); const top = new T.Mesh(new T.ConeGeometry(1.6, 0.7, 12), new T.MeshLambertMaterial({ color: cols[i % cols.length] })); top.position.y = 2.7; g.add(top);
         const tw = new T.Mesh(new T.PlaneGeometry(1, 2.2), new T.MeshLambertMaterial({ color: cols[(i + 2) % cols.length] })); tw.rotation.x = -Math.PI / 2; tw.rotation.z = i; tw.position.set(1.4, 0.05, 0.5); g.add(tw); shadowify(g, true, false); }
       { const g = new T.Group(); g.position.set(-70, 0, 166); scene.add(g); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => wbox(g, 0.2, 3, 0.2, a, 1.5, b, 0xf5f5f4)); wbox(g, 2.6, 1.6, 2.6, 0, 3.8, 0, 0xdc2626); wbox(g, 3, 0.2, 3, 0, 4.7, 0, 0xfef3c7); shadowify(g); buildings.push({ x: -70, z: 166, hw: 1.4, hd: 1.4, h: 5 }); }
@@ -2375,9 +2386,156 @@
       const t = simNow(), want = new T.Vector3(CLUB.x + Math.sin(t * 0.4) * 2.5, 6.2, CLUB.z + 1.5 - 8.6);
       camera.position.lerp(want, clamp(dt * 3, 0, 1)); camera.lookAt(CLUB.x, -1.2, CLUB.z + 1.5);
     }
+
+    // ---- STRIKE BAY: a bowling alley on the east beach (model in metres, lanes run east toward the pins)
+    const BWL = { x: 75, z: 161.5, S: 1.8, mx: 11.6, mz: -27.34, laneZ: -26.07 };
+    // model coordinates -> world (the model is turned 180 degrees so the lounge faces the pier)
+    const bwW = (mx, mz) => [BWL.x - (mx - BWL.mx) * BWL.S, BWL.z - (mz - BWL.mz) * BWL.S];
+    // lane coordinates (u: metres from the foul line toward the pins, v: metres across) -> world
+    const bwL = (u, v) => bwW(19.5 - u, BWL.laneZ + v);
+    const BW_U0 = 25.1, BW_HALF = 0.5, BW_RB = 0.11, BW_RP = 0.06;
+    const bw = { g: null, ball: null, pins: [], ceil: [], line: null, frame: 0, roll: 0, total: 0, first: 0, fly: false, t: 0, settle: 0, b: null, frames: [] };
+    function pinGeo() {
+      const pts = [[0, 0], [0.028, 0], [0.04, 0.05], [0.058, 0.14], [0.06, 0.2], [0.045, 0.28], [0.028, 0.34], [0.03, 0.4], [0.034, 0.44], [0.028, 0.49], [0, 0.5]].map(([r, y]) => new T.Vector2(r, y));
+      return new T.LatheGeometry(pts, 12);
+    }
+    function buildBowling() {
+      const [x0, z0] = bwW(30.19, -32.62), [x1, z1] = bwW(-7, -22.06);
+      const minX = Math.min(x0, x1), maxX = Math.max(x0, x1), minZ = Math.min(z0, z1), maxZ = Math.max(z0, z1), cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, W = maxX - minX, D = maxZ - minZ, H = 7.2;
+      BWL.box = { minX, maxX, minZ, maxZ };
+      const g = new T.Group(); g.position.set(cx, 0, cz); scene.add(g); bw.g = g;
+      const C = 0x1e3a5f;
+      wbox(g, W + 0.8, H, 0.4, 0, H / 2, -D / 2 - 0.2, C); wbox(g, W + 0.8, H, 0.4, 0, H / 2, D / 2 + 0.2, C); wbox(g, 0.4, H, D, -W / 2 - 0.2, H / 2, 0, C); wbox(g, 0.4, H, D, W / 2 + 0.2, H / 2, 0, C);
+      const roof = wbox(g, W + 1.4, 0.5, D + 1.4, 0, H + 0.25, 0, 0x0f172a); world.halls.push({ roof, rect: { x: cx, z: cz, hw: W / 2, hd: D / 2 } });
+      wsolid(cx, minZ - 0.2, W / 2 + 0.4, 0.4, H); wsolid(cx, maxZ + 0.2, W / 2 + 0.4, 0.4, H); wsolid(minX - 0.2, cz, 0.4, D / 2, H); wsolid(maxX + 0.2, cz, 0.4, D / 2, H);
+      // the lanes themselves are off-limits on foot; the ball returns are solid
+      { const [lx] = bwL(0.4, 0); wsolid((lx + maxX) / 2, cz, (maxX - lx) / 2, D / 2 - 0.4, 2); }
+      [-29.8, -27.33, -24.86].forEach((mz) => { const [x, z] = bwW(22.15, mz); wsolid(x, z, 2.1, 0.8, 1.6); });
+      // outside: neon stripes, a pin on the roof, signs and a front door facing the pier
+      const neon = (w, x, y, z, col, ry) => { const m = new T.Mesh(new T.BoxGeometry(w, 0.25, 0.12), glowMat(col, 1.6)); m.position.set(x, y, z); if (ry) m.rotation.y = ry; g.add(m); return m; };
+      neon(W + 0.8, 0, H - 0.3, -D / 2 - 0.45, 0xf59e0b); neon(W + 0.8, 0, H - 0.3, D / 2 + 0.45, 0xf59e0b); neon(D, -W / 2 - 0.45, H - 0.3, 0, 0xf59e0b, Math.PI / 2);
+      const sTex = signTex("STRIKE BAY \u00b7 BOWLING", "#0b1d3a", "#fbbf24", 640, 110);
+      { const m = new T.Mesh(new T.PlaneGeometry(14, 2.4), glowMat(0xffffff, 1.5, { map: sTex })); m.position.set(0, H - 1.8, -D / 2 - 0.42); m.rotation.y = Math.PI; g.add(m); }
+      { const m = new T.Mesh(new T.PlaneGeometry(10, 1.7), glowMat(0xffffff, 1.5, { map: sTex })); m.position.set(-W / 2 - 0.42, H - 1.7, 0); m.rotation.y = -Math.PI / 2; g.add(m); }
+      { const pin = new T.Mesh(pinGeo(), new T.MeshLambertMaterial({ color: 0xffffff })); pin.scale.setScalar(9); pin.position.set(-W / 2 + 4, H + 0.5, 0); g.add(pin);
+        const band = new T.Mesh(new T.CylinderGeometry(0.31, 0.31, 0.25, 12), new T.MeshLambertMaterial({ color: 0xdc2626 })); band.position.set(-W / 2 + 4, H + 0.5 + 0.36 * 9, 0); g.add(band); }
+      // doors: outside on the west wall, an EXIT inside
+      wbox(g, 0.3, 4.2, 3.6, -W / 2 - 0.45, 2.1, 0, 0x7c2d12); { const m = new T.Mesh(new T.PlaneGeometry(3, 0.7), glowMat(0xffffff, 1.4, { map: signTex("BOWL \u2192", "#7c2d12", "#fde68a", 256, 60) })); m.position.set(-W / 2 - 0.62, 4.7, 0); m.rotation.y = -Math.PI / 2; g.add(m); }
+      { const d = new T.Mesh(new T.PlaneGeometry(2.6, 3.8), new T.MeshLambertMaterial({ color: 0x7c2d12 })); d.position.set(-W / 2 + 0.12, 1.9, 0); d.rotation.y = Math.PI / 2; g.add(d);
+        const e = new T.Mesh(new T.PlaneGeometry(1.6, 0.5), glowMat(0x22c55e, 1.6, { map: signTex("EXIT", "#14532d", "#bbf7d0", 192, 60) })); e.position.set(-W / 2 + 0.13, 4.2, 0); e.rotation.y = Math.PI / 2; g.add(e); }
+      addProp("bowldoor", minX - 0.5, cz, -Math.PI / 2); addProp("bowlexit", minX + 0.4, cz, Math.PI / 2);
+      { const [x, z] = bwL(-1.2, 0); addProp("bowl", x, z, 0); }
+      // pins and a ball for lane 2, plus full racks on the other lanes
+      const pg = pinGeo(), pm = new T.MeshLambertMaterial({ color: 0xf8fafc }), stripe = new T.MeshLambertMaterial({ color: 0xdc2626 });
+      const rack = []; for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) rack.push([BW_U0 + r * 0.19, (k - r / 2) * 0.24]);
+      bw.rack = rack;
+      rack.forEach(() => { const p = new T.Group(); const m = new T.Mesh(pg, pm); p.add(m); const st = new T.Mesh(new T.CylinderGeometry(0.031, 0.031, 0.03, 10), stripe); st.position.y = 0.36; p.add(st); p.scale.setScalar(BWL.S); scene.add(p); bw.pins.push({ g: p }); });
+      const rackIM = (geo, mat, k) => { const im = new T.InstancedMesh(geo, mat, 30), M = new T.Matrix4(), Sc = new T.Matrix4().makeScale(BWL.S * k, BWL.S * k, BWL.S * k); let i = 0;
+        [-23.54, -28.58, -31.09].forEach((mz) => rack.forEach(([u, v]) => { const [x, z] = bwW(19.5 - u, mz + v); M.makeTranslation(x, 0, z).multiply(Sc); im.setMatrixAt(i++, M); })); scene.add(im); return im; };
+      bw.deco = rackIM(pg, pm, 1);
+      // the uploaded pin and ball models replace the simple ones once they load
+      const glb = (f) => new Promise((res, rej) => { if (!window.GLTFLoader) return rej(new Error("no loader")); new window.GLTFLoader().load("assets/models/gta/world/" + f, (g) => res(g.scene), undefined, rej); });
+      glb("pin.glb").then((m) => { let mesh = null; m.updateMatrixWorld(true); m.traverse((o) => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return;
+        const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), k = 0.5 / 0.38;
+        bw.pins.forEach((p) => { p.g.clear(); const c = new T.Mesh(geo, mesh.material); c.scale.setScalar(k); p.g.add(c); });
+        scene.remove(bw.deco); bw.deco = rackIM(geo, mesh.material, k); }).catch((e) => console.warn("[GTA] pin", e));
+      glb("ball.glb").then((m) => { const box = new T.Box3().setFromObject(m), r = box.getSize(new T.Vector3()).x / 2 || 0.13; m.scale.setScalar(BW_RB * BWL.S / r); bw.ball.material.visible = false; bw.ball.add(m); }).catch((e) => console.warn("[GTA] ball", e));
+      bw.ball = new T.Mesh(new T.SphereGeometry(BW_RB * BWL.S, 18, 14), new T.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.25, metalness: 0.2 })); bw.ball.visible = false; scene.add(bw.ball);
+      { const geo = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]); bw.line = new T.Line(geo, new T.LineBasicMaterial({ color: 0xfbbf24 })); bw.line.visible = false; scene.add(bw.line); }
+      resetRack(true);
+      new Promise((res, rej) => { if (!window.GLTFLoader) return rej(new Error("no loader")); new window.GLTFLoader().load("assets/models/gta/world/bowling.glb", res, undefined, rej); }).then((gl) => {
+        const m = gl.scene; m.scale.setScalar(BWL.S); m.rotation.y = Math.PI; m.position.set(BWL.x + BWL.mx * BWL.S, 0, BWL.z + BWL.mz * BWL.S);
+        m.traverse((o) => { if (!o.isMesh) return; if (/^Bowling_pin/.test(o.name)) o.visible = false; o.updateWorldMatrix(true, false); const bb = new T.Box3().setFromObject(o); if (bb.min.y > 3.2 * BWL.S) bw.ceil.push(o); });
+        scene.add(m); bw.model = m;
+      }).catch((e) => console.warn("[GTA] bowling", e));
+    }
+    function resetRack(all) {
+      bw.rack.forEach(([u, v], i) => { const p = bw.pins[i]; if (all || !p.down) { p.u = u; p.v = v; p.vu = p.vv = 0; p.down = false; p.tilt = 0; p.dir = 0; p.gone = false; p.g.visible = true; } else { p.gone = true; p.g.visible = false; } placePin(p); });
+    }
+    function placePin(p) { const [x, z] = bwL(p.u, p.v); p.g.position.set(x, 0, z); p.g.rotation.set(0, 0, 0); if (p.tilt) { p.g.rotation.y = p.dir; p.g.rotateZ(p.tilt); } }
+    const bwInside = () => BWL.box && player.pos.x > BWL.box.minX && player.pos.x < BWL.box.maxX && player.pos.z > BWL.box.minZ && player.pos.z < BWL.box.maxZ;
+    function bowlDoor(out) {
+      const { minX } = BWL.box, cz = (BWL.box.minZ + BWL.box.maxZ) / 2;
+      if (out) { player.pos.set(minX - 3.5, 0, cz); player.yaw = -Math.PI / 2; flash("Left STRIKE BAY"); }
+      else { player.pos.set(minX + 3.2, 0, cz); player.yaw = Math.PI / 2; flash("\u{1F3B3} STRIKE BAY \u00b7 $10 a game"); }
+      tone([520, 390], 0.05, 0.03);
+    }
+    function startBowlingAgain() { if (ps.cash < 10) { flash("It costs " + money(10)); return; } setCash(ps.cash - 10, "STRIKE BAY bowling"); bw.frame = 0; bw.roll = 0; bw.total = 0; bw.frames = []; resetRack(true); bw.off = 0; sport.aim = Math.PI / 2; bowlSetup(); bowlInfo(); }
+    function startBowling() {
+      if (!startSport("bowl")) return;
+      bw.frame = 0; bw.roll = 0; bw.total = 0; bw.frames = []; bw.fly = false; bw.settle = 0; resetRack(true);
+      sport.aim = Math.PI / 2; bw.off = 0; bowlSetup(); bowlInfo();
+    }
+    function bowlSetup() { const [x, z] = bwL(-0.7, bw.off - 0.32); player.pos.set(x, 0, z); player.yaw = Math.PI / 2; bw.ball.visible = true; const [bx, bz] = bwL(0, bw.off); bw.ball.position.set(bx, BW_RB * BWL.S, bz); bw.line.visible = true; }
+    function bowlInfo(extra) {
+      const done = bw.frames.map((f) => f.x ? "X" : f.sp ? f.a + "/" : f.a + f.b).join(" \u00b7 ");
+      sportInfo(`<b>STRIKE BAY</b> \u00b7 Frame ${Math.min(bw.frame + 1, 5)}/5 \u00b7 Ball ${bw.roll + 1} \u00b7 Score <b>${bw.total}</b>${done ? "<br><small>" + done + "</small>" : ""}${extra ? "<br>" + extra : ""}`);
+    }
+    function bowlThrow(p) {
+      if (bw.fly) return; const ang = sport.aim - Math.PI / 2;     // + is to the right of the lane (toward -v)
+      bw.b = { u: 0, v: bw.off, vu: 6.5 + p * 5.5, vv: -Math.tan(ang) * (6.5 + p * 5.5), hook: (p - 0.72) * 0.7, gutter: false };
+      bw.fly = true; bw.t = 0; bw.settle = 0; bw.line.visible = false; oneShot("wave"); tone([140, 110], 0.18, 0.05);
+    }
+    function bowlStep(h) {
+      const b = bw.b;
+      if (!b.gutter) b.vv += b.hook * h; b.u += b.vu * h; b.v += b.vv * h;
+      if (!b.gutter && Math.abs(b.v) > BW_HALF && b.u < BW_U0 - 0.3) { b.gutter = true; b.v = Math.sign(b.v) * 0.62; b.vv = 0; }
+      for (const p of bw.pins) { if (p.gone) continue;
+        if (!b.gutter) { const du = p.u - b.u, dv = p.v - b.v, d = Math.hypot(du, dv); if (d < BW_RB + BW_RP && d > 1e-4) { const nu = du / d, nv = dv / d, vn = b.vu * nu + b.vv * nv;
+          if (vn > 0) { const k = 1.2 + Math.random() * 0.5; p.vu += nu * vn * k + (Math.random() - 0.5) * 0.5; p.vv += nv * vn * k + (Math.random() - 0.5) * 1.2; b.vu -= nu * vn * 0.3; b.vv -= nv * vn * 0.3; if (vn * k > 0.4) p.down = true; }
+          const push = BW_RB + BW_RP - d; p.u += nu * push; p.v += nv * push; } }
+        for (const q of bw.pins) { if (q === p || q.gone) continue; const du = q.u - p.u, dv = q.v - p.v, d = Math.hypot(du, dv); if (d < BW_RP * 2.1 && d > 1e-4) { const nu = du / d, nv = dv / d, rel = (p.vu - q.vu) * nu + (p.vv - q.vv) * nv;
+          if (rel > 0) { const j = rel * (0.7 + Math.random() * 0.2); p.vu -= nu * j; p.vv -= nv * j; q.vu += nu * j; q.vv += nv * j; if (j > 0.45) { p.down = true; q.down = true; } } const push = (BW_RP * 2.1 - d) / 2; p.u -= nu * push; p.v -= nv * push; q.u += nu * push; q.v += nv * push; } }
+      }
+      for (const p of bw.pins) { if (p.gone) continue; const f = Math.exp(-(p.down ? 2.2 : 6) * h); p.vu *= f; p.vv *= f; p.u += p.vu * h; p.v += p.vv * h;
+        if (p.u > BW_U0 + 1.1 || Math.abs(p.v) > 0.75) { p.gone = true; p.down = true; p.g.visible = false; } }
+    }
+    function updateBowl(dt) {
+      if (!bw.g) return;
+      // hide the alley's ceiling while you're inside so the camera can see in
+      const inside = bwInside() && !inCar; if (bw.ceilIn !== inside) { bw.ceilIn = inside; bw.ceil.forEach((o) => { o.visible = !inside; }); }
+      if (!(sport.on && sport.kind === "bowl")) return;
+      sport.aim = Math.PI / 2;
+      if (!bw.fly && !bw.settle && !bw.over) {           // aiming: slide left / right along the foul line
+        if (sport.aimDir) { bw.off = clamp(bw.off + sport.aimDir * dt * 0.35, -0.42, 0.42); bowlSetup(); }
+        const ang = sport.aim - Math.PI / 2, [ax, az] = bwL(0, bw.off), [bx, bz] = bwL(BW_U0, bw.off - Math.tan(ang) * BW_U0);
+        const a = bw.line.geometry.attributes.position; a.setXYZ(0, ax, 0.12, az); a.setXYZ(1, bx, 0.12, bz); a.needsUpdate = true; bw.line.visible = true; return;
+      }
+      if (bw.fly) { bw.t += dt; const n = 6; for (let i = 0; i < n; i++) bowlStep(dt / n);
+        const b = bw.b, [x, z] = bwL(b.u, b.v); bw.ball.position.set(x, BW_RB * BWL.S, z); bw.ball.rotation.z -= b.vu * dt * 4;
+        if (b.u > BW_U0 + 1.3 || bw.t > 6) { bw.fly = false; bw.ball.visible = false; bw.settle = 2.2; tone([90, 70], 0.25, 0.06); } }
+      else if (bw.settle) { bw.settle -= dt; const n = 4; for (let i = 0; i < n; i++) { const b = bw.b; b.u = 99; bowlStep(dt / n); } if (bw.settle <= 0) { bw.settle = 0; bowlScore(); } }
+      bw.pins.forEach((p) => { if (p.gone) return; if (p.down) { const sp = Math.hypot(p.vu, p.vv); if (sp > 0.05) p.dir = Math.atan2(p.vv, p.vu); p.tilt = Math.min(Math.PI / 2, p.tilt + dt * 7); } placePin(p); });
+    }
+    function bowlScore() {
+      const downNow = bw.pins.filter((p) => p.down).length;
+      if (bw.roll === 0) {
+        bw.first = downNow;
+        if (downNow === 10) { bw.frames.push({ x: true, a: 10, b: 0 }); bw.total += 20; flash("\u{1F3B3} STRIKE!"); pdone("bowl"); tone([523, 659, 784, 1047], 0.08, 0.06); return bowlNext(); }
+        bw.roll = 1; flash(downNow ? downNow + " PIN" + (downNow > 1 ? "S" : "") : "GUTTER BALL"); resetRack(false); bowlSetup(); bowlInfo(); return;
+      }
+      const second = downNow - bw.first, spare = downNow === 10;
+      bw.frames.push({ sp: spare, a: bw.first, b: second }); bw.total += downNow + (spare ? 5 : 0);
+      flash(spare ? "\u2728 SPARE!" : second + " more \u00b7 " + downNow + " this frame"); if (spare) tone([523, 784], 0.08, 0.05);
+      bowlNext();
+    }
+    function bowlNext() {
+      bw.frame++; bw.roll = 0; resetRack(true);
+      if (bw.frame >= 5) { const best = pset.bowlBest || 0; if (bw.total > best) { pset.bowlBest = bw.total; saveP(); }
+        toast("messages", "STRIKE BAY", "Final score " + bw.total + (bw.total > best ? " \u00b7 new best!" : " \u00b7 best " + best)); bowlInfo("<b>Game over!</b> Tap BOWL to play again or Quit.");
+        bw.over = true; bw.ball.visible = false; bw.line.visible = false; return; }
+      bowlSetup(); bowlInfo();
+    }
+    function bowlCamera(dt) {
+      let cu = -3.6, cy = 2.4, lu = 16, ly = 0.3;
+      if (bw.fly && bw.b) { cu = Math.min(bw.b.u - 3, BW_U0 - 3.6); cy = 1.4; lu = cu + 8; }
+      else if (bw.settle) { cu = BW_U0 - 3.6; cy = 1.5; lu = BW_U0 + 0.4; ly = 0; }
+      const [x, z] = bwL(cu, bw.b && (bw.fly || bw.settle) ? 0 : bw.off), [lx, lz] = bwL(lu, 0);
+      camera.position.lerp(new T.Vector3(x, cy * BWL.S, z), clamp(dt * 4, 0, 1)); camera.lookAt(lx, ly * BWL.S, lz);
+    }
     // ---- every frame
     function updateWorld(dt) {
-      updateSmokeFx(dt); updateClub(dt);
+      updateSmokeFx(dt); updateClub(dt); updateBowl(dt);
       updateClock(dt); updateLamps(); updateRace(dt); updateHeadlights(); updateSport(dt); updateJunk(dt); updateOcean(dt); updateSnake(dt); updateBlanket(dt); updateKid(dt); updateMate(dt); updateHearts(dt); updateTalk(dt); updateGas(dt); updateGold(dt);
       if (rushT > 0) { rushT -= dt; if (rushT <= 0) { host.classList.remove("rush"); flash("Sugar crash... \u{1F634}"); } }
       if (world.fountain) world.fountain.position.y = 1.02 + Math.sin(nowMs() / 400) * 0.03;
@@ -3227,7 +3385,7 @@
     function toggleCar() { if (dead) return;
       if (!charReady) return;
       if (inPlane) return exitPlane();
-      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "fish" ? startFishing() : pr.kind === "hoops" ? startHoops() : pr.kind === "dance" ? startDance() : pr.kind === "jetski" ? startSki() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
+      if (!inCar) { const pr = nearProp(); if (pr) return pr.kind === "pc" ? openOS(pr) : pr.kind === "arcade" ? openArcade() : pr.kind === "golf" ? startGolf() : pr.kind === "fish" ? startFishing() : pr.kind === "hoops" ? startHoops() : pr.kind === "dance" ? startDance() : pr.kind === "bowl" ? startBowling() : pr.kind === "bowldoor" ? bowlDoor(false) : pr.kind === "bowlexit" ? bowlDoor(true) : pr.kind === "jetski" ? startSki() : pr.kind === "kick" ? startKicks() : pr.kind === "fridge" ? (pdone("fizz"), drinkScene(25)) : pr.kind === "movie" ? movieNight() : pr.kind === "ferris" ? ferrisRide() : pr.kind === "metro" ? metroRide(pr) : pr.kind === "library" || pr.kind === "shelf" ? openBooks(pr.kind) : openShop(pr); }
       if (!inCar) { const pl = nearestPlane(); if (pl) return enterPlane(pl); }
       if (!inCar && talkTo()) return;
       if (inCar) {
@@ -4000,7 +4158,7 @@
     let mapOpen = false, mapView = { x: 0, z: 0, k: 2 }, wp = null, route = [], routeT = 0;
     const FUN_PINS = [["\u{1F3E0}", "Safe house", -44, 44], ["\u{1F4DA}", "Library", -132, -88], ["\u{1F3E6}", "Bank", -88, 88], ["\u{1F3A1}", "Ferris wheel", 88, -88], ["\u{1F333}", "Harbor Park", 44, -44],
       ["\u{1F687}", "Metro", 88, 128], ["\u{1F687}", "Metro", -88, -128], ["\u26FD", "Gas & body shop", -132, 132], ["\u26F3", "Mini golf", 132, -132], ["\u{1F3C8}", "Stadium", 132, 88],
-      ["\u{1F6E9}\uFE0F", "Air Guard base", 360, 104], ["\u{1F3D6}\uFE0F", "Harbor Beach", -60, 166], ["\u{1F3A3}", "Fishing pier", 30, 228], ["\u{1F6A4}", "Jet skis", -24, 168], ["\u{1F3C1}", "Street race (drive in)", 22, 34], ["\u{1F3C0}", "Beach court", 125, 164], ["\u{1FAA9}", "PULSE club", -120, 163]];
+      ["\u{1F6E9}\uFE0F", "Air Guard base", 360, 104], ["\u{1F3D6}\uFE0F", "Harbor Beach", -60, 166], ["\u{1F3A3}", "Fishing pier", 30, 228], ["\u{1F6A4}", "Jet skis", -24, 168], ["\u{1F3C1}", "Street race (drive in)", 22, 34], ["\u{1F3C0}", "Beach court", 125, 164], ["\u{1FAA9}", "PULSE club", -120, 163], ["\u{1F3B3}", "STRIKE BAY bowling", 75, 161]];
     const SHOP_PINS = [{ n: "Gun Store", key: "revolver", col: "#ffd23f" }, { n: "Army Surplus", key: "grenade", col: "#66ff88" }, { n: "Ranger rifle", key: "rifle", col: "#ff8a3d" }];
     // GPS: Dijkstra over the street grid's intersections, entering and leaving at the nearest street point
     function streetPoint(x, z) {
@@ -5696,7 +5854,9 @@
     initMissions();
     cityModels = loadCityModels().then((n) => { cityPlaced = n; if (home.rect) mapRects.push(home.rect); return n; }).catch((e) => { console.warn("[GTA] city models:", e); cityPlaced = 0; return 0; });
     bootSequence(startIntro);   // Rockstar-style publisher splash, then the LOS SANTOS cinematic
-    host.__gta = { dance: () => ({ on: dnc.on, hits: dnc.hits, score: dnc.score, next: (dnc.cues.find((c) => !c.res) || {}).m, nb: (dnc.cues.find((c) => !c.res) || {}).b, beat: clubBeat(), endT: dnc.endT }), danceHit, clubPos: () => [CLUB.x, CLUB.z], clubVol: () => club.gain ? club.gain.gain.value : 0, floorReady: () => !!club.mixer,
+    host.__gta = { bowlSim: (off, p) => { const save = bw.b; resetRack(true); bw.b = { u: 0, v: off, vu: 6.5 + p * 5.5, vv: 0, hook: (p - 0.72) * 0.7, gutter: false }; for (let i = 0; i < 900; i++) { if (bw.b.u > 99) bw.b.u = 99; bowlStep(0.01); if (bw.b.u > BW_U0 + 1.3) bw.b.u = 99; } const n = bw.pins.filter((q) => q.down).length; resetRack(true); bw.b = save; return n; },
+      bowl: () => ({ on: sport.on && sport.kind === "bowl", frame: bw.frame, roll: bw.roll, total: bw.total, fly: bw.fly, settle: bw.settle, over: !!bw.over, down: bw.pins.filter((p) => p.down).length, model: !!bw.model, frames: bw.frames }), bowlDoorPos: () => { const b = BWL.box; return [b.minX, (b.minZ + b.maxZ) / 2]; },
+      dance: () => ({ on: dnc.on, hits: dnc.hits, score: dnc.score, next: (dnc.cues.find((c) => !c.res) || {}).m, nb: (dnc.cues.find((c) => !c.res) || {}).b, beat: clubBeat(), endT: dnc.endT }), danceHit, clubPos: () => [CLUB.x, CLUB.z], clubVol: () => club.gain ? club.gain.gain.value : 0, floorReady: () => !!club.mixer,
       smokeLive: () => smk.live, smokeSrcN: () => smokeSrc.length, cloudsN: () => smokeClouds.length, smokeInv: () => inv.smoke, inSmoke: () => inSmoke(player.pos), giveSmoke: (n) => { inv.smoke += n; nadeSel = "smoke"; updateWeaponHUD(); }, burn: () => DRV.burn, brake: (on) => { pedal.brake = !!on; }, wanted: () => wanted, blowNear: () => { const v = vehicles.find((q) => !q.ai && q.hp != null && !q.wreck && q !== inCar); if (v) blowUp(v); return !!v; }, ventsN: () => VENTS.length, vent0: () => VENTS[0], clouds: () => smokeClouds.map((c) => ({ x: c.x, z: c.z, t: c.t })),
       player, cine, pickups: () => pickups.map((p) => ({ key: p.key, got: p.got })), equipped: () => equipped, ammo: () => ammo, grenades: () => inv.grenade, npcAlive: () => npcs.filter((n) => n.alive).length, reloading: () => reloading, reloadT: () => reloadT, fire, throwGrenade, startReload, togglePhone, phoneApp: (id) => phoneApp(id), setPos: (x, z) => player.pos.set(x, 0, z),
       wanted: () => wanted, health: () => health, cops: () => cops.length, addWanted: (n) => addWanted(n), hurt: (n) => setHealth(health - n),
