@@ -1385,17 +1385,20 @@
           filtered = list.filter((g) => (cat === "All" || g.c === cat) && words.every((w) => g.n.toLowerCase().includes(w) || g.k.includes(w) || g.c.toLowerCase().includes(w)));
           grid.innerHTML = ""; shown = 0; stat.style.display = f || cat !== "All" ? "none" : "";
           count.textContent = (cat === "All" ? "Graphics" : cat) + " · " + filtered.length.toLocaleString();
-          if (!filtered.length) grid.appendChild(el(`<div class="cv-empty">Nothing matches "${esc(q.value)}". Try another word, like "dog", "star" or "pizza".</div>`));
+          if (!filtered.length) grid.appendChild(el(`<div class="cv-empty" style="grid-column:1/-1">Nothing matches "${esc(q.value)}". Try another word, like "dog", "star" or "pizza".</div>`));
           drawMore();
         };
         CATS.forEach((c) => { const b = el(`<button class="cv-el-chip${c === cat ? " on" : ""}">${c}</button>`); b.onclick = () => { cat = c; chips.querySelectorAll(".cv-el-chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); }; chips.appendChild(b); });
         q.oninput = () => draw();
         more.onclick = () => drawMore();
-        P.onscroll = () => { if (shown < filtered.length && P.scrollTop + P.clientHeight > P.scrollHeight - 600) drawMore(); };
+        const SC = P.parentElement || P;   // .cv-panel is the element that scrolls
+        const onSc = () => { if (!grid.isConnected) { SC.removeEventListener("scroll", onSc); return; } if (shown < filtered.length && SC.scrollTop + SC.clientHeight > SC.scrollHeight - 600) drawMore(); };
+        SC.addEventListener("scroll", onSc);
         draw();
         if (!window.__cvCatalog) window.__cvCatalog = fetch("assets/cv_elements/catalog.json?v=2").then((r) => r.ok ? r.json() : null).catch(() => null);
         window.__cvCatalog.then((cat2) => {
-          if (!cat2 || !cat2.items || P.querySelector(".cv-el-grid") !== grid) return;
+          if (!cat2 || !cat2.items) { window.__cvCatalog = null; return; }   // try again next time the panel opens
+          if (P.querySelector(".cv-el-grid") !== grid) return;
           list = list.concat(cat2.items.map((g) => ({ n: g.n, c: g.c, k: g.k || "", s: "assets/cv_elements/" + g.s, z: g.z })));
           credits.textContent = cat2.credits || ""; draw();
         });

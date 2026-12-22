@@ -1442,7 +1442,8 @@
         } else if (pd < 7 && !inCar && !inPlane && !cine.active) {   // runs over to say hi, then sits and wags
           if (d.mode !== "sit" && d.mode !== "come") { d.mode = "come"; dogBark(d); }
           d.yaw = Math.atan2(player.pos.x - d.x, player.pos.z - d.z);
-          if (pd > 2.3) { d.mode = "come"; spd = 5; dogStep(d, d.x + Math.sin(d.yaw) * spd * dt, d.z + Math.cos(d.yaw) * spd * dt); } else { d.mode = "sit"; sit = true; }
+          const mx = (d.x + player.pos.x) / 2, mz = (d.z + player.pos.z) / 2;   // a wall in between: just sit and wag instead of running in place
+          if (pd > 2.3 && !nearestBlocked(mx, mz)) { d.mode = "come"; spd = 5; const ox = d.x, oz = d.z; dogStep(d, d.x + Math.sin(d.yaw) * spd * dt, d.z + Math.cos(d.yaw) * spd * dt); if (Math.hypot(d.x - ox, d.z - oz) < spd * dt * 0.3) { spd = 0; d.mode = "sit"; sit = true; } } else { d.mode = "sit"; sit = true; }
         } else {   // wanders around its home spot
           if (d.mode !== "wander") { d.mode = "wander"; d.wT = 0.5; }
           d.wT -= dt; if (d.wT <= 0) { d.wT = 3 + Math.random() * 5; const a = Math.random() * 6.28, r = Math.random() * d.r; d.tx = d.hx + Math.sin(a) * r; d.tz = d.hz + Math.cos(a) * r; }
