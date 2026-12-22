@@ -1206,12 +1206,12 @@
     }
 
     // Drop an image element onto the stage, sizing it from the image's natural aspect ratio.
-    function addImage(src) {
+    function addImage(src, size) {
       const img = new Image();
       img.onload = () => {
-        const maxW = Math.min(ty.w * 0.6, 360, img.naturalWidth || 240);
+        const maxW = Math.min(ty.w * 0.6, 360, (size && size.w) || img.naturalWidth || 240);
         const w = Math.max(60, Math.round(maxW));
-        const ratio = (img.naturalHeight || 1) / (img.naturalWidth || 1);
+        const ratio = size && size.w ? (size.h || size.w) / size.w : (img.naturalHeight || 1) / (img.naturalWidth || 1);
         design.els.push({ t: "image", x: 40, y: 40, w, h: Math.round(w * ratio), src });
         render(); selectEl(design.els.length - 1); record();
       };
@@ -1350,24 +1350,54 @@
           list.appendChild(c);
         });
       } else if (id === "elements") {
-        P.innerHTML = `<div class="cv-panel-h">Shapes</div>
-          <button class="cv-tool" data-add="rect">▭ Rectangle</button>
-          <button class="cv-tool" data-add="circle">● Circle</button>
-          <div class="cv-panel-h">Frames</div>
-          <div class="cv-frame-grid"></div>
-          <div class="cv-panel-h">Graphics</div>
-          <div class="cv-el-grid"></div>`;
+        P.innerHTML = `
+          <div class="cv-up-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input class="cv-el-q" placeholder="Search thousands of elements"></div>
+          <div class="cv-el-chips"></div>
+          <div class="cv-el-static">
+            <div class="cv-panel-h">Shapes</div>
+            <button class="cv-tool" data-add="rect">▭ Rectangle</button>
+            <button class="cv-tool" data-add="circle">● Circle</button>
+            <div class="cv-panel-h">Frames</div>
+            <div class="cv-frame-grid"></div>
+          </div>
+          <div class="cv-panel-h cv-el-count">Graphics</div>
+          <div class="cv-el-grid cv-el-grid3"></div>
+          <button class="cv-el-more">Show more</button>
+          <div class="cv-el-credits"></div>`;
         const fgrid = P.querySelector(".cv-frame-grid");
         FRAMES.forEach((f) => {
           const c = el(`<button class="cv-frame-card" title="${esc(f.name)} frame"><span class="cv-frame-mini cv-frame-${f.shape}"></span></button>`);
           c.onclick = () => addFrame(f.shape);
           fgrid.appendChild(c);
         });
-        const grid = P.querySelector(".cv-el-grid");
-        ELEMENTS.forEach((g) => {
-          const c = el(`<button class="cv-el-card" title="${esc(g.name)}"><img src="${esc(g.src)}?v=1" alt="${esc(g.name)}" draggable="false"></button>`);
-          c.onclick = () => addImage(g.src);
-          grid.appendChild(c);
+        // The library: the hand-made stickers, then thousands of emoji, icons and shapes from assets/cv_elements/catalog.json
+        const grid = P.querySelector(".cv-el-grid"), q = P.querySelector(".cv-el-q"), chips = P.querySelector(".cv-el-chips"), more = P.querySelector(".cv-el-more"), count = P.querySelector(".cv-el-count"), credits = P.querySelector(".cv-el-credits"), stat = P.querySelector(".cv-el-static");
+        const CATS = ["All", "Stickers", "Shapes", "Smileys", "People", "Animals", "Food", "Travel", "Activities", "Objects", "Symbols", "Icons"];
+        let cat = "All", list = ELEMENTS.map((g) => ({ n: g.name, c: "Stickers", k: "sticker", s: g.src + "?v=1", z: 0 })), shown = 0, filtered = list;
+        const PAGE = 90;
+        const drawMore = () => {
+          const end = Math.min(filtered.length, shown + PAGE), frag = document.createDocumentFragment();
+          for (let i = shown; i < end; i++) { const g = filtered[i]; const c = el(`<button class="cv-el-card" title="${esc(g.n)}"><img src="${esc(g.s)}" alt="${esc(g.n)}" loading="lazy" draggable="false"></button>`); c.onclick = () => addImage(g.s, g.z ? { w: g.z, h: g.z } : null); frag.appendChild(c); }
+          grid.appendChild(frag); shown = end; more.style.display = shown < filtered.length ? "block" : "none";
+        };
+        const draw = () => {
+          const f = q.value.trim().toLowerCase(), words = f.split(/\s+/).filter(Boolean);
+          filtered = list.filter((g) => (cat === "All" || g.c === cat) && words.every((w) => g.n.toLowerCase().includes(w) || g.k.includes(w) || g.c.toLowerCase().includes(w)));
+          grid.innerHTML = ""; shown = 0; stat.style.display = f || cat !== "All" ? "none" : "";
+          count.textContent = (cat === "All" ? "Graphics" : cat) + " · " + filtered.length.toLocaleString();
+          if (!filtered.length) grid.appendChild(el(`<div class="cv-empty">Nothing matches "${esc(q.value)}". Try another word, like "dog", "star" or "pizza".</div>`));
+          drawMore();
+        };
+        CATS.forEach((c) => { const b = el(`<button class="cv-el-chip${c === cat ? " on" : ""}">${c}</button>`); b.onclick = () => { cat = c; chips.querySelectorAll(".cv-el-chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); }; chips.appendChild(b); });
+        q.oninput = () => draw();
+        more.onclick = () => drawMore();
+        P.onscroll = () => { if (shown < filtered.length && P.scrollTop + P.clientHeight > P.scrollHeight - 600) drawMore(); };
+        draw();
+        if (!window.__cvCatalog) window.__cvCatalog = fetch("assets/cv_elements/catalog.json?v=2").then((r) => r.ok ? r.json() : null).catch(() => null);
+        window.__cvCatalog.then((cat2) => {
+          if (!cat2 || !cat2.items || P.querySelector(".cv-el-grid") !== grid) return;
+          list = list.concat(cat2.items.map((g) => ({ n: g.n, c: g.c, k: g.k || "", s: "assets/cv_elements/" + g.s, z: g.z })));
+          credits.textContent = cat2.credits || ""; draw();
         });
       } else if (id === "text") {
         P.innerHTML = `

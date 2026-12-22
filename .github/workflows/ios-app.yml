@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # publishes the IPA as the "win12-manager-latest" release
 
 concurrency:
   group: ios-app
@@ -67,6 +67,17 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish release "win12-manager-latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete win12-manager-latest --yes --cleanup-tag || true
+          gh release create win12-manager-latest \
+            out/Win12Manager.ipa out/Win12Manager.ipa.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "Win12 Manager iPad app (latest)" \
+            --notes "Win12 Manager: runs Windows 12 full screen, shows every version from the commit timeline, chats with Claude about the code and tracks bugs. Unsigned: install Win12Manager.ipa with AltStore, SideStore or Sideloadly using your Apple ID. Built automatically from commit ${GITHUB_SHA::7}."
 
       - name: Upload build log (when the build fails)
         if: failure()
