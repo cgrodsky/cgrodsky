@@ -1,0 +1,146 @@
+import SwiftUI
+import WebKit
+
+/// The Windows 12 web view. Loads `win12://<sha>/index.html` for the chosen commit.
+struct Win12WebView: UIViewRepresentable {
+    let sha: String?
+    let reloadToken: Int
+    @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var state: AppState
+
+    func makeCoordinator() -> Coordinator { Coordinator(state: state) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(Win12SchemeHandler(settings: settings), forURLScheme: Win12SchemeHandler.scheme)
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        config.websiteDataStore = .default()
+
+        let content = WKUserContentController()
+        content.addUserScript(WKUserScript(source: Self.startupScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        config.userContentController = content
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
+        webView.allowsBackForwardNavigationGestures = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.bounces = false
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        if #available(iOS 16.4, *) { webView.isInspectable = true }
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        let co = context.coordinator
+        guard let sha = sha else { return }
+        if co.loadedSha != sha || co.loadedToken != reloadToken {
+            co.loadedSha = sha
+            co.loadedToken = reloadToken
+            if let url = Win12SchemeHandler.url(sha: sha) {
+                webView.load(URLRequest(url: url))
+            }
+        }
+    }
+
+    /// Runs before any page script. Pages served from a custom scheme may be refused localStorage
+    /// by WebKit; Windows 12 saves everything there, so give it an in-memory one in that case.
+    static let startupScript = """
+    (function () {
+      function works(s) { try { var k = '__w12mgr'; s.setItem(k, '1'); s.removeItem(k); return true; } catch (e) { return false; } }
+      function shim() {
+        var m = {};
+        return {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+          setItem: function (k, v) { m[k] = String(v); },
+          removeItem: function (k) { delete m[k]; },
+          clear: function () { m = {}; },
+          key: function (i) { return Object.keys(m)[i] || null; },
+          get length() { return Object.keys(m).length; }
+        };
+      }
+      ['localStorage', 'sessionStorage'].forEach(function (name) {
+        var ok = false;
+        try { ok = works(window[name]); } catch (e) { ok = false; }
+        if (!ok) { try { Object.defineProperty(window, name, { value: shim(), configurable: true }); } catch (e) {} }
+      });
+      window.WIN12_NATIVE = { platform: 'ios', manager: true, version: '1.0' };
+    })();
+    """
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        var loadedSha: String?
+        var loadedToken = -1
+        let state: AppState
+
+        init(state: AppState) { self.state = state }
+
+        private func report(loading: Bool, error: String?? = nil) {
+            let state = self.state
+            Task { @MainActor in
+                state.webLoading = loading
+                if let error = error { state.webError = error }
+            }
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            report(loading: true, error: .some(nil))
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            report(loading: false)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            report(loading: false, error: .some(error.localizedDescription))
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            let cancelled = (error as NSError).code == NSURLErrorCancelled
+            report(loading: false, error: cancelled ? nil : .some(error.localizedDescription))
+        }
+
+        // Links that want a new window (target=_blank / window.open) go to Safari.
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                UIApplication.shared.open(url)
+            }
+            return nil
+        }
+
+        // alert() / confirm() / prompt() from the page.
+        private func present(_ alert: UIAlertController, from webView: WKWebView) {
+            var top = webView.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            top?.present(alert, animated: true)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            present(a, from: webView)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            present(a, from: webView)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+            let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+            a.addTextField { $0.text = defaultText }
+            a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+            a.addAction(UIAlertAction(title: "OK", style: .default) { [weak a] _ in completionHandler(a?.textFields?.first?.text ?? "") })
+            present(a, from: webView)
+        }
+    }
+}

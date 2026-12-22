@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// Tab 1: Windows 12 full screen, with a small chip that says which version is loaded.
+struct WindowsTab: View {
+    @EnvironmentObject var state: AppState
+    @State private var chipHidden = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let commit = state.current {
+                Win12WebView(sha: commit.sha, reloadToken: state.reloadToken)
+                    .ignoresSafeArea(edges: [.horizontal, .top])
+            } else {
+                waiting
+            }
+            VersionChip(hidden: $chipHidden)
+                .padding(.top, 6)
+        }
+        .background(Color.black)
+    }
+
+    private var waiting: some View {
+        VStack(spacing: 14) {
+            if let err = state.commitsError {
+                Image(systemName: "wifi.exclamationmark").font(.system(size: 40)).foregroundColor(M3.error)
+                Text(err).font(.system(size: 15)).foregroundColor(M3.onSurfaceVariant).multilineTextAlignment(.center)
+                Button("Try again") { Task { await state.refreshCommits() } }.buttonStyle(M3FilledButton())
+            } else {
+                ProgressView().tint(M3.primary)
+                Text("Finding the newest version of Windows 12…").font(.system(size: 15)).foregroundColor(M3.onSurfaceVariant)
+            }
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(M3.background)
+    }
+}
+
+/// "v · 1a2b3c4 · Dec 20, 8:20 PM · Snack bar polish…"  [Newest] [reload] [hide]
+struct VersionChip: View {
+    @EnvironmentObject var state: AppState
+    @Binding var hidden: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if hidden {
+                Button { withAnimation { hidden = false } } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .buttonStyle(M3IconButton(filled: true))
+            } else if let c = state.current {
+                HStack(spacing: 8) {
+                    Image(systemName: state.isNewest ? "sparkles" : "clock.arrow.circlepath")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(state.isNewest ? M3.success : M3.tertiary)
+                    Text(state.isNewest ? "NEWEST" : "OLD VERSION")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(state.isNewest ? M3.success : M3.tertiary)
+                    Text(c.shortSha)
+                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .foregroundColor(M3.primary)
+                    Text(Fmt.short.string(from: c.date))
+                        .font(.system(size: 13))
+                        .foregroundColor(M3.onSurfaceVariant)
+                    Text(c.title)
+                        .font(.system(size: 13))
+                        .foregroundColor(M3.onSurface)
+                        .lineLimit(1)
+                        .frame(maxWidth: 360, alignment: .leading)
+                    if state.webLoading {
+                        ProgressView().tint(M3.primary).scaleEffect(0.7)
+                    }
+                }
+                .padding(.leading, 14)
+                if !state.isNewest {
+                    Button("Newest") { state.showNewest() }
+                        .buttonStyle(M3FilledButton())
+                }
+                Button { state.reloadWeb() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(M3IconButton())
+                Button { withAnimation { hidden = true } } label: { Image(systemName: "chevron.up") }
+                    .buttonStyle(M3IconButton())
+                    .padding(.trailing, 4)
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(M3.surfaceContainerHigh.opacity(0.94)))
+        .overlay(Capsule().stroke(M3.outlineVariant, lineWidth: 1))
+        .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
+        .fixedSize(horizontal: true, vertical: false)
+        .animation(.easeInOut(duration: 0.2), value: state.webLoading)
+    }
+}

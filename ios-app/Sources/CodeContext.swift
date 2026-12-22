@@ -1,0 +1,162 @@
+import Foundation
+
+/// A piece of code sent to Claude: one file (or parts of it), every line prefixed with its number.
+struct CodeSnippet: Equatable {
+    let path: String
+    let text: String
+    let partial: Bool
+}
+
+/// Loads the code files of one commit (lazily, cached) and picks what is relevant to a question.
+actor CodeIndex {
+    let api: GitHubAPI
+    let sha: String
+    let folder: String
+
+    private var tree: [TreeEntry]?
+    private var texts: [String: String] = [:]
+
+    init(api: GitHubAPI, sha: String, folder: String) {
+        self.api = api
+        self.sha = sha
+        self.folder = folder
+    }
+
+    private static let skipDirs: Set<String> = ["vendor", "assets", "docs", "ios", "ios-app", "iso", "cloudflare", "node_modules", ".github"]
+    private static let codeExts: Set<String> = ["html", "js", "css"]
+
+    /// Code files (html/js/css) of the Windows 12 folder, paths relative to that folder.
+    func codeFiles() async throws -> [TreeEntry] {
+        if let t = tree { return t }
+        let all = try await api.tree(sha: sha)
+        let prefix = folder.isEmpty ? "" : folder + "/"
+        let picked: [TreeEntry] = all.compactMap { e in
+            guard e.path.hasPrefix(prefix) else { return nil }
+            let rel = String(e.path.dropFirst(prefix.count))
+            let parts = rel.split(separator: "/").map(String.init)
+            guard let name = parts.last, !parts.dropLast().contains(where: { Self.skipDirs.contains($0) }) else { return nil }
+            let ext = (name as NSString).pathExtension.lowercased()
+            guard Self.codeExts.contains(ext), !name.hasSuffix(".min.js") else { return nil }
+            if let size = e.size, size > 1_500_000 { return nil }
+            return TreeEntry(path: rel, type: e.type, size: e.size)
+        }.sorted { $0.path < $1.path }
+        tree = picked
+        return picked
+    }
+
+    func text(of path: String) async throws -> String {
+        if let t = texts[path] { return t }
+        let full = folder.isEmpty ? path : folder + "/" + path
+        let t = try await api.rawText(sha: sha, path: full)
+        texts[path] = t
+        return t
+    }
+
+    /// Full file when it is small, otherwise windows around the lines that match the keywords.
+    func snippet(for path: String, keywords: [String], focusLines: [ClosedRange<Int>] = [], limit: Int) async throws -> CodeSnippet {
+        let text = try await text(of: path)
+        let lines = text.components(separatedBy: "\n")
+        if text.count <= limit {
+            return CodeSnippet(path: path, text: Self.numbered(lines, from: 0), partial: false)
+        }
+        // Lines worth showing: explicit ranges first, then keyword hits.
+        var ranges: [ClosedRange<Int>] = focusLines.map { max(0, $0.lowerBound - 40)...min(lines.count - 1, $0.upperBound + 40) }
+        if ranges.isEmpty && !keywords.isEmpty {
+            let lowered = keywords.map { $0.lowercased() }
+            for (i, line) in lines.enumerated() {
+                let l = line.lowercased()
+                if lowered.contains(where: { l.contains($0) }) {
+                    ranges.append(max(0, i - 50)...min(lines.count - 1, i + 50))
+                }
+            }
+        }
+        if ranges.isEmpty {
+            ranges = [0...min(lines.count - 1, 250)]
+        }
+        // Merge overlapping windows, then take them in order until the limit is reached.
+        ranges.sort { $0.lowerBound < $1.lowerBound }
+        var merged: [ClosedRange<Int>] = []
+        for r in ranges {
+            if let last = merged.last, r.lowerBound <= last.upperBound + 1 {
+                merged[merged.count - 1] = last.lowerBound...max(last.upperBound, r.upperBound)
+            } else {
+                merged.append(r)
+            }
+        }
+        var out = "(\(lines.count) lines in this file; only the parts that looked relevant are shown)\n"
+        for r in merged {
+            let chunk = Self.numbered(Array(lines[r]), from: r.lowerBound)
+            if out.count + chunk.count > limit { break }
+            out += "...\n" + chunk + "\n"
+        }
+        return CodeSnippet(path: path, text: out, partial: true)
+    }
+
+    static func numbered(_ lines: [String], from start: Int) -> String {
+        var s = ""
+        s.reserveCapacity(lines.reduce(0) { $0 + $1.count + 8 })
+        for (i, line) in lines.enumerated() {
+            s += "\(start + i + 1)| \(line)\n"
+        }
+        return s
+    }
+}
+
+/// Picks the files for a question and builds the system prompt.
+enum ContextBuilder {
+    static let totalLimit = 260_000      // characters of code per request (about 65k tokens)
+    static let fileLimit = 80_000
+    static let maxFiles = 10
+
+    private static let stopWords: Set<String> = [
+        "the", "and", "for", "that", "this", "with", "from", "what", "why", "how", "does", "doesnt", "dont", "can", "you",
+        "are", "not", "have", "has", "but", "when", "where", "which", "there", "here", "then", "than", "some", "any",
+        "all", "its", "into", "out", "about", "please", "could", "would", "should", "make", "add", "fix", "bug", "bugs",
+        "code", "file", "files", "line", "lines", "work", "works", "working", "broken", "wrong", "error", "errors",
+        "windows", "win", "app", "the", "like", "just", "also", "see", "get", "got", "look", "check", "tell", "show",
+    ]
+
+    static func keywords(in question: String) -> [String] {
+        let parts = question.lowercased().split { !$0.isLetter && !$0.isNumber }
+        var seen = Set<String>()
+        var out: [String] = []
+        for p in parts {
+            let w = String(p)
+            guard w.count >= 3, !stopWords.contains(w), !seen.contains(w) else { continue }
+            seen.insert(w)
+            out.append(w)
+        }
+        return out
+    }
+
+    /// Files whose name matches a keyword (gta.js for "gta", "bowling" for bowl...).
+    static func filenameMatches(_ files: [TreeEntry], keywords: [String]) -> [TreeEntry] {
+        files.filter { e in
+            let base = ((e.path as NSString).lastPathComponent as NSString).deletingPathExtension.lowercased()
+            return keywords.contains { k in
+                base == k || (k.count >= 4 && base.contains(k)) || (base.count >= 4 && k.contains(base))
+            }
+        }
+    }
+
+    static func fileList(_ files: [TreeEntry]) -> String {
+        files.map { e in
+            let kb = (e.size ?? 0) / 1024
+            return "\(e.path) (\(kb) KB)"
+        }.joined(separator: "\n")
+    }
+
+    static func instructions(settings: AppSettings, commit: Commit?) -> String {
+        var s = """
+        You are helping with "Windows 12", a Windows 12 simulation that runs in the browser (plain HTML, CSS and \
+        JavaScript, three.js for 3D). It is in the GitHub repo \(settings.owner)/\(settings.repo) and is run from \
+        an iPad app. The person you are talking to is 12 years old and types with voice dictation, so words can be \
+        misheard: guess what they meant. Be friendly, clear and short. Use plain words. Keep everything PG. \
+        When you point at code, name the file and the line number. Code lines are shown as "123| code".
+        """
+        if let c = commit {
+            s += "\n\nThe code you are given is from commit \(c.shortSha) (\"\(c.title)\", \(Fmt.absolute.string(from: c.date)))."
+        }
+        return s
+    }
+}

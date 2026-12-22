@@ -1,0 +1,44 @@
+import Foundation
+import Combine
+
+/// Settings shown on the Settings tab. Everything but the API key is in UserDefaults;
+/// the key is in the Keychain (see Keychain.swift).
+final class AppSettings: ObservableObject {
+    static let defaultOwner = "cgrodsky"
+    static let defaultRepo = "cgrodsky"
+    static let defaultBranch = "claude/windows-12-setup-experience-FsKgd"
+    static let defaultFolder = ""           // Windows 12 lives at the root of the repo
+    static let defaultModel = "claude-opus-5-6"
+
+    @Published var owner: String { didSet { store("owner", owner) } }
+    @Published var repo: String { didSet { store("repo", repo) } }
+    @Published var branch: String { didSet { store("branch", branch) } }
+    @Published var folder: String { didSet { store("folder", folder) } }
+    @Published var model: String { didSet { store("model", model) } }
+    @Published var apiKey: String { didSet { Keychain.set(apiKey) } }
+
+    init() {
+        let d = UserDefaults.standard
+        owner = d.string(forKey: "owner") ?? Self.defaultOwner
+        repo = d.string(forKey: "repo") ?? Self.defaultRepo
+        branch = d.string(forKey: "branch") ?? Self.defaultBranch
+        folder = d.string(forKey: "folder") ?? Self.defaultFolder
+        model = d.string(forKey: "model") ?? Self.defaultModel
+        apiKey = Keychain.get() ?? ""
+    }
+
+    private func store(_ key: String, _ value: String) {
+        UserDefaults.standard.set(value, forKey: key)
+    }
+
+    var hasKey: Bool { !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Folder inside the repo that holds Windows 12, without leading or trailing slashes ("" = root).
+    var cleanFolder: String {
+        folder.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+    }
+
+    var github: GitHubAPI {
+        GitHubAPI(owner: owner.trimmingCharacters(in: .whitespaces), repo: repo.trimmingCharacters(in: .whitespaces))
+    }
+}

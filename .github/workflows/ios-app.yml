@@ -1,0 +1,77 @@
+name: Build Win12 Manager (iPad IPA)
+
+# Builds the Win12 Manager iPad app (ios-app/) on a GitHub macOS runner and uploads
+# Win12Manager.ipa as a workflow artifact. The IPA is unsigned: install it with
+# AltStore / SideStore / Sideloadly, which sign it with your own Apple ID.
+
+on:
+  push:
+    branches:
+      - claude/windows-12-setup-experience-FsKgd
+    paths:
+      - "ios-app/**"
+      - ".github/workflows/ios-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-app
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew install xcodegen
+          xcodegen --version
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build (unsigned, device)
+        working-directory: ios-app
+        run: |
+          set -o pipefail
+          xcodebuild -project Win12Manager.xcodeproj -scheme Win12Manager -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD|\\*\\*" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Package IPA
+        run: |
+          APP=ios-app/build/Build/Products/Release-iphoneos/Win12Manager.app
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/Win12Manager.ipa" Payload)
+          mkdir -p out
+          cp "$RUNNER_TEMP/Win12Manager.ipa" out/
+          ls -la out
+          shasum -a 256 out/Win12Manager.ipa | tee out/Win12Manager.ipa.sha256
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Win12Manager-ipa
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload build log (when the build fails)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios-app/build.log
+          if-no-files-found: ignore
