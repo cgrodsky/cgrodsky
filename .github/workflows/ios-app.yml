@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # Intel runners have far shorter queues than Apple-silicon ones
     steps:
       - name: Checkout
         uses: actions/checkout@v4
