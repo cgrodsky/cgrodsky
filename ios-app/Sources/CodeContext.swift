@@ -113,11 +113,15 @@ enum ContextBuilder {
         "are", "not", "have", "has", "but", "when", "where", "which", "there", "here", "then", "than", "some", "any",
         "all", "its", "into", "out", "about", "please", "could", "would", "should", "make", "add", "fix", "bug", "bugs",
         "code", "file", "files", "line", "lines", "work", "works", "working", "broken", "wrong", "error", "errors",
-        "windows", "win", "app", "the", "like", "just", "also", "see", "get", "got", "look", "check", "tell", "show",
+        "windows", "win", "app", "like", "just", "also", "see", "get", "got", "look", "check", "tell", "show",
+        "isnt", "wont", "cant", "didnt", "wasnt", "arent", "doesnt", "dont",
     ]
 
     static func keywords(in question: String) -> [String] {
-        let parts = question.lowercased().split { !$0.isLetter && !$0.isNumber }
+        let cleaned = question.lowercased()
+            .replacingOccurrences(of: "'", with: "")
+            .replacingOccurrences(of: "\u{2019}", with: "")
+        let parts = cleaned.split { !$0.isLetter && !$0.isNumber }
         var seen = Set<String>()
         var out: [String] = []
         for p in parts {

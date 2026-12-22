@@ -164,6 +164,7 @@ struct M3TextField: View {
     @Binding var text: String
     var placeholder: String = ""
     var secure = false
+    var code = false                      // true: no autocorrect / capitalization (keys, paths, names)
     var keyboard: UIKeyboardType = .default
     var onSubmit: (() -> Void)? = nil
     @FocusState private var focused: Bool
@@ -177,16 +178,15 @@ struct M3TextField: View {
                 if secure {
                     SecureField(placeholder, text: $text)
                 } else {
-                    TextField(placeholder, text: $text, axis: .vertical)
-                        .lineLimit(1...4)
+                    TextField(placeholder, text: $text)
                 }
             }
             .textFieldStyle(.plain)
             .font(.system(size: 16))
             .foregroundColor(M3.onSurface)
             .keyboardType(keyboard)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled(true)
+            .textInputAutocapitalization(code ? .never : .sentences)
+            .autocorrectionDisabled(code)
             .focused($focused)
             .onSubmit { onSubmit?() }
             .padding(.horizontal, 14)

@@ -71,6 +71,7 @@ struct Win12WebView: UIViewRepresentable {
     })();
     """
 
+    @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         var loadedSha: String?
         var loadedToken = -1
@@ -78,29 +79,43 @@ struct Win12WebView: UIViewRepresentable {
 
         init(state: AppState) { self.state = state }
 
-        private func report(loading: Bool, error: String?? = nil) {
-            let state = self.state
-            Task { @MainActor in
-                state.webLoading = loading
-                if let error = error { state.webError = error }
-            }
-        }
-
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            report(loading: true, error: .some(nil))
+            state.webLoading = true
+            state.webError = nil
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            report(loading: false)
+            state.webLoading = false
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            report(loading: false, error: .some(error.localizedDescription))
+            state.webLoading = false
+            state.webError = error.localizedDescription
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            let cancelled = (error as NSError).code == NSURLErrorCancelled
-            report(loading: false, error: cancelled ? nil : .some(error.localizedDescription))
+            state.webLoading = false
+            if (error as NSError).code != NSURLErrorCancelled {
+                state.webError = error.localizedDescription
+            }
+        }
+
+        // The main frame must stay on Windows 12: a page that sets location.href to an outside site
+        // (a sign-in, a mailto: link) opens that in Safari / Mail instead of replacing the desktop.
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else {
+                decisionHandler(.allow)
+                return
+            }
+            let internalSchemes = [Win12SchemeHandler.scheme, "about", "blob", "data", "javascript"]
+            let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+            if mainFrame && !internalSchemes.contains(scheme) {
+                UIApplication.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
         }
 
         // Links that want a new window (target=_blank / window.open) go to Safari.
@@ -112,18 +127,22 @@ struct Win12WebView: UIViewRepresentable {
             return nil
         }
 
-        // alert() / confirm() / prompt() from the page.
-        private func present(_ alert: UIAlertController, from webView: WKWebView) {
+        // alert() / confirm() / prompt() from the page. Returns false when nothing could present the
+        // alert; the caller must then call the completion handler itself (WebKit crashes otherwise).
+        private func present(_ alert: UIAlertController, from webView: WKWebView) -> Bool {
             var top = webView.window?.rootViewController
+                ?? UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
             while let next = top?.presentedViewController { top = next }
-            top?.present(alert, animated: true)
+            guard let host = top, !host.isBeingPresented, !host.isBeingDismissed else { return false }
+            host.present(alert, animated: true)
+            return true
         }
 
         func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                      initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
             let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
             a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
-            present(a, from: webView)
+            if !present(a, from: webView) { completionHandler() }
         }
 
         func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
@@ -131,7 +150,7 @@ struct Win12WebView: UIViewRepresentable {
             let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
             a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
             a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
-            present(a, from: webView)
+            if !present(a, from: webView) { completionHandler(false) }
         }
 
         func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
@@ -140,7 +159,7 @@ struct Win12WebView: UIViewRepresentable {
             a.addTextField { $0.text = defaultText }
             a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
             a.addAction(UIAlertAction(title: "OK", style: .default) { [weak a] _ in completionHandler(a?.textFields?.first?.text ?? "") })
-            present(a, from: webView)
+            if !present(a, from: webView) { completionHandler(nil) }
         }
     }
 }

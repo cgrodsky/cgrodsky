@@ -93,7 +93,8 @@ final class AppState: ObservableObject {
     // MARK: - Chat
 
     private func codeIndex(for commit: Commit) -> CodeIndex {
-        if let idx = index, idx.sha == commit.sha { return idx }
+        if let idx = index, idx.sha == commit.sha, idx.folder == settings.cleanFolder,
+           idx.api.owner == settings.github.owner, idx.api.repo == settings.github.repo { return idx }
         let idx = CodeIndex(api: settings.github, sha: commit.sha, folder: settings.cleanFolder)
         index = idx
         return idx
@@ -104,18 +105,21 @@ final class AppState: ObservableObject {
         contextSnippets = []
         contextFiles = []
         contextSha = nil
+        index = nil
     }
 
-    func sendChat(_ raw: String) {
+    /// Returns false when the question was not accepted (busy, no key, no commit yet).
+    @discardableResult
+    func sendChat(_ raw: String) -> Bool {
         let question = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !chatBusy else { return }
+        guard !question.isEmpty, !chatBusy else { return false }
         guard settings.hasKey else {
             chat.append(ChatMessage(role: .error, text: ClaudeError.noKey.localizedDescription))
-            return
+            return false
         }
         guard let commit = current else {
             chat.append(ChatMessage(role: .error, text: "The commit list hasn't loaded yet, so there is no code to send. Pull the timeline to refresh."))
-            return
+            return false
         }
         chat.append(ChatMessage(role: .user, text: question))
         chatBusy = true
@@ -128,6 +132,7 @@ final class AppState: ObservableObject {
             }
             chatBusy = false
         }
+        return true
     }
 
     private func answer(question: String, commit: Commit) async throws -> String {
@@ -146,7 +151,7 @@ final class AppState: ObservableObject {
         var wanted: [String] = ContextBuilder.filenameMatches(files, keywords: keywords).map { $0.path }
         if files.contains(where: { $0.path == "index.html" }) && !wanted.contains("index.html") { wanted.append("index.html") }
         if wanted.count < 3 {
-            let picked = try await pickFiles(claude: claude, files: files, question: question)
+            let picked = (try? await pickFiles(claude: claude, files: files, question: question)) ?? []
             for p in picked where !wanted.contains(p) && files.contains(where: { $0.path == p }) { wanted.append(p) }
         }
         var used = contextSnippets.reduce(0) { $0 + $1.text.count }
@@ -162,14 +167,16 @@ final class AppState: ObservableObject {
         contextFiles = contextSnippets.map { $0.path }
 
         let system = systemBlocks(files: files, commit: commit)
-        var messages: [[String: Any]] = []
-        for m in chat.suffix(24) {
+        let turns: [[String: Any]] = chat.compactMap { m in
             switch m.role {
-            case .user: messages.append(["role": "user", "content": m.text])
-            case .assistant: messages.append(["role": "assistant", "content": m.text])
-            default: break
+            case .user: return ["role": "user", "content": m.text]
+            case .assistant: return ["role": "assistant", "content": m.text]
+            default: return nil
             }
         }
+        var messages = Array(turns.suffix(24))
+        // The conversation must start with a user turn.
+        while let first = messages.first, (first["role"] as? String) != "user" { messages.removeFirst() }
         // The last entry is the question that was just added to `chat`.
         if (messages.last?["role"] as? String) != "user" {
             messages.append(["role": "user", "content": question])
@@ -177,13 +184,15 @@ final class AppState: ObservableObject {
         return try await claude.send(system: system, messages: messages, maxTokens: 8_000, effort: "medium")
     }
 
+    /// One block per file, cache breakpoint on the last one: a follow-up question that adds a file
+    /// still finds the earlier files in the prompt cache.
     private func systemBlocks(files: [TreeEntry], commit: Commit) -> [SystemBlock] {
-        var blocks = [SystemBlock(text: ContextBuilder.instructions(settings: settings, commit: commit))]
-        var code = "All code files in this version:\n" + ContextBuilder.fileList(files)
+        var blocks = [SystemBlock(text: ContextBuilder.instructions(settings: settings, commit: commit)),
+                      SystemBlock(text: "All code files in this version:\n" + ContextBuilder.fileList(files))]
         for s in contextSnippets {
-            code += "\n\n===== \(s.path)\(s.partial ? " (parts)" : "") =====\n" + s.text
+            blocks.append(SystemBlock(text: "===== \(s.path)\(s.partial ? " (parts)" : "") =====\n" + s.text))
         }
-        blocks.append(SystemBlock(text: code, cached: true))
+        blocks[blocks.count - 1].cached = true
         return blocks
     }
 
@@ -200,7 +209,7 @@ final class AppState: ObservableObject {
             "Pick the most likely ones; skip index.html."
         let text = try await claude.send(system: [SystemBlock(text: "You pick files. Answer with JSON only.")],
                                          messages: [["role": "user", "content": prompt]],
-                                         maxTokens: 600, effort: "low", schema: schema)
+                                         maxTokens: 4_000, effort: "low", schema: schema)
         guard let data = text.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = obj["files"] as? [String] else { return [] }
@@ -264,8 +273,8 @@ final class AppState: ObservableObject {
         var checked = "the code this version changed"
         if targets.isEmpty {
             checked = "the main files"
-            let picked = try await pickFiles(claude: claude, files: files, question: "Which files most likely contain bugs? Prefer the main scripts.")
-            targets = picked.map { (path: $0, ranges: [ClosedRange<Int>]()) }
+            let picked = (try? await pickFiles(claude: claude, files: files, question: "Which files most likely contain bugs? Prefer the main scripts.")) ?? []
+            targets = picked.filter { p in files.contains { $0.path == p } }.map { (path: $0, ranges: [ClosedRange<Int>]()) }
             if targets.isEmpty, let first = files.first(where: { $0.path.hasSuffix(".js") }) { targets = [(first.path, [])] }
         }
 
@@ -310,7 +319,7 @@ final class AppState: ObservableObject {
             "important first. For each one give the file path exactly as shown, the line number from the \"N|\" prefix, " +
             "and one short plain sentence saying what is wrong."
         let text = try await claude.send(system: system, messages: [["role": "user", "content": ask]],
-                                         maxTokens: 6_000, effort: "high", schema: schema)
+                                         maxTokens: 16_000, effort: "high", schema: schema)
         guard let data = text.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = obj["bugs"] as? [[String: Any]] else { throw ClaudeError.badOutput }

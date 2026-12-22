@@ -14,17 +14,17 @@ struct TimelineTab: View {
                     VStack(spacing: 16) {
                         ChatSection()
                         BugsSection()
-                            .frame(height: max(260, geo.size.height * 0.42))
+                            .frame(height: geo.size.height * 0.42)
                     }
                 }
                 .padding(16)
             } else {
                 VStack(spacing: 16) {
                     TimelineSection()
-                        .frame(height: max(260, geo.size.height * 0.34))
+                        .frame(height: geo.size.height * 0.34)
                     ChatSection()
                     BugsSection()
-                        .frame(height: max(220, geo.size.height * 0.28))
+                        .frame(height: geo.size.height * 0.28)
                 }
                 .padding(16)
             }
@@ -191,9 +191,8 @@ struct ChatSection: View {
     }
 
     private func send() {
-        let q = draft
-        draft = ""
-        state.sendChat(q)
+        guard !state.chatBusy else { return }
+        if state.sendChat(draft) { draft = "" }
     }
 }
 
@@ -287,7 +286,7 @@ struct BugsSection: View {
             }
             if adding {
                 HStack(alignment: .bottom, spacing: 10) {
-                    M3TextField(label: "File", text: $newFile, placeholder: "js/gta.js")
+                    M3TextField(label: "File", text: $newFile, placeholder: "js/gta.js", code: true)
                     M3TextField(label: "Line", text: $newLine, placeholder: "123", keyboard: .numberPad).frame(width: 110)
                     M3TextField(label: "What is wrong", text: $newWhat, placeholder: "The car keeps driving after a crash")
                     Button("Save bug") {

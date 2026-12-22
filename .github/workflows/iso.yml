@@ -9,6 +9,9 @@ on:
   push:
     branches:
       - claude/windows-12-setup-experience-FsKgd
+    paths-ignore:
+      - "ios-app/**"
+      - ".github/workflows/ios-app.yml"
   workflow_dispatch:
 
 permissions:

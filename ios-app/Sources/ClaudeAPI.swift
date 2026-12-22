@@ -5,6 +5,7 @@ enum ClaudeError: LocalizedError {
     case http(Int, String)
     case refused(String)
     case badOutput
+    case truncated
     case network(String)
 
     var errorDescription: String? {
@@ -13,6 +14,7 @@ enum ClaudeError: LocalizedError {
         case .http(let code, let msg): return "Claude API error \(code): \(msg)"
         case .refused(let why): return "Claude declined this request. \(why)"
         case .badOutput: return "Claude's answer came back in a shape I couldn't read. Try again."
+        case .truncated: return "Claude ran out of room before finishing. Try again, or ask about a smaller part."
         case .network(let msg): return "Network problem: \(msg)"
         }
     }
@@ -46,7 +48,9 @@ struct ClaudeAPI {
 
     /// Models that support the server-side refusal fallback (fallbacks: "default").
     private var supportsFallback: Bool {
-        ["claude-opus-5", "claude-sonnet-5", "claude-fable-5"].contains { model.hasPrefix($0) }
+        ["claude-fable-5", "claude-fable-5-1", "claude-fable-5-2",
+         "claude-opus-5", "claude-opus-5-5", "claude-opus-5-6",
+         "claude-sonnet-5-5", "claude-sonnet-5-6"].contains(model)
     }
 
     /// Sends one Messages request and returns the text of the answer.
@@ -78,32 +82,48 @@ struct ClaudeAPI {
         if supportsFallback { r.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta") }
         r.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let data: Data
-        let resp: URLResponse
-        do {
-            (data, resp) = try await Self.session.data(for: r)
-        } catch {
-            throw ClaudeError.network(error.localizedDescription)
+        // Raw HTTP has none of the SDK's retries, so retry rate limits and overloads a couple of times.
+        var data = Data()
+        var status = 0
+        var attempt = 0
+        while true {
+            let resp: URLResponse
+            do {
+                (data, resp) = try await Self.session.data(for: r)
+            } catch {
+                throw ClaudeError.network(error.localizedDescription)
+            }
+            let http = resp as? HTTPURLResponse
+            status = http?.statusCode ?? 0
+            if [429, 503, 529].contains(status), attempt < 2 {
+                let wait = Double(http?.value(forHTTPHeaderField: "retry-after") ?? "") ?? Double(2 << attempt)
+                try? await Task.sleep(nanoseconds: UInt64(min(max(wait, 1), 30) * 1_000_000_000))
+                attempt += 1
+                continue
+            }
+            break
         }
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         guard status == 200 else {
-            let err = obj?["error"] as? [String: Any]
+            let err = parsed?["error"] as? [String: Any]
             let msg = (err?["message"] as? String) ?? String(decoding: data.prefix(300), as: UTF8.self)
             throw ClaudeError.http(status, msg)
         }
-        guard let obj = obj, let content = obj["content"] as? [[String: Any]] else { throw ClaudeError.badOutput }
-        let stop = obj["stop_reason"] as? String ?? ""
+        guard let json = parsed, let content = json["content"] as? [[String: Any]] else { throw ClaudeError.badOutput }
+        let stop = json["stop_reason"] as? String ?? ""
         if stop == "refusal" {
-            let details = obj["stop_details"] as? [String: Any]
+            let details = json["stop_details"] as? [String: Any]
             throw ClaudeError.refused((details?["explanation"] as? String) ?? "")
         }
         if stop == "schema_enforcement_failed" { throw ClaudeError.badOutput }
         let text = content.compactMap { block -> String? in
             (block["type"] as? String) == "text" ? block["text"] as? String : nil
         }.joined()
+        if stop == "max_tokens" {
+            if schema != nil || text.isEmpty { throw ClaudeError.truncated }
+            return text + "\n\n(The answer was cut off because it got too long.)"
+        }
         guard !text.isEmpty else { throw ClaudeError.badOutput }
-        if stop == "max_tokens" { return text + "\n\n(The answer was cut off because it got too long.)" }
         return text
     }
 }

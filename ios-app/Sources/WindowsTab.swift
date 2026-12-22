@@ -13,8 +13,10 @@ struct WindowsTab: View {
             } else {
                 waiting
             }
-            VersionChip(hidden: $chipHidden)
-                .padding(.top, 6)
+            if state.current != nil {
+                VersionChip(hidden: $chipHidden)
+                    .padding(.top, 6)
+            }
         }
         .background(Color.black)
     }
@@ -67,6 +69,7 @@ struct VersionChip: View {
                         .foregroundColor(M3.onSurface)
                         .lineLimit(1)
                         .frame(maxWidth: 360, alignment: .leading)
+                        .layoutPriority(-1)
                     if state.webLoading {
                         ProgressView().tint(M3.primary).scaleEffect(0.7)
                     }
@@ -87,7 +90,7 @@ struct VersionChip: View {
         .background(Capsule().fill(M3.surfaceContainerHigh.opacity(0.94)))
         .overlay(Capsule().stroke(M3.outlineVariant, lineWidth: 1))
         .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
-        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 12)
         .animation(.easeInOut(duration: 0.2), value: state.webLoading)
     }
 }

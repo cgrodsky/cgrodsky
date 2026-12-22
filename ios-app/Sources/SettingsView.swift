@@ -21,15 +21,15 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Claude").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
                     HStack(alignment: .bottom, spacing: 10) {
-                        M3TextField(label: "API key", text: $key, placeholder: "sk-ant-…", secure: !showKey)
+                        M3TextField(label: "API key", text: $key, placeholder: "sk-ant-…", secure: !showKey, code: true)
                         Button { showKey.toggle() } label: { Image(systemName: showKey ? "eye.slash" : "eye") }
                             .buttonStyle(M3IconButton(filled: true))
                             .padding(.bottom, 2)
                     }
                     Text("The key is kept only in this iPad's Keychain. It is never put in the code or the repo.")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
-                    M3TextField(label: "Model", text: $model, placeholder: AppSettings.defaultModel)
-                    Text("Default: \(AppSettings.defaultModel). Chat uses medium effort, Find bugs uses high.")
+                    M3TextField(label: "Model", text: $model, placeholder: AppSettings.defaultModel, code: true)
+                    Text("Default: \(AppSettings.defaultModel). Use a Claude 4.6 or newer model ID (claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5…). Chat uses medium effort, Find bugs uses high.")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
                 }
                 .m3Card()
@@ -37,11 +37,11 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("GitHub").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
                     HStack(spacing: 12) {
-                        M3TextField(label: "Owner", text: $owner, placeholder: AppSettings.defaultOwner)
-                        M3TextField(label: "Repo", text: $repo, placeholder: AppSettings.defaultRepo)
+                        M3TextField(label: "Owner", text: $owner, placeholder: AppSettings.defaultOwner, code: true)
+                        M3TextField(label: "Repo", text: $repo, placeholder: AppSettings.defaultRepo, code: true)
                     }
-                    M3TextField(label: "Branch", text: $branch, placeholder: AppSettings.defaultBranch)
-                    M3TextField(label: "Windows 12 folder in the repo (blank = the root)", text: $folder, placeholder: "")
+                    M3TextField(label: "Branch", text: $branch, placeholder: AppSettings.defaultBranch, code: true)
+                    M3TextField(label: "Windows 12 folder in the repo (blank = the root)", text: $folder, placeholder: "", code: true)
                     Text("The timeline and the versions come from the public GitHub API, no key needed (60 requests an hour).")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
                 }
@@ -96,6 +96,7 @@ struct SettingsView: View {
         if changedRepo {
             state.selected = nil
             state.clearChat()
+            state.reloadWeb()
             Task { await state.refreshCommits() }
         }
     }

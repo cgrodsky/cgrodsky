@@ -1,9 +1,10 @@
 import Foundation
 import WebKit
 
-/// Serves `win12://<commit sha>/<path>` from the repo at that commit, so the web view can run
+/// Serves `win12://app/<commit sha>/<path>` from the repo at that commit, so the web view can run
 /// any version of Windows 12. Relative links inside the page (js/..., css/..., assets/...) resolve
-/// to the same scheme and commit, and every file gets the right Content-Type.
+/// to the same scheme and commit, and every file gets the right Content-Type. The host is always
+/// "app" so every version shares one origin: Windows 12 keeps its localStorage when you switch versions.
 final class Win12SchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "win12"
 
@@ -16,7 +17,7 @@ final class Win12SchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     static func url(sha: String, path: String = "index.html") -> URL? {
-        URL(string: "\(scheme)://\(sha)/\(path)")
+        URL(string: "\(scheme)://app/\(sha)/\(path)")
     }
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
@@ -24,13 +25,18 @@ final class Win12SchemeHandler: NSObject, WKURLSchemeHandler {
         let ticket = UUID()
         active[key] = ticket
 
-        guard let url = task.request.url, let sha = url.host, !sha.isEmpty else {
+        guard let url = task.request.url, url.host == "app" else {
             finish(task, key: key, ticket: ticket, status: 400, data: Data("Bad win12 URL".utf8), mime: "text/plain")
             return
         }
-        var path = url.path
-        while path.hasPrefix("/") { path.removeFirst() }
-        if path.isEmpty || path.hasSuffix("/") { path += "index.html" }
+        var parts = url.path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard !parts.isEmpty else {
+            finish(task, key: key, ticket: ticket, status: 400, data: Data("Missing commit in win12 URL".utf8), mime: "text/plain")
+            return
+        }
+        let sha = parts.removeFirst()
+        var path = parts.joined(separator: "/")
+        if path.isEmpty { path = "index.html" } else if url.path.hasSuffix("/") { path += "/index.html" }
         let folder = settings.cleanFolder
         let fullPath = folder.isEmpty ? path : folder + "/" + path
         let api = settings.github
