@@ -393,9 +393,10 @@ final class AppState: ObservableObject {
                 guard emptyRetries < 2 else { throw e }
                 emptyRetries += 1
                 let why = (e as? ClaudeError).map { $0.localizedDescription } ?? e.localizedDescription
-                var step = ChatStep(icon: "arrow.clockwise", title: "\(why.prefix(140)) — trying again")
+                var step = ChatStep(icon: "arrow.clockwise", title: "\(why.prefix(140)) — trying again in \(3 * emptyRetries) s")
                 step.done = true
                 update(replyID) { $0.steps.append(step); if !roundText.isEmpty { $0.text = String($0.text.dropLast(roundText.count)) } }
+                try await Task.sleep(nanoseconds: UInt64(3 * emptyRetries) * 1_000_000_000)
                 continue
             }
             guard let fin = finished else { throw ClaudeError.badOutput }
