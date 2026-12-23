@@ -424,6 +424,7 @@ final class AppState: ObservableObject {
         let tools = Self.tools + Self.pageTools + [Self.drawTool, Self.agentTool]
         // Edits already saved in an earlier run belong to an older head; forget that overlay when the head moved.
         if work.head != latest?.sha { work.committed = [:]; work.head = latest?.sha }
+        work.savedFrom = nil
         var rounds = 0
         var emptyRetries = 0
         var lastDrop: String? = nil
@@ -795,7 +796,7 @@ final class AppState: ObservableObject {
             case "save_to_github":
                 guard settings.hasGitHubToken else { return "Error: there is no GitHub token in Settings, so nothing can be saved. Ask the user to add one." }
                 guard !work.files.isEmpty else { return "Error: nothing has been changed yet. Use edit_file or write_file first." }
-                guard idx.sha == work.head || idx.sha == latest?.sha else { return "Error: an older version is being shown, so saving would wipe out newer changes. Ask the user to tap Newest, then try again." }
+                guard idx.sha == work.head || idx.sha == latest?.sha || idx.sha == work.savedFrom else { return "Error: an older version is being shown, so saving would wipe out newer changes. Ask the user to tap Newest, then try again." }
                 let message = (input["message"] as? String ?? "Update from the Win12 Manager app").trimmingCharacters(in: .whitespacesAndNewlines)
                 // Refuse to save JavaScript that does not parse.
                 for (p, t) in work.files where p.hasSuffix(".js") || p.hasSuffix(".mjs") {
@@ -819,6 +820,7 @@ final class AppState: ObservableObject {
                 work.committed.merge(files) { _, new in new }
                 work.files = [:]
                 work.head = sha
+                work.savedFrom = idx.sha
                 lastSave = "Saved \(String(sha.prefix(7))): \(message)"
                 if let b = activeBug, let i = bugs.firstIndex(where: { $0.id == b }) { bugs[i].fixed = true }
                 activeBug = nil
@@ -1017,9 +1019,14 @@ final class Workspace {
     var files: [String: String] = [:]        // edited, not saved yet
     var committed: [String: String] = [:]    // saved in this session, newer than the shown version's text
     var head: String?                        // branch head the edits are based on
+    var savedFrom: String?                   // the shown version a save was made from in this run (a second save is fine)
 
     /// Parses JavaScript with JavaScriptCore (without running it) and reports the first syntax error.
     static func checkJS(_ source: String, name: String) -> String {
+        // Module files (import / export) cannot be parsed as a function body: say so instead of calling it an error.
+        if name.hasSuffix(".mjs") || source.range(of: #"(?m)^\s*(import|export)\s"#, options: .regularExpression) != nil {
+            return "\(name) is an ES module, which this checker cannot parse; not checked."
+        }
         guard let ctx = JSContext() else { return "Could not start the JavaScript checker." }
         var problem: String?
         ctx.exceptionHandler = { _, ex in problem = ex?.toString() }

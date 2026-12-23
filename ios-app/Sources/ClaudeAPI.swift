@@ -236,7 +236,6 @@ extension ClaudeAPI {
         var partialJSON: [Int: String] = [:]    // tool input being streamed
         var stopReason = ""
         var eventName = ""
-        var dataLines: [String] = []
         var sawStart = false
 
         func handle(event: String, json: [String: Any]) {
@@ -292,21 +291,20 @@ extension ClaudeAPI {
                 }
             case "error":
                 let e = json["error"] as? [String: Any]
-                blocks.append(["type": "_error", "text": (e?["message"] as? String) ?? "stream error"])
+                let kind = (e?["type"] as? String).map { "\($0): " } ?? ""
+                blocks.append(["type": "_error", "text": "Claude's server said " + kind + ((e?["message"] as? String) ?? "stream error")])
             default: break
             }
         }
 
+        // URLSession's `lines` skips blank lines, so an event cannot wait for the blank line that ends it.
+        // The API sends one whole JSON object on each data line: handle it as soon as that line arrives.
         for try await line in bytes.lines {
             if line.hasPrefix("event:") { eventName = line.dropFirst(6).trimmingCharacters(in: .whitespaces); continue }
-            if line.hasPrefix("data:") { dataLines.append(String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)); continue }
-            if line.isEmpty {
-                if !dataLines.isEmpty {
-                    let payload = dataLines.joined(separator: "\n")
-                    if let d = payload.data(using: .utf8), let json = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] { handle(event: eventName, json: json) }
-                }
-                eventName = ""; dataLines = []
-            }
+            guard line.hasPrefix("data:") else { continue }
+            let payload = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+            if let d = payload.data(using: .utf8), let json = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] { handle(event: eventName, json: json) }
+            eventName = ""
         }
         if let err = blocks.first(where: { ($0["type"] as? String) == "_error" }) { throw ClaudeError.network(err["text"] as? String ?? "stream error") }
         if !sawStart { throw ClaudeError.network("the connection was cut before Claude started answering (nothing came back). Try another Wi-Fi or a phone hotspot.") }

@@ -76,25 +76,35 @@ struct ManagedAgentAPI {
     }
 
     /// Reads server-sent events until the session stops (idle, terminated or an error), calling `onEvent` for each.
-    func read(_ bytes: URLSession.AsyncBytes, onEvent: ([String: Any]) -> Bool) async throws {
-        var dataLines: [String] = []
+    func read(_ bytes: URLSession.AsyncBytes, onEvent: ([String: Any]) async -> Bool) async throws {
+        // `lines` skips blank lines; each data line holds one whole JSON event, so handle it right away.
         for try await line in bytes.lines {
-            if line.hasPrefix("data:") { dataLines.append(String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)); continue }
-            if line.hasPrefix("event:") || line.hasPrefix(":") { continue }
-            if line.isEmpty {
-                if !dataLines.isEmpty, let d = dataLines.joined(separator: "\n").data(using: .utf8),
-                   let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
-                    if !onEvent(j) { return }
-                }
-                dataLines = []
-            }
+            guard line.hasPrefix("data:") else { continue }
+            let payload = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+            guard let d = payload.data(using: .utf8), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { continue }
+            if !(await onEvent(j)) { return }
+        }
+    }
+
+    /// Sends any events (a tool confirmation, a custom tool's result) to the session.
+    func send(sessionID: String, events: [[String: Any]]) async throws {
+        _ = try await data(for: try request("/sessions/\(sessionID)/events", method: "POST", body: ["events": events]))
+    }
+
+    /// The owner's agents: id, name and description.
+    func agents() async throws -> [(id: String, name: String, about: String)] {
+        let j = try await json(try request("/agents?limit=100"))
+        let list = j["data"] as? [[String: Any]] ?? []
+        return list.compactMap { a -> (id: String, name: String, about: String)? in
+            guard let id = a["id"] as? String, (a["archived_at"] as? String) == nil else { return nil }
+            return (id, (a["name"] as? String) ?? id, (a["description"] as? String) ?? "")
         }
     }
 
     func outputs(sessionID: String) async throws -> [OutputFile] {
         let j = try await json(try request("/files?scope_id=\(sessionID)&limit=100"))
         let list = j["data"] as? [[String: Any]] ?? []
-        return list.compactMap { f in
+        return list.compactMap { f -> OutputFile? in
             guard (f["downloadable"] as? Bool) ?? true, let id = f["id"] as? String else { return nil }
             return OutputFile(id: id, name: (f["filename"] as? String) ?? id, size: (f["size_bytes"] as? Int) ?? 0)
         }
@@ -112,23 +122,40 @@ final class AgentRun: @unchecked Sendable {
     var toolSteps = 0
     var stopped = false
     var timedOut = false
+    var answeredTool = false     // a custom tool call was answered, so the pause that follows is expected
 }
 
 extension AppState {
     static let agentTool = ClaudeTool(
         name: "run_agent",
         description: "Hand a task to the owner's special agent: a Claude Managed Agent they set up in the Claude Console, with its own sandbox and tools (for example making pictures and sounds). Write the whole task in plain words, including sizes, styles and file names wanted. The app streams what the agent does, waits for it to finish (this can take a few minutes) and brings back its answer plus every file it wrote: pictures are shown to you and everything is saved in the Files tab under uploads. Use it when the user asks for something the agent does, not for code changes.",
-        input: ["type": "object", "properties": ["task": ["type": "string", "description": "The complete task for the agent"]], "required": ["task"]])
+        input: ["type": "object", "properties": [
+            "task": ["type": "string", "description": "The complete task for the agent"],
+            "agent": ["type": "string", "description": "Optional: the name or id of the agent to use, for example 3D. Leave out for the default one from Settings. A wrong name returns the list of names."],
+        ], "required": ["task"]])
 
     func runAgentTool(input: [String: Any], replyID: UUID) async -> Any {
         let task = (input["task"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else { return "Error: task is empty." }
-        let agentID = settings.agentID.trimmingCharacters(in: .whitespacesAndNewlines)
+        var agentID = settings.agentID.trimmingCharacters(in: .whitespacesAndNewlines)
         let envID = settings.agentEnvironmentID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let api = ManagedAgentAPI(apiKey: settings.apiKey)
+        // A name (or an id) picks one of the owner's agents; nothing picks the default from Settings.
+        let wanted = (input["agent"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !wanted.isEmpty, !wanted.hasPrefix("agent_") {
+            do {
+                let all = try await api.agents()
+                let low = wanted.lowercased()
+                if let hit = all.first(where: { $0.name.lowercased() == low }) ?? all.first(where: { $0.name.lowercased().contains(low) }) {
+                    agentID = hit.id
+                } else {
+                    return "Error: no agent is called \(wanted). The agents are: " + (all.isEmpty ? "(none)" : all.map { "\($0.name) – \($0.about.prefix(80))" }.joined(separator: "; "))
+                }
+            } catch { return "Error looking up the agents: \(error.localizedDescription)" }
+        } else if wanted.hasPrefix("agent_") { agentID = wanted }
         guard !agentID.isEmpty, !envID.isEmpty else {
             return "Error: no special agent is set up. The owner adds the agent id and the environment id under Settings › Special agent."
         }
-        let api = ManagedAgentAPI(apiKey: settings.apiKey)
         func note(_ icon: String, _ title: String) {
             var s = ChatStep(icon: icon, title: String(title.prefix(140))); s.done = true
             update(replyID) { $0.steps.append(s) }
@@ -147,7 +174,19 @@ extension AppState {
                         for b in ev["content"] as? [[String: Any]] ?? [] where (b["type"] as? String) == "text" {
                             if let t = b["text"] as? String { col.answer += (col.answer.isEmpty ? "" : "\n") + t }
                         }
-                    case "agent.tool_use", "agent.mcp_tool_use", "agent.custom_tool_use":
+                    case "agent.custom_tool_use":
+                        // A custom tool has no program behind it here. Answer it so the agent carries on and does the work itself.
+                        let name = ev["name"] as? String ?? "tool"
+                        if let id = ev["id"] as? String {
+                            var events: [[String: Any]] = []
+                            if (ev["evaluated_permission"] as? String) == "ask" { events.append(["type": "user.tool_confirmation", "tool_use_id": id, "result": "allow"]) }
+                            events.append(["type": "user.custom_tool_result", "custom_tool_use_id": id, "content": [["type": "text", "text": "The tool \(name) has nothing behind it in this app. Do this step yourself with code in the sandbox (bash, write) and save the finished files in /mnt/session/outputs/."]]])
+                            col.answeredTool = true
+                            try? await api.send(sessionID: sessionID, events: events)
+                        }
+                        let customTitle = "Special agent asked for \(name); told it to do that itself"
+                        Task { @MainActor in note("sparkles", customTitle) }
+                    case "agent.tool_use", "agent.mcp_tool_use":
                         col.toolSteps += 1
                         if col.toolSteps <= 30 {
                             let name = ev["name"] as? String ?? "tool"
@@ -160,6 +199,7 @@ extension AppState {
                         col.problem = ((ev["error"] as? [String: Any])?["message"] as? String) ?? (ev["message"] as? String) ?? "the agent hit an error"
                     case "session.status_idle":
                         let stop = (ev["stop_reason"] as? [String: Any])?["type"] as? String ?? ""
+                        if stop == "requires_action", col.answeredTool { col.answeredTool = false; return true }
                         if stop == "requires_action" { col.problem = "the agent stopped to ask for a confirmation the app cannot give" }
                         else if stop == "budget_reached" { col.problem = "the agent's session budget was used up" }
                         col.stopped = true; return false

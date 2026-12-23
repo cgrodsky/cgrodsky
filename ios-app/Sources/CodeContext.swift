@@ -60,7 +60,11 @@ actor CodeIndex {
             return CodeSnippet(path: path, text: Self.numbered(lines, from: 0), partial: false)
         }
         // Lines worth showing: explicit ranges first, then keyword hits.
-        var ranges: [ClosedRange<Int>] = focusLines.map { max(0, $0.lowerBound - 40)...min(lines.count - 1, $0.upperBound + 40) }
+        var ranges: [ClosedRange<Int>] = focusLines.compactMap { r in
+            let lo = max(0, r.lowerBound - 40)
+            guard lo <= lines.count - 1 else { return nil }
+            return lo...min(lines.count - 1, max(lo, r.upperBound + 40))
+        }
         if ranges.isEmpty && !keywords.isEmpty {
             let lowered = keywords.map { $0.lowercased() }
             for (i, line) in lines.enumerated() {
