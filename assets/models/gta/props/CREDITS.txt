@@ -1,0 +1,82 @@
+Street props used in the game
+
+atm.glb
+  "ATM Machine" (https://skfb.ly/pzPMD) by local.yany
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted from FBX to GLB, normals generated, textures resized to 512 px.
+
+vending.glb
+  "Vending Machine Coca Cola" (https://skfb.ly/o9DsS) by Shivansh Singh
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted to GLB, the soft-drink logo panel repainted with a made-up "FIZZ" brand,
+  textures resized.
+
+water.glb
+  Water bottle from the uploaded "water-bottles" pack (author/credit line not supplied).
+  Changes: one bottle kept, label replaced with a made-up "Harbor Spring" label, converted to GLB.
+
+../gunplay.fbx
+  "Gunplay" character animation from Mixamo (https://www.mixamo.com), used under the Mixamo terms.
+
+../rifle.glb  (the "Ranger rifle")
+  "Gun" (https://skfb.ly/CJTF) by Dries Deryckere
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: re-oriented so the barrel points forward with the grip at the origin, textures resized
+  (16 MB -> 1.9 MB).
+
+cash.glb
+  "Cash bundle" (https://skfb.ly/6TnEz) by Dekrayzis
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: converted from FBX to GLB, texture resized to 512 px.
+
+../world/palm.glb   "Palm Trees" by ElectroNick (https://sketchfab.com/ElectroNick), CC BY 4.0. One tree kept, textures resized.
+../world/maple.glb  "Maple Trees" by Jagobo (https://sketchfab.com/Jagobo), CC BY 4.0. One tree kept, leaves thinned, textures resized.
+../world/ferris.glb "ferriswheel" by Steven.Nabil (https://sketchfab.com/Steven.Nabil), CC BY 4.0. Simplified, textures resized.
+../world/subway.glb "Subway Car" by james_phan (https://sketchfab.com/james_phan), CC BY 4.0. Simplified, textures resized.
+../world/vault.glb  "Bank Vault" by AJ (https://sketchfab.com/ArneJans), CC BY 4.0. Textures resized.
+../world/clipboard.glb "Blue Clipboard" by Salehin Sajid (https://sketchfab.com/sajid65), CC BY 4.0. Textures resized.
+../world/fridge.glb "Commercial Drink Fridge" by cjpcpc (https://sketchfab.com/cpollack489), Sketchfab Standard license. Brand labels replaced with made-up sodas, textures resized.
+../world/projector.glb "Generic white digital Projector" by assetfactory (https://sketchfab.com/assetfactory), Sketchfab Standard license. Simplified.
+../pistol.glb  (the "Harbor 9mm" pistol)
+  "G17 Gen 5 Handgun + Olight - NSW Police Force" (https://sketchfab.com/3d-models/g17-gen-5-handgun-olight-nsw-police-force-0200c248eba14385ad2bee8d4dc4e586) by 8sianDude (https://sketchfab.com/haoliu95)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: spare magazines removed, re-oriented with the grip at the origin, simplified, textures resized.
+../akm.glb  (the machine gun)
+  "AKMN" (https://sketchfab.com/3d-models/akmn-8a32337fe2eb4d528f82021d44e13bc8) by suspensy (https://sketchfab.com/suspensy)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: re-oriented with the grip at the origin, simplified, textures resized.
+../world/dancefloor.glb
+  "Animated Dance Floor neon lights" (https://skfb.ly/oFQvv) by WwWuengy
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized, animation resampled.
+../world/bowling.glb
+  "Bowling Club" (https://skfb.ly/oPoAC) by tiunov.se
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: simplified for tablets, textures resized.
+../world/pin.glb
+  "Skittles" (https://sketchfab.com/3d-models/skittles-8db91e514af34a60bbb075b6151a8c71) by local.yany (https://sketchfab.com/local.yany)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: one standing pin kept, simplified, textures resized.
+../world/ball.glb
+  "Bowling Ball" (https://sketchfab.com/3d-models/bowling-ball-a9e995cb9c5d4092afe8b2a05a04c1dd) by rawdom (https://sketchfab.com/rawdom)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: simplified, textures resized.
+../world/seat.glb
+  "Low poly stadium/sports arena seats" (https://sketchfab.com/3d-models/low-poly-stadiumsports-arena-seats-6bbe4c85d2a4489dbe5918831be5d886) by anDDDres (https://sketchfab.com/anDDDres)
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: one seat style kept, textures resized.
+../world/espresso.glb
+  "Espresso Machine & Juice_Dispenser Low Poly" (https://skfb.ly/pRyRZ) by Renend Studio
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized.
+../world/cider.glb
+  "Sparkling Wine Bottle – Gold Foil" (https://skfb.ly/pRvq8) by Trace of Humanity
+  Licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Changes: label repainted as a made-up "Harbor Springs" sparkling apple cider, simplified, textures resized.
+../world/donut.glb
+  "Low Poly Donut" (https://skfb.ly/pRvqz) by rosytoonz
+  Licensed under Creative Commons Attribution-NonCommercial 4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+  Changes: textures resized.
+../world/apple.glb
+  "Low poly apple (PS1 / PSX / old graphics)" (https://sketchfab.com/3d-models/low-poly-apple-ps1-psx-old-graphics-3e9ab93364544c43bdb2a783682a011a) by paraitum (https://sketchfab.com/paraitum)
+  Sketchfab Standard license. Changes: textures resized.

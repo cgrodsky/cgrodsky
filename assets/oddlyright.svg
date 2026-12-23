@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Oddly Right app icon: original artwork (a speech bubble with a check mark and a sparkle). -->
+  <defs>
+    <linearGradient id="orIcBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9a5cff"/>
+      <stop offset=".55" stop-color="#5b5cf6"/>
+      <stop offset="1" stop-color="#1f8bff"/>
+    </linearGradient>
+    <linearGradient id="orIcCk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7d4dff"/>
+      <stop offset="1" stop-color="#1f8bff"/>
+    </linearGradient>
+    <linearGradient id="orIcBub" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eaeeff"/>
+    </linearGradient>
+    <linearGradient id="orIcSp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="1" stop-color="#ffb51f"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#orIcBg)"/>
+  <path d="M8 66A58 58 0 0 1 66 8h124a58 58 0 0 1 58 58v14C178 62 86 66 8 104z" fill="#fff" opacity=".1"/>
+  <path d="M64 66h112a30 30 0 0 1 30 30v54a30 30 0 0 1-30 30h-58l-33 27c-5 4-12 0-10.6-6.2L79 180H64a30 30 0 0 1-30-30V96a30 30 0 0 1 30-30z" fill="#1b1464" opacity=".18" transform="translate(4 6)"/>
+  <path d="M64 66h112a30 30 0 0 1 30 30v54a30 30 0 0 1-30 30h-58l-33 27c-5 4-12 0-10.6-6.2L79 180H64a30 30 0 0 1-30-30V96a30 30 0 0 1 30-30z" fill="url(#orIcBub)"/>
+  <path d="M87 124l23 23 47-49" fill="none" stroke="url(#orIcCk)" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M203 24c3.6 19.5 10.5 26.4 30 30-19.5 3.6-26.4 10.5-30 30-3.6-19.5-10.5-26.4-30-30 19.5-3.6 26.4-10.5 30-30z" fill="url(#orIcSp)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="230" cy="100" r="7.5" fill="#ffd34d" stroke="#fff" stroke-width="2"/>
+</svg>
