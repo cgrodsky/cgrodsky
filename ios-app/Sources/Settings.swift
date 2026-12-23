@@ -16,7 +16,11 @@ final class AppSettings: ObservableObject {
     @Published var branch: String { didSet { store("branch", branch) } }
     @Published var folder: String { didSet { store("folder", folder) } }
     @Published var model: String { didSet { store("model", model) } }
-    @Published var apiKey: String { didSet { Keychain.set(apiKey) } }
+    @Published var apiKey: String { didSet { Keychain.set(apiKey, account: Keychain.apiKeyAccount) } }
+    @Published var githubToken: String { didSet { Keychain.set(githubToken, account: Keychain.githubTokenAccount) } }
+    /// Hash of the lock code. The app starts with the owner's chosen code; change it in Settings.
+    @Published var passcodeHash: String { didSet { Keychain.set(passcodeHash, account: Keychain.passcodeAccount) } }
+    static let starterPasscodeHash = Keychain.hash("1030")
 
     init() {
         let d = UserDefaults.standard
@@ -25,8 +29,14 @@ final class AppSettings: ObservableObject {
         branch = d.string(forKey: "branch") ?? Self.defaultBranch
         folder = d.string(forKey: "folder") ?? Self.defaultFolder
         model = d.string(forKey: "model") ?? Self.defaultModel
-        apiKey = Keychain.get() ?? ""
+        apiKey = Keychain.get(Keychain.apiKeyAccount) ?? ""
+        githubToken = Keychain.get(Keychain.githubTokenAccount) ?? ""
+        passcodeHash = Keychain.get(Keychain.passcodeAccount) ?? Self.starterPasscodeHash
     }
+
+    var hasGitHubToken: Bool { !githubToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    func checkPasscode(_ code: String) -> Bool { Keychain.hash(code) == passcodeHash }
+    func setPasscode(_ code: String) { passcodeHash = Keychain.hash(code) }
 
     private func store(_ key: String, _ value: String) {
         UserDefaults.standard.set(value, forKey: key)
@@ -40,6 +50,7 @@ final class AppSettings: ObservableObject {
     }
 
     var github: GitHubAPI {
-        GitHubAPI(owner: owner.trimmingCharacters(in: .whitespaces), repo: repo.trimmingCharacters(in: .whitespaces))
+        GitHubAPI(owner: owner.trimmingCharacters(in: .whitespaces), repo: repo.trimmingCharacters(in: .whitespaces),
+                  token: githubToken.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }

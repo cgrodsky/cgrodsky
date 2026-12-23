@@ -1,5 +1,7 @@
 import Foundation
 import SwiftUI
+import WebKit
+import JavaScriptCore
 
 /// Everything the tabs share: commits, the chosen version, chat, bugs.
 @MainActor
@@ -30,6 +32,20 @@ final class AppState: ObservableObject {
     @Published var pendingAttachments: [Attachment] = []   // files picked for the next question
     @Published var memory: String?                         // Claude's notes from the repo (MEMORY.md)
     @Published var memoryNote: String?
+    @Published var unlocked = false                        // the lock code was typed this launch
+    @Published var sidebarOpen = false                     // the Windows 12 side panel
+    @Published var lastSave: String?                       // "Saved 1a2b3c4: fixed the dog menu"
+    private var activeBug: UUID?                           // bug being fixed by the current chat run
+    private var chatRun = 0                                // identity of the current chat task
+    private var treeCache: [String: [TreeEntry]] = [:]     // full repo tree per commit sha
+
+    /// The whole file tree of a commit, fetched once per sha (the GitHub limit is 60 requests an hour).
+    func fullTree(sha: String) async throws -> [TreeEntry] {
+        if let t = treeCache[sha] { return t }
+        let t = try await settings.github.tree(sha: sha)
+        treeCache[sha] = t
+        return t
+    }
     private var memorySha: String?
     private var chatTask: Task<Void, Never>?
     private var index: CodeIndex?
@@ -111,6 +127,22 @@ final class AppState: ObservableObject {
 
     func reloadWeb() { reloadToken += 1 }
 
+    /// Wipes everything Windows 12 saved in the web view (accounts, setup, app data) and reloads.
+    func resetWebData() {
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast) { [weak self] in
+            self?.reloadWeb()
+        }
+    }
+
+    /// Jump to the version before / after the one shown (older = +1 in the newest-first list).
+    func stepVersion(_ delta: Int) {
+        guard let cur = current, let i = commits.firstIndex(where: { $0.sha == cur.sha }) else { return }
+        let j = i + delta
+        guard commits.indices.contains(j) else { return }
+        open(commits[j])
+    }
+
     // MARK: - Chat
 
     private func codeIndex(for commit: Commit) -> CodeIndex {
@@ -154,11 +186,28 @@ final class AppState: ObservableObject {
     func addAttachment(_ a: Attachment) { pendingAttachments.append(a) }
     func removeAttachment(_ a: Attachment) { pendingAttachments.removeAll { $0.id == a.id } }
 
+    /// Sends Claude off to fix a bug from the list: it edits the code, checks it and saves to GitHub.
+    func fixBug(_ bug: Bug) {
+        guard !chatBusy else { return }
+        guard settings.hasGitHubToken else {
+            chat.append(ChatMessage(role: .error, text: "To let Claude save fixes, add a GitHub token in Settings first."))
+            tab = 1
+            return
+        }
+        var q = "Fix this bug and save it to GitHub: "
+        if !bug.file.isEmpty { q += bug.file + (bug.line > 0 ? " line \(bug.line)" : "") + ": " }
+        q += bug.what
+        q += "\n\nRead the code around it first, make the smallest change that fixes it, run check_js on every JavaScript file you changed, then save_to_github with a short message. Tell me what you changed in one or two sentences."
+        tab = 1
+        if sendChat(q) { activeBug = bug.id }
+    }
+
     /// Returns false when the question was not accepted (busy, no key, no commit yet).
     @discardableResult
     func sendChat(_ raw: String) -> Bool {
         let question = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty || !pendingAttachments.isEmpty, !chatBusy else { return false }
+        activeBug = nil
         guard settings.hasKey else {
             chat.append(ChatMessage(role: .error, text: ClaudeError.noKey.localizedDescription))
             return false
@@ -175,6 +224,8 @@ final class AppState: ObservableObject {
         chat.append(reply)
         let replyID = reply.id
         chatBusy = true
+        chatRun += 1
+        let run = chatRun
         chatTask = Task { [weak self] in
             guard let self = self else { return }
             do {
@@ -186,9 +237,14 @@ final class AppState: ObservableObject {
                 }
                 if !Task.isCancelled { self.chat.append(ChatMessage(role: .error, text: error.localizedDescription)) }
             }
-            if let i = self.chat.firstIndex(where: { $0.id == replyID }) { self.chat[i].streaming = false }
-            self.chatBusy = false
-            self.chatTask = nil
+            if let i = self.chat.firstIndex(where: { $0.id == replyID }) {
+                self.chat[i].streaming = false
+                for j in self.chat[i].steps.indices { self.chat[i].steps[j].done = true }
+            }
+            if self.chatRun == run {
+                self.chatBusy = false
+                self.chatTask = nil
+            }
             ChatStore.save(self.chat)
         }
         return true
@@ -208,8 +264,9 @@ final class AppState: ObservableObject {
         let system = systemBlocks(files: files, commit: commit)
         var messages = historyMessages(excluding: replyID)
         let tools = Self.tools
+        let work = Workspace()
         var rounds = 0
-        while rounds < 14 {
+        while rounds < 40 {
             try Task.checkCancellation()
             var finished: (stop: String, content: [[String: Any]])?
             var calls: [(id: String, name: String, input: [String: Any])] = []
@@ -230,7 +287,7 @@ final class AppState: ObservableObject {
                     try Task.checkCancellation()
                     var step = Self.step(for: c.name, input: c.input)
                     update(replyID) { $0.steps.append(step) }
-                    let out = await runTool(name: c.name, input: c.input, idx: idx, files: files)
+                    let out = await runTool(name: c.name, input: c.input, idx: idx, files: files, work: work)
                     step.done = true
                     update(replyID) { m in if let j = m.steps.firstIndex(where: { $0.id == step.id }) { m.steps[j].done = true } }
                     results.append(["type": "tool_result", "tool_use_id": c.id, "content": out])
@@ -242,8 +299,10 @@ final class AppState: ObservableObject {
                 continue
             }
             if fin.stop == "max_tokens" { update(replyID) { $0.text += "\n\n(The answer was cut off because it got too long.)" } }
+            rounds = -1
             break
         }
+        if rounds >= 0 { update(replyID) { $0.text += "\n\n(Stopped after \(rounds) rounds of tool steps. Ask me to continue if there is more to do.)" } }
         update(replyID) { if $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { $0.text = "(Claude finished without writing an answer. Try asking again.)" } }
     }
 
@@ -264,6 +323,8 @@ final class AppState: ObservableObject {
         let userIdx = recent.indices.filter { recent[$0].role == .user }
         let withFiles = Set(userIdx.suffix(4))
         var out: [[String: Any]] = []
+        let attachmentBudget = 18_000_000   // raw bytes; base64 adds a third, the API takes 32 MB per request
+        var usedBytes = 0
         for (i, m) in recent.enumerated() {
             if m.role == .assistant {
                 let t = m.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -271,7 +332,9 @@ final class AppState: ObservableObject {
                 continue
             }
             var content: [[String: Any]] = []
-            if withFiles.contains(i) {
+            let size = m.attachments.reduce(0) { $0 + $1.bytes }
+            if withFiles.contains(i), usedBytes + size <= attachmentBudget {
+                usedBytes += size
                 for a in m.attachments { content.append(contentsOf: UploadStore.blocks(for: a)) }
             } else if !m.attachments.isEmpty {
                 content.append(["type": "text", "text": "(files attached earlier: " + m.attachments.map { $0.name }.joined(separator: ", ") + ")"])
@@ -311,6 +374,14 @@ final class AppState: ObservableObject {
                    input: ["type": "object", "properties": ["count": ["type": "integer", "description": "How many, default 15, max 40"]], "required": []]),
         ClaudeTool(name: "commit_changes", description: "What one commit changed: the list of files and the diff (trimmed).",
                    input: ["type": "object", "properties": ["sha": ["type": "string", "description": "Full or short sha from recent_commits"]], "required": ["sha"]]),
+        ClaudeTool(name: "edit_file", description: "Change a file: replace old_text with new_text. old_text must appear exactly once in the file (copy it exactly from read_file output, without the line-number prefixes; include a few surrounding lines to make it unique). The change is kept in a workspace until save_to_github.",
+                   input: ["type": "object", "properties": ["path": ["type": "string"], "old_text": ["type": "string"], "new_text": ["type": "string"]], "required": ["path", "old_text", "new_text"]]),
+        ClaudeTool(name: "write_file", description: "Create a new file or replace a small file completely. For existing big files use edit_file instead.",
+                   input: ["type": "object", "properties": ["path": ["type": "string"], "content": ["type": "string"]], "required": ["path", "content"]]),
+        ClaudeTool(name: "check_js", description: "Check a JavaScript file in the workspace for syntax errors (it is parsed, not run). Always run this on every .js file you changed before saving.",
+                   input: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
+        ClaudeTool(name: "save_to_github", description: "Commit every changed file in the workspace to the branch on GitHub in one commit. The cache version in index.html is bumped for you. The app then reloads Windows 12 with the new version and the website updates in about two minutes. Write a short, friendly commit message that says what changed.",
+                   input: ["type": "object", "properties": ["message": ["type": "string"]], "required": ["message"]]),
     ]
 
     static func step(for name: String, input: [String: Any]) -> ChatStep {
@@ -324,21 +395,37 @@ final class AppState: ObservableObject {
         case "list_files": return ChatStep(icon: "folder", title: "Listing files" + ((input["folder"] as? String).map { " in \($0)" } ?? ""))
         case "recent_commits": return ChatStep(icon: "clock.arrow.circlepath", title: "Looking at recent versions")
         case "commit_changes": return ChatStep(icon: "plus.forwardslash.minus", title: "Reading the changes in \(String((input["sha"] as? String ?? "").prefix(7)))")
+        case "edit_file":
+            let path = input["path"] as? String ?? "?"
+            return ChatStep(icon: "pencil", title: "Editing \(path)", path: path)
+        case "write_file":
+            let path = input["path"] as? String ?? "?"
+            return ChatStep(icon: "square.and.pencil", title: "Writing \(path)", path: path)
+        case "check_js":
+            let path = input["path"] as? String ?? "?"
+            return ChatStep(icon: "checkmark.shield", title: "Checking \(path) for errors", path: path)
+        case "save_to_github": return ChatStep(icon: "icloud.and.arrow.up", title: "Saving to GitHub: \(input["message"] as? String ?? "")")
         default: return ChatStep(icon: "wrench", title: name)
         }
     }
 
-    private func runTool(name: String, input: [String: Any], idx: CodeIndex, files: [TreeEntry]) async -> String {
+    private func runTool(name: String, input: [String: Any], idx: CodeIndex, files: [TreeEntry], work: Workspace) async -> String {
+        /// Current text of a file: the workspace copy if it was edited, else the shown version.
+        func current(_ path: String) async throws -> String {
+            if let t = work.files[path] { return t }
+            return try await idx.text(of: path)
+        }
         do {
             switch name {
             case "read_file":
                 guard let path = input["path"] as? String else { return "Error: path is required." }
-                let text = try await idx.text(of: path)
+                let text = try await current(path)
                 let lines = text.components(separatedBy: "\n")
                 let a = max(1, (input["start_line"] as? Int) ?? 1)
-                var b = min(lines.count, (input["end_line"] as? Int) ?? (a + 199))
-                if b - a >= 300 { b = a + 299 }
                 guard a <= lines.count else { return "The file has only \(lines.count) lines." }
+                var b = min(lines.count, max(a, (input["end_line"] as? Int) ?? (a + 199)))
+                if b - a >= 300 { b = a + 299 }
+                b = min(b, lines.count)
                 var out = "\(path): lines \(a)-\(b) of \(lines.count)\n" + CodeIndex.numbered(Array(lines[(a - 1)..<b]), from: a - 1)
                 if out.count > 60_000 { out = String(out.prefix(60_000)) + "\n…(cut: ask for fewer lines)" }
                 return out
@@ -349,7 +436,7 @@ final class AppState: ObservableObject {
                 var hits: [String] = []
                 var searched = 0
                 for f in files where only == nil || f.path == only {
-                    guard let text = try? await idx.text(of: f.path) else { continue }
+                    guard let text = try? await current(f.path) else { continue }
                     searched += 1
                     for (i, line) in text.components(separatedBy: "\n").enumerated() where line.lowercased().contains(needle) {
                         let t = line.trimmingCharacters(in: .whitespaces)
@@ -361,7 +448,7 @@ final class AppState: ObservableObject {
                 if hits.isEmpty { return "No matches for \"\(q)\" in \(searched) files." }
                 return "\(hits.count) match\(hits.count == 1 ? "" : "es")\(hits.count >= 60 ? " (first 60)" : ""):\n" + hits.joined(separator: "\n")
             case "list_files":
-                let all = try await settings.github.tree(sha: idx.sha)
+                let all = try await fullTree(sha: idx.sha)
                 let folder = settings.cleanFolder
                 let prefix = folder.isEmpty ? "" : folder + "/"
                 let sub = (input["folder"] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
@@ -387,6 +474,63 @@ final class AppState: ObservableObject {
                     if let p = f.patch, used < 40_000 { let chunk = String(p.prefix(12_000)); out += chunk + (p.count > 12_000 ? "\n…(diff trimmed)\n" : "\n"); used += chunk.count }
                 }
                 return out
+            case "edit_file":
+                guard let path = input["path"] as? String, let old = input["old_text"] as? String, let new = input["new_text"] as? String else { return "Error: path, old_text and new_text are required." }
+                guard !old.isEmpty else { return "Error: old_text is empty. To add to a file, include a line that is already there in old_text and repeat it in new_text." }
+                let text = try await current(path)
+                let n = text.components(separatedBy: old).count - 1
+                if n == 0 {
+                    // Second chance: the model often loses or adds trailing spaces.
+                    let trimmedOld = old.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let m = trimmedOld.isEmpty ? 0 : text.components(separatedBy: trimmedOld).count - 1
+                    if m == 1 {
+                        work.files[path] = text.replacingOccurrences(of: trimmedOld, with: new.trimmingCharacters(in: .newlines))
+                        return "Edited \(path) (matched after trimming spaces). Run check_js on it if it is JavaScript."
+                    }
+                    return "Error: old_text was not found in \(path). Read the lines again and copy them exactly (no line-number prefixes)."
+                }
+                if n > 1 { return "Error: old_text appears \(n) times in \(path). Include more surrounding lines so it matches only once." }
+                work.files[path] = text.replacingOccurrences(of: old, with: new)
+                let line = (text.components(separatedBy: old).first ?? "").components(separatedBy: "\n").count
+                return "Edited \(path) at line \(line). Changes are in the workspace (\(work.files.count) file\(work.files.count == 1 ? "" : "s") changed). Run check_js on changed .js files, then save_to_github."
+            case "write_file":
+                guard let path = input["path"] as? String, let content = input["content"] as? String else { return "Error: path and content are required." }
+                guard !path.hasPrefix("/"), !path.contains(".."), !path.isEmpty else { return "Error: bad path." }
+                work.files[path] = content
+                return "Wrote \(path) (\(content.components(separatedBy: "\n").count) lines) to the workspace."
+            case "check_js":
+                guard let path = input["path"] as? String else { return "Error: path is required." }
+                let text = try await current(path)
+                return Workspace.checkJS(text, name: path)
+            case "save_to_github":
+                guard settings.hasGitHubToken else { return "Error: there is no GitHub token in Settings, so nothing can be saved. Ask the user to add one." }
+                guard !work.files.isEmpty else { return "Error: nothing has been changed yet. Use edit_file or write_file first." }
+                let message = (input["message"] as? String ?? "Update from the Win12 Manager app").trimmingCharacters(in: .whitespacesAndNewlines)
+                // Refuse to save JavaScript that does not parse.
+                for (p, t) in work.files where p.hasSuffix(".js") || p.hasSuffix(".mjs") {
+                    let r = Workspace.checkJS(t, name: p)
+                    if r.hasPrefix("Syntax error") { return "Error: \(p) has a problem, fix it first: \(r)" }
+                }
+                for (p, t) in work.files where Workspace.looksSecret(t) {
+                    return "Error: \(p) looks like it contains a key or token. Secrets are never saved to the repo."
+                }
+                // Bump the cache token in index.html unless it was changed by hand.
+                var files = work.files
+                if let html = try? await current("index.html"), let bumped = Workspace.bumpVersion(in: html), bumped.html != html {
+                    files["index.html"] = bumped.html
+                }
+                let folder = settings.cleanFolder
+                var full: [String: String] = [:]
+                for (p, t) in files { full[folder.isEmpty ? p : folder + "/" + p] = t }
+                let branch = settings.branch.trimmingCharacters(in: .whitespaces).isEmpty ? AppSettings.defaultBranch : settings.branch.trimmingCharacters(in: .whitespaces)
+                let sha = try await settings.github.commit(branch: branch, files: full, message: message + "\n\nMade with Claude in the Win12 Manager app.")
+                let changed = files.keys.sorted()
+                work.files = [:]
+                lastSave = "Saved \(String(sha.prefix(7))): \(message)"
+                if let b = activeBug, let i = bugs.firstIndex(where: { $0.id == b }) { bugs[i].fixed = true }
+                activeBug = nil
+                await refreshCommits()
+                return "Saved as commit \(String(sha.prefix(7))) on \(branch). Files: \(changed.joined(separator: ", ")). The app is reloading Windows 12 with this version; the website updates in about two minutes."
             default:
                 return "Error: unknown tool \(name)."
             }
@@ -571,5 +715,48 @@ enum BugStore {
         if let data = try? e.encode(bugs) {
             try? data.write(to: url, options: .atomic)
         }
+    }
+}
+
+
+/// The files Claude changed during one chat run, before they are saved to GitHub.
+final class Workspace {
+    var files: [String: String] = [:]
+
+    /// Parses JavaScript with JavaScriptCore (without running it) and reports the first syntax error.
+    static func checkJS(_ source: String, name: String) -> String {
+        guard let ctx = JSContext() else { return "Could not start the JavaScript checker." }
+        var problem: String?
+        ctx.exceptionHandler = { _, ex in problem = ex?.toString() }
+        ctx.setObject(source, forKeyedSubscript: "__src" as NSString)
+        // new Function parses the whole file as a function body; `return` at top level is the only difference,
+        // and these files never use it. A parse error throws a SyntaxError with the line number.
+        ctx.evaluateScript("try { new Function(__src); __ok = true; } catch (e) { __err = (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : String(e)) + (e && e.line ? ' (line ' + e.line + ')' : ''); }")
+        if let err = ctx.objectForKeyedSubscript("__err"), !err.isUndefined, let s = err.toString(), !s.isEmpty {
+            return "Syntax error in \(name): \(s)"
+        }
+        if let p = problem { return "Syntax error in \(name): \(p)" }
+        return "\(name) parses fine (no syntax errors)."
+    }
+
+    /// Finds the "?v=261215a" cache token in index.html and moves it on one step: a→b, z→za, 9→9a.
+    static func bumpVersion(in html: String) -> (html: String, old: String, new: String)? {
+        guard let r = html.range(of: #"\?v=([0-9a-z]+)"#, options: .regularExpression) else { return nil }
+        let old = String(html[r].dropFirst(3))
+        var new = old
+        if let last = old.last, let v = last.asciiValue, v >= 97, v < 122 {
+            new = String(old.dropLast()) + String(UnicodeScalar(v + 1))
+        } else {
+            new = old + "a"
+        }
+        return (html.replacingOccurrences(of: "?v=" + old, with: "?v=" + new), old, new)
+    }
+
+    /// A rough check that a file does not carry an API key or token.
+    static func looksSecret(_ text: String) -> Bool {
+        if text.range(of: #"sk-ant-[A-Za-z0-9_\-]{20,}"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"gh[pousr]_[A-Za-z0-9]{30,}"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"github_pat_[A-Za-z0-9_]{40,}"#, options: .regularExpression) != nil { return true }
+        return false
     }
 }

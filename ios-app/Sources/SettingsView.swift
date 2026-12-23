@@ -11,6 +11,11 @@ struct SettingsView: View {
     @State private var model = ""
     @State private var key = ""
     @State private var showKey = false
+    @State private var token = ""
+    @State private var showToken = false
+    @State private var oldCode = ""
+    @State private var newCode = ""
+    @State private var codeNote: String?
     @State private var saved = false
 
     var body: some View {
@@ -46,6 +51,29 @@ struct SettingsView: View {
                     M3TextField(label: "Windows 12 folder in the repo (blank = the root)", text: $folder, placeholder: "", code: true)
                     Text("The timeline and the versions come from the public GitHub API, no key needed (60 requests an hour).")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                    HStack(alignment: .bottom, spacing: 10) {
+                        M3TextField(label: "GitHub token (lets Claude save changes)", text: $token, placeholder: "github_pat_…", secure: !showToken, code: true)
+                        Button { showToken.toggle() } label: { Image(systemName: showToken ? "eye.slash" : "eye") }
+                            .buttonStyle(M3IconButton(filled: true))
+                            .padding(.bottom, 2)
+                    }
+                    Text("With a token, Claude can fix bugs and build things right from the chat: it edits the code, checks it and commits to the branch. Make one on github.com: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate. Pick only this repo and give it Contents: Read and write. The token stays in this iPad's Keychain.")
+                        .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                }
+                .m3Card()
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Lock code").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
+                    Text("The app asks for this code every time it opens, so nobody else can change Windows 12 from your iPad.")
+                        .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                    HStack(spacing: 12) {
+                        M3TextField(label: "Current code", text: $oldCode, placeholder: "", secure: true, code: true, keyboard: .numberPad)
+                        M3TextField(label: "New code", text: $newCode, placeholder: "4 or more digits", secure: true, code: true, keyboard: .numberPad)
+                        Button("Change code") { changeCode() }.buttonStyle(M3TonalButton())
+                    }
+                    if let n = codeNote {
+                        Text(n).font(.system(size: 13, weight: .semibold)).foregroundColor(n.hasPrefix("Changed") ? M3.success : M3.error)
+                    }
                 }
                 .m3Card()
 
@@ -82,7 +110,17 @@ struct SettingsView: View {
         folder = settings.folder
         model = settings.model
         key = settings.apiKey
+        token = settings.githubToken
         saved = false
+    }
+
+    private func changeCode() {
+        let new = newCode.trimmingCharacters(in: .whitespaces)
+        guard settings.checkPasscode(oldCode) else { codeNote = "The current code is wrong."; return }
+        guard new.count >= 4, new.allSatisfy({ $0.isNumber }) else { codeNote = "The new code needs at least 4 digits."; return }
+        settings.setPasscode(new)
+        oldCode = ""; newCode = ""
+        codeNote = "Changed. The app will ask for the new code next time."
     }
 
     private func save() {
@@ -93,6 +131,7 @@ struct SettingsView: View {
         settings.folder = folder
         settings.model = model.trimmingCharacters(in: .whitespaces).isEmpty ? AppSettings.defaultModel : model.trimmingCharacters(in: .whitespaces)
         settings.apiKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.githubToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         load()
         saved = true
         if changedRepo {

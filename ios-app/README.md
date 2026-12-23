@@ -18,9 +18,18 @@ A SwiftUI iPad app for the Windows 12 project.
   * Attach any file with the paperclip (or photos with the photo button): images and PDFs are sent as-is,
     text and code files are inlined, other types are named. Uploads show up in the Files tab.
   * Switch the model from the menu in the chat header.
+  * With a **GitHub token** (Settings), Claude can change the code itself: `edit_file`, `write_file`,
+    `check_js` (a JavaScriptCore syntax check) and `save_to_github`, which makes one commit on the branch and
+    bumps the `?v=` cache token in `index.html`. The app reloads the new version right away. Each bug in the
+    list has a **Fix it** button that sends Claude to fix it and save.
 * **Files tab** – every file of the shown version in a sidebar tree, plus your uploads, with a code viewer
   (line numbers, jump to line). **Ask Claude** starts a question about the file; **Bug** adds a bug for it.
-* **Settings** – Claude API key (Keychain only), model name, GitHub owner/repo/branch/folder.
+* **Side panel** on the Windows 12 tab (handle at the left edge): skip back and forward through versions,
+  jump to the newest, open chat / bugs / files / settings, reset the saved Windows 12 data, lock the app.
+* **Lock code** – asked every time the app opens (starts as a code the owner chose; change it in Settings).
+  The hash lives in the Keychain, never in the code.
+* **Settings** – Claude API key and GitHub token (Keychain only), model name, GitHub owner/repo/branch/folder,
+  lock code.
 
 ## Building
 

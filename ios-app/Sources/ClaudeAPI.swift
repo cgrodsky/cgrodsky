@@ -285,13 +285,20 @@ extension ClaudeAPI {
         }
         if let err = blocks.first(where: { ($0["type"] as? String) == "_error" }) { throw ClaudeError.network(err["text"] as? String ?? "stream error") }
         // Only complete, sendable blocks go back to the API.
-        let content = blocks.filter { b in
+        var content = blocks.filter { b in
             switch b["type"] as? String ?? "" {
             case "thinking": return !((b["signature"] as? String ?? "").isEmpty)
             case "text": return !((b["text"] as? String ?? "").isEmpty)
-            case "tool_use", "redacted_thinking": return true
+            case "tool_use", "redacted_thinking", "fallback": return true
             default: return false
             }
+        }
+        // After a server-side fallback, the blocks before the fallback marker belong to the first model
+        // and must not be echoed (except text); the marker itself must stay.
+        if let last = content.lastIndex(where: { ($0["type"] as? String) == "fallback" }) {
+            content = content.enumerated().filter { i, b in
+                i >= last || ["text", "fallback"].contains(b["type"] as? String ?? "")
+            }.map { $0.element }
         }
         if stopReason == "refusal" { throw ClaudeError.refused("") }
         emit(.finished(stopReason: stopReason, content: content))

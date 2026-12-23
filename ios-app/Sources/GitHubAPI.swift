@@ -35,6 +35,7 @@ enum GitHubError: LocalizedError {
 struct GitHubAPI {
     let owner: String
     let repo: String
+    var token: String = ""
 
     static let session: URLSession = {
         let c = URLSessionConfiguration.default
@@ -52,7 +53,45 @@ struct GitHubAPI {
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
         r.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         r.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+        if !token.isEmpty { r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         return r
+    }
+
+    /// POST / PATCH with a JSON body; returns the JSON object GitHub answers with.
+    private func sendJSON(_ method: String, _ path: String, _ body: [String: Any]) async throws -> [String: Any] {
+        var r = try apiRequest(path)
+        r.httpMethod = method
+        if method != "GET" {
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let data = try await fetch(r)
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw GitHubError.badData }
+        return obj
+    }
+
+    /// Makes one commit on `branch` that writes `files` (path -> full new content), using the Git data API:
+    /// blobs -> tree -> commit -> move the branch. Returns the new commit sha.
+    func commit(branch: String, files: [String: String], message: String) async throws -> String {
+        guard !token.isEmpty else { throw GitHubError.http(401, "No GitHub token. Add one in Settings to let Claude save changes.") }
+        guard !files.isEmpty else { throw GitHubError.badData }
+        let refPath = "/repos/\(owner)/\(repo)/git/ref/heads/\(branch)"
+        let ref = try await sendJSON("GET", refPath, [:])
+        guard let obj = ref["object"] as? [String: Any], let baseSha = obj["sha"] as? String else { throw GitHubError.badData }
+        let base = try await sendJSON("GET", "/repos/\(owner)/\(repo)/git/commits/\(baseSha)", [:])
+        guard let baseTree = (base["tree"] as? [String: Any])?["sha"] as? String else { throw GitHubError.badData }
+        var entries: [[String: Any]] = []
+        for (path, content) in files.sorted(by: { $0.key < $1.key }) {
+            let blob = try await sendJSON("POST", "/repos/\(owner)/\(repo)/git/blobs", ["content": Data(content.utf8).base64EncodedString(), "encoding": "base64"])
+            guard let sha = blob["sha"] as? String else { throw GitHubError.badData }
+            entries.append(["path": path, "mode": "100644", "type": "blob", "sha": sha])
+        }
+        let tree = try await sendJSON("POST", "/repos/\(owner)/\(repo)/git/trees", ["base_tree": baseTree, "tree": entries])
+        guard let treeSha = tree["sha"] as? String else { throw GitHubError.badData }
+        let commit = try await sendJSON("POST", "/repos/\(owner)/\(repo)/git/commits", ["message": message, "tree": treeSha, "parents": [baseSha]])
+        guard let newSha = commit["sha"] as? String else { throw GitHubError.badData }
+        _ = try await sendJSON("PATCH", "/repos/\(owner)/\(repo)/git/refs/heads/\(branch)", ["sha": newSha, "force": false])
+        return newSha
     }
 
     private func fetch(_ r: URLRequest) async throws -> Data {
@@ -60,8 +99,14 @@ struct GitHubAPI {
         guard let http = resp as? HTTPURLResponse else { throw GitHubError.badData }
         guard (200..<300).contains(http.statusCode) else {
             var msg = "GitHub answered with error \(http.statusCode)."
-            if http.statusCode == 403 || http.statusCode == 429 {
-                msg = "GitHub's limit of 60 requests an hour is used up. Try again in a few minutes."
+            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
+            if http.statusCode == 401 {
+                msg = "GitHub rejected the token. Check the GitHub token in Settings."
+            } else if http.statusCode == 403 || http.statusCode == 429 {
+                msg = token.isEmpty ? "GitHub's limit of 60 requests an hour is used up. Try again in a few minutes, or add a GitHub token in Settings."
+                    : "GitHub refused (\(detail ?? "403")). The token may be missing Contents: read and write for this repo."
+            } else if http.statusCode == 409 {
+                msg = "The branch moved while saving. Try again."
             } else if http.statusCode == 404 {
                 msg = "Not found on GitHub. Check the owner, repo and branch in Settings."
             } else if http.statusCode == 422 {

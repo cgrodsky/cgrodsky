@@ -17,6 +17,7 @@ struct WindowsTab: View {
                 VersionChip(hidden: $chipHidden)
                     .padding(.top, 6)
             }
+            Win12Sidebar()
         }
         .background(Color.black)
     }

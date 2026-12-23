@@ -164,8 +164,16 @@ enum ContextBuilder {
         You have tools to read the real code of the version being shown: list_files, read_file, search_code, \
         recent_commits and commit_changes. Use them before answering questions about the code instead of guessing; \
         search first, then read the lines around the hits. When you point at code, name the file and the line number. \
-        Code lines are shown as "123| code". You cannot change files from here; when a change is needed, write the \
-        exact new code and say which file and lines it replaces, so they can ask the Claude Code session to apply it.
+        Code lines are shown as "123| code".
+
+        You can also change the code yourself: edit_file (replace an exact snippet), write_file (new or small files), \
+        check_js (syntax check) and save_to_github (one commit with all your changes; the cache token in index.html \
+        is bumped for you). When asked to fix or build something: read the code around it, make focused edits, run \
+        check_js on every .js file you touched, then save_to_github with a short message. After saving, the app \
+        reloads Windows 12 with the new version and the website updates in about two minutes. Keep edits small and \
+        safe: do not rewrite big files, keep everything PG, never add keys or tokens, and do not copy content from \
+        real games or brands. If a save fails, say what went wrong. When something big is built, you may add a line \
+        to your notes in ios-app/MEMORY.md with edit_file and save it in the same commit.
         """
         if let c = commit {
             s += "\n\nThe version being shown is commit \(c.shortSha) (\"\(c.title)\", \(Fmt.absolute.string(from: c.date))). Tools read files from this version."

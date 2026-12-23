@@ -10,7 +10,23 @@ struct RootView: View {
         NavItem(label: "Settings", icon: "gearshape", activeIcon: "gearshape.fill"),
     ]
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
+        ZStack {
+            main
+            if !state.unlocked {
+                LockView().transition(.opacity).zIndex(10)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: state.unlocked)
+        .onChange(of: scenePhase) { phase in
+            // Lock again when the app has been put away.
+            if phase == .background { state.unlocked = false; state.sidebarOpen = false }
+        }
+    }
+
+    private var main: some View {
         VStack(spacing: 0) {
             ZStack {
                 // The web view stays alive while other tabs are shown, so Windows 12 keeps its state.

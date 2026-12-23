@@ -132,6 +132,7 @@ struct ChatSection: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var settings: AppSettings
     @State private var draft = ""
+    @State private var showMemoryInfo = false
     @State private var importing = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickNote: String?
@@ -227,6 +228,9 @@ struct ChatSection: View {
         .onChange(of: state.draftPrefill) { p in
             if let p = p { draft = p; state.draftPrefill = nil }
         }
+        .onAppear {
+            if let p = state.draftPrefill { draft = p; state.draftPrefill = nil }
+        }
     }
 
     private var header: some View {
@@ -260,10 +264,17 @@ struct ChatSection: View {
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .foregroundColor(M3.primary)
             }
-            Image(systemName: state.memory == nil ? "brain" : "brain.head.profile")
-                .font(.system(size: 14))
-                .foregroundColor(state.memory == nil ? M3.outline : M3.success)
-                .help(state.memory == nil ? (state.memoryNote ?? "Claude's notes have not loaded yet") : "Claude's notes from earlier sessions are loaded")
+            Button { showMemoryInfo.toggle() } label: {
+                Image(systemName: state.memory == nil ? "brain" : "brain.head.profile")
+                    .font(.system(size: 14))
+                    .foregroundColor(state.memory == nil ? M3.outline : M3.success)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showMemoryInfo) {
+                Text(state.memory == nil ? (state.memoryNote ?? "Claude's notes have not loaded yet.") : "Claude's notes from earlier sessions are loaded, so this Claude knows the project.")
+                    .font(.system(size: 14)).foregroundColor(M3.onSurface).padding(16).frame(maxWidth: 320)
+                    .presentationCompactAdaptation(.popover)
+            }
             Spacer()
             if !state.chat.isEmpty {
                 Button { state.clearChat() } label: { Image(systemName: "trash") }
@@ -536,6 +547,11 @@ struct BugCard: View {
                     .strikethrough(bug.fixed, color: M3.onSurfaceVariant)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
+                    if !bug.fixed {
+                        Button { state.fixBug(bug) } label: { Label("Fix it", systemImage: "wand.and.stars") }
+                            .buttonStyle(M3TonalButton())
+                            .disabled(state.chatBusy)
+                    }
                     Button(bug.fixed ? "Mark not fixed" : "Mark fixed") { state.toggleFixed(bug) }
                         .buttonStyle(M3TextButton())
                     Button("Delete") { state.delete(bug) }

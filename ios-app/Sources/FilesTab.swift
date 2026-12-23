@@ -88,19 +88,20 @@ struct FilesTab: View {
     }
 
     private func load() async {
-        guard let c = state.current, loadedSha != c.sha, !loading else { return }
+        guard let c = state.current, loadedSha != c.sha else { return }
         loading = true
         error = nil
+        defer { loading = false }
         do {
-            let all = try await settings.github.tree(sha: c.sha)
+            let all = try await state.fullTree(sha: c.sha)
             let folder = settings.cleanFolder
             let prefix = folder.isEmpty ? "" : folder + "/"
             entries = all.filter { $0.path.hasPrefix(prefix) }.map { TreeEntry(path: String($0.path.dropFirst(prefix.count)), type: $0.type, size: $0.size) }.sorted { $0.path < $1.path }
             loadedSha = c.sha
+        } catch is CancellationError {
         } catch {
-            self.error = error.localizedDescription
+            if (error as? URLError)?.code != .cancelled { self.error = error.localizedDescription }
         }
-        loading = false
     }
 }
 
@@ -239,7 +240,7 @@ struct FileViewer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: target.map { FileKind.icon(for: title) } ?? "doc")
+                Image(systemName: target == nil ? "doc" : FileKind.icon(for: title))
                     .foregroundColor(M3.primary)
                 Text(target == nil ? "Pick a file" : title)
                     .font(.system(size: 15, weight: .semibold, design: .monospaced))
@@ -368,7 +369,9 @@ struct CodeTextView: UIViewRepresentable {
                 tv.scrollRangeToVisible(r)
                 // Put the line near the top instead of the bottom edge.
                 let rect = tv.layoutManager.boundingRect(forGlyphRange: tv.layoutManager.glyphRange(forCharacterRange: r, actualCharacterRange: nil), in: tv.textContainer)
-                tv.setContentOffset(CGPoint(x: 0, y: max(0, rect.minY - 80)), animated: false)
+                let maxY = max(0, tv.contentSize.height - tv.bounds.height + tv.adjustedContentInset.bottom)
+                let y = min(maxY, max(0, rect.minY + tv.textContainerInset.top - 80))
+                tv.setContentOffset(CGPoint(x: 0, y: y), animated: false)
             }
         } else {
             tv.setContentOffset(.zero, animated: false)

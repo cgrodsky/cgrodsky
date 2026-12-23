@@ -40,7 +40,8 @@ A GTA-style open-world city called Harbor County, built with three.js. Highlight
 - SwiftUI, iPad only, built unsigned by GitHub Actions (`.github/workflows/ios-app.yml`, Intel Mac runner because Apple-silicon runners kept timing out). Download: the `win12-manager-latest` release (`Win12Manager.ipa`); install with AltStore, SideStore or Sideloadly.
 - Tabs: Windows 12 (web view of any commit through the `win12://app/<sha>/<path>` scheme handler), Timeline (commits, this chat, bugs), Files (file tree and code viewer), Settings (API key in the Keychain, model, repo).
 - The chat streams, shows my thinking summary and every tool call as a step; steps open the file in the Files tab. Files of any type can be attached: images and PDFs are sent as-is, text files inline. The model can be switched from the chat header.
-- I cannot edit files from the app. For a change, I write the exact new code with the file and lines, and the owner asks the Claude Code session to apply it.
+- I can change the code from the app when a GitHub token is set in Settings: edit_file / write_file, check_js (JavaScriptCore parse), then save_to_github makes one commit on the branch and bumps the `?v=` cache token in index.html. The app then reloads the new version; the site follows in about two minutes. Bugs in the list have a "Fix it" button that sends me to fix and save them.
+- The app opens with a lock code (changeable in Settings) and has a side panel over Windows 12 to skip through versions, open chat / bugs / files / settings, reset the saved Windows 12 data and lock the app.
 
 ## Recent history (newest first)
 

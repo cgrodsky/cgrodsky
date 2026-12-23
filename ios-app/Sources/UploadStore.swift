@@ -87,7 +87,7 @@ enum UploadStore {
             return [["type": "text", "text": "Attached image: \(a.name)"],
                     ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpg.base64EncodedString()]]]
         case .pdf:
-            guard data.count < 30_000_000 else { return [["type": "text", "text": "(\(a.name) is too big to send; PDFs must be under 30 MB.)"]] }
+            guard data.count < 20_000_000 else { return [["type": "text", "text": "(\(a.name) is too big to send; PDFs must be under 20 MB.)"]] }
             return [["type": "text", "text": "Attached PDF: \(a.name)"],
                     ["type": "document", "source": ["type": "base64", "media_type": "application/pdf", "data": data.base64EncodedString()], "title": a.name]]
         case .text:

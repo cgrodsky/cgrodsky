@@ -21,6 +21,7 @@ enum M3 {
     static let onSurfaceVariant = Color(hex: 0xCAC4D0)
     static let error = Color(hex: 0xF2B8B5)
     static let errorContainer = Color(hex: 0x8C1D18)
+    static let onError = Color(hex: 0x601410)
     static let onErrorContainer = Color(hex: 0xF9DEDC)
     static let success = Color(hex: 0xA6E3A1)
 
