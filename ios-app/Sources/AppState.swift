@@ -370,18 +370,32 @@ final class AppState: ObservableObject {
             var finished: (stop: String, content: [[String: Any]])?
             var calls: [(id: String, name: String, input: [String: Any])] = []
             var roundText = ""
-            for try await ev in claude.stream(system: system, messages: messages, tools: tools, maxTokens: 16_000, effort: settings.effort) {
-                try Task.checkCancellation()
-                switch ev {
-                case .thinking(let t): update(replyID) { $0.thinking += t }
-                case .text(let t): roundText += t; update(replyID) { $0.text += t }
-                case .toolUse(let id, let name, let input): calls.append((id, name, input))
-                case .finished(let stop, let content): finished = (stop, content)
-                case .usage(let u, let served):
-                    let priced = u.priced(for: served ?? settings.model)
-                    update(replyID) { $0.usage = ($0.usage ?? .zero) + priced; if let s = served, s != $0.model { $0.model = s } }
-                    record(usage: u, model: served ?? settings.model)
+            var dropped: Error?
+            do {
+                for try await ev in claude.stream(system: system, messages: messages, tools: tools, maxTokens: 16_000, effort: settings.effort) {
+                    try Task.checkCancellation()
+                    switch ev {
+                    case .thinking(let t): update(replyID) { $0.thinking += t }
+                    case .text(let t): roundText += t; update(replyID) { $0.text += t }
+                    case .toolUse(let id, let name, let input): calls.append((id, name, input))
+                    case .finished(let stop, let content): finished = (stop, content)
+                    case .usage(let u, let served):
+                        let priced = u.priced(for: served ?? settings.model)
+                        update(replyID) { $0.usage = ($0.usage ?? .zero) + priced; if let s = served, s != $0.model { $0.model = s } }
+                        record(usage: u, model: served ?? settings.model)
+                    }
                 }
+            } catch is CancellationError { throw CancellationError() }
+            catch let e as URLError { dropped = e }
+            catch ClaudeError.network(let m) { dropped = ClaudeError.network(m) }
+            // The network cut the reply off: try the same round again (nothing was added to the conversation).
+            if let e = dropped {
+                guard emptyRetries < 2 else { throw e }
+                emptyRetries += 1
+                var step = ChatStep(icon: "arrow.clockwise", title: "The connection dropped, trying again")
+                step.done = true
+                update(replyID) { $0.steps.append(step); if !roundText.isEmpty { $0.text = String($0.text.dropLast(roundText.count)) } }
+                continue
             }
             guard let fin = finished else { throw ClaudeError.badOutput }
             // After a server-side fallback the first model's tool_use blocks are dropped; only run the ones still there.
@@ -399,7 +413,6 @@ final class AppState: ObservableObject {
                     messages.append(["role": "assistant", "content": fin.content])
                     messages.append(["role": "user", "content": "You stopped without doing anything or writing anything. Please continue: do the task with the tools, then write your answer."])
                 }
-                rounds += 1
                 continue
             }
             if fin.stop == "tool_use", !calls.isEmpty {

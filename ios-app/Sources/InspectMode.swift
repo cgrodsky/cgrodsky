@@ -11,6 +11,11 @@ struct InspectHit: Identifiable, Equatable {
     var selector: String     // a CSS-ish path to the element
     var windowTitle: String? // title of the Windows 12 window it sits in
     var isImage: Bool { tag == "img" || src != nil }
+    /// True when the image is a file in the repo (not a data: URL or an outside link).
+    var isRepoImage: Bool {
+        guard let s = src?.lowercased() else { return false }
+        return !(s.hasPrefix("data:") || s.hasPrefix("blob:") || s.hasPrefix("http") || s.hasPrefix("//"))
+    }
     var label: String {
         if isImage { return (src.map { ($0 as NSString).lastPathComponent } ?? "picture") }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -34,7 +39,7 @@ enum InspectScript {
     static let source = """
     (function () {
       if (window.__w12InspectSet) return;
-      var on = false, last = null;
+      var on = false, last = null, timer = null, picked = false;
       function path(el) {
         var parts = [];
         while (el && el.nodeType === 1 && parts.length < 6) {
@@ -48,34 +53,40 @@ enum InspectScript {
         return parts.join(' > ');
       }
       function clear() { if (last) { last.style.outline = last.__w12o || ''; last = null; } }
-      function pick(e) {
+      function pick(x, y, target) {
         if (!on) return;
-        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-        var el = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+        var el = document.elementFromPoint(x, y) || target;
         if (!el || el === document.documentElement || el === document.body) return;
-        // Prefer the image or the smallest text-bearing element under the finger.
-        var img = el.tagName === 'IMG' ? el : el.querySelector && el.querySelector('img');
+        // It is a picture only if the finger is on the image itself (or the element is just a wrapper around one).
+        var img = null;
+        if (el.tagName === 'IMG') { img = el; }
+        else if (el.children && el.children.length === 1 && el.children[0].tagName === 'IMG' && !(el.textContent || '').trim()) { img = el.children[0]; }
         var bg = null;
-        if (!img) { var cs = getComputedStyle(el); var m = /url\\(["']?([^"')]+)["']?\\)/.exec(cs.backgroundImage || ''); if (m) bg = m[1]; }
-        clear();
+        if (!img) { var cs = getComputedStyle(el); var m = /url\\(["']?([^"')]+)["']?\\)/.exec(cs.backgroundImage || ''); if (m && !(el.textContent || '').trim()) bg = m[1]; }
+        clear(); if (timer) { clearTimeout(timer); timer = null; }
         last = el; el.__w12o = el.style.outline; el.style.outline = '3px solid #D0BCFF';
         var win = el.closest && (el.closest('.win') || el.closest('.window'));
         var title = win ? (win.querySelector('.title, .titlebar, .win-title, .ttl') || {}).innerText : '';
         var src = img ? (img.getAttribute('src') || '') : (bg || '');
+        if (src.length > 200) { src = src.slice(0, 60) + '… (inline image, ' + Math.round(src.length / 1024) + ' KB)'; }
         var msg = {
-          tag: img && el === img ? 'img' : el.tagName.toLowerCase(),
+          tag: img ? 'img' : el.tagName.toLowerCase(),
           text: (el.innerText || el.value || el.getAttribute('aria-label') || el.title || '').trim().slice(0, 400),
           src: src, alt: img ? (img.alt || '') : '',
           selector: path(el), windowTitle: (title || '').trim().slice(0, 80)
         };
         try { window.webkit.messageHandlers.inspect.postMessage(msg); } catch (err) {}
-        setTimeout(clear, 1500);
+        timer = setTimeout(clear, 1500);
       }
+      // A tap is picked on pointerup (finger, pencil and mouse all send it); the click that may follow is swallowed.
       ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'dblclick', 'contextmenu'].forEach(function (ev) {
         window.addEventListener(ev, function (e) {
           if (!on) return;
-          if (ev === 'click') { pick(e); } else { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
-        }, true);
+          e.stopPropagation(); e.stopImmediatePropagation();
+          if (ev !== 'touchstart' && ev !== 'touchend') { e.preventDefault(); }
+          if (ev === 'pointerup') { picked = true; pick(e.clientX, e.clientY, e.target); setTimeout(function () { picked = false; }, 600); }
+          else if (ev === 'click' && !picked) { pick(e.clientX, e.clientY, e.target); }
+        }, { capture: true, passive: false });
       });
       window.__w12InspectSet = function (v) { on = !!v; if (!on) clear(); document.documentElement.style.cursor = on ? 'crosshair' : ''; };
     })();
@@ -118,7 +129,9 @@ struct InspectSheet: View {
     @State private var newText = ""
     @State private var note = ""
     @State private var mode: Mode = .menu
+    @State private var busyNote: String?
     enum Mode { case menu, editText, newImage, reportBug, fixBug }
+    private var fileForBug: String { hit.isRepoImage ? cleanPath(hit.src ?? "") : "" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -152,7 +165,7 @@ struct InspectSheet: View {
                     SideAction(icon: "bubble.left.and.bubble.right.fill", title: "Ask Claude about it", detail: "Where it lives in the code and how it works") { ask() }
                     SideAction(icon: "ladybug.fill", title: "Report a bug here", detail: "Adds it to the bug list") { mode = .reportBug }
                     SideAction(icon: "wand.and.stars", title: "Fix a bug here", detail: "Describe what is wrong; Claude fixes and saves") { mode = .fixBug }
-                    if hit.isImage, let src = hit.src, !src.hasPrefix("data:") {
+                    if hit.isRepoImage, let src = hit.src {
                         SideAction(icon: "doc.text", title: "Open the image file", detail: cleanPath(src)) { state.openFile(cleanPath(src)); dismiss() }
                     }
                 }
@@ -171,6 +184,9 @@ struct InspectSheet: View {
             }
             if !settings.hasGitHubToken && (mode == .editText || mode == .newImage || mode == .fixBug) {
                 Text("Claude needs a GitHub token (Settings) to save changes.").font(.system(size: 12)).foregroundColor(M3.error)
+            }
+            if let n = busyNote ?? (state.chatBusy ? "Claude is still working on the last request. Wait for it to finish, then try again." : nil) {
+                Text(n).font(.system(size: 12)).foregroundColor(M3.error)
             }
             Spacer(minLength: 0)
         }
@@ -191,8 +207,7 @@ struct InspectSheet: View {
     }
 
     private func imageURL(_ src: String) -> URL? {
-        if src.hasPrefix("data:") || src.hasPrefix("http") { return URL(string: src) }
-        guard let c = state.current else { return nil }
+        guard hit.isRepoImage, let c = state.current else { return nil }
         let p = cleanPath(src)
         let folder = settings.cleanFolder
         return URL(string: "https://raw.githubusercontent.com/\(settings.owner)/\(settings.repo)/\(c.sha)/\(folder.isEmpty ? p : folder + "/" + p)")
@@ -206,28 +221,31 @@ struct InspectSheet: View {
 
     private func editText() {
         let q = "In Windows 12, change this text to \u{201C}\(newText.trimmingCharacters(in: .whitespaces))\u{201D}.\n\(hit.description)\n\nFind where it comes from with search_code (it may be in a JS string or in index.html), change only that, run check_js on changed .js files, then save_to_github. Tell me in one sentence what you changed."
-        state.tab = 1
-        state.sendChat(q)
-        dismiss()
+        send(q)
     }
 
     private func newImage() {
         let q = "Replace this picture in Windows 12 with: \(note.trimmingCharacters(in: .whitespaces)).\n\(hit.description)\n\nDraw it with draw_picture (SVG, same shape as the old one), then write_file the SVG into assets/ with a new name, find where the old image is used with search_code, point it at the new file, check_js changed .js files and save_to_github. Keep it PG and original (no real brands or game characters). Tell me in one sentence what you did."
-        state.tab = 1
-        state.sendChat(q)
-        dismiss()
+        send(q)
+    }
+
+    /// Sends a question to Claude; stays open with a note when Claude is busy.
+    private func send(_ q: String) {
+        if state.chatBusy { busyNote = "Claude is still working on the last request. Wait for it to finish, then try again."; return }
+        if state.sendChat(q) { state.tab = 1; dismiss() }
+        else { busyNote = state.settings.hasKey ? "Could not send: Windows 12 has not loaded yet." : "Add your Claude API key in Settings first." }
     }
 
     private func report() {
-        let file = hit.isImage ? cleanPath(hit.src ?? "") : ""
-        state.addBug(file: file, line: 0, what: "\(note.trimmingCharacters(in: .whitespaces)) (\(hit.label), \(hit.selector))")
+        state.addBug(file: fileForBug, line: 0, what: "\(note.trimmingCharacters(in: .whitespaces)) (\(hit.label), \(hit.selector))")
         state.tab = 1
         dismiss()
     }
 
     private func fix() {
+        if state.chatBusy { busyNote = "Claude is still working on the last request. Wait for it to finish, then try again."; return }
         let what = note.trimmingCharacters(in: .whitespaces)
-        state.addBug(file: hit.isImage ? cleanPath(hit.src ?? "") : "", line: 0, what: "\(what) (\(hit.label))")
+        state.addBug(file: fileForBug, line: 0, what: "\(what) (\(hit.label))")
         if let b = state.bugs.first { state.fixBugWithContext(b, extra: hit.description) }
         state.tab = 1
         dismiss()
