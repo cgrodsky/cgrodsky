@@ -39,6 +39,7 @@ final class AppState: ObservableObject {
     private var activeBug: UUID?                           // bug being fixed by the current chat run
     private var chatRun = 0                                // identity of the current chat task
     private var treeCache: [String: [TreeEntry]] = [:]     // full repo tree per commit sha
+    private let work = Workspace()                         // Claude's unsaved edits (kept between chat runs)
 
     /// The whole file tree of a commit, fetched once per sha (the GitHub limit is 60 requests an hour).
     func fullTree(sha: String) async throws -> [TreeEntry] {
@@ -167,6 +168,7 @@ final class AppState: ObservableObject {
     }
 
     func clearChat() {
+        work.files = [:]
         stopChat()
         chat = []
         index = nil
@@ -192,6 +194,11 @@ final class AppState: ObservableObject {
         guard !chatBusy else { return }
         guard settings.hasGitHubToken else {
             chat.append(ChatMessage(role: .error, text: "To let Claude save fixes, add a GitHub token in Settings first."))
+            tab = 1
+            return
+        }
+        guard isNewest else {
+            chat.append(ChatMessage(role: .error, text: "An older version is being shown. Tap Newest first, then Fix it."))
             tab = 1
             return
         }
@@ -265,7 +272,8 @@ final class AppState: ObservableObject {
         let system = systemBlocks(files: files, commit: commit)
         var messages = historyMessages(excluding: replyID)
         let tools = Self.tools
-        let work = Workspace()
+        // Edits already saved in an earlier run belong to an older head; forget that overlay when the head moved.
+        if work.head != latest?.sha { work.committed = [:]; work.head = latest?.sha }
         var rounds = 0
         while rounds < 40 {
             try Task.checkCancellation()
@@ -281,6 +289,9 @@ final class AppState: ObservableObject {
                 }
             }
             guard let fin = finished else { throw ClaudeError.badOutput }
+            // After a server-side fallback some tool_use blocks are not echoed; only run the ones that are.
+            let echoed = Set(fin.content.compactMap { ($0["type"] as? String) == "tool_use" ? $0["id"] as? String : nil })
+            calls = calls.filter { echoed.contains($0.id) }
             if fin.stop == "tool_use", !calls.isEmpty {
                 messages.append(["role": "assistant", "content": fin.content])
                 var results: [[String: Any]] = []
@@ -314,6 +325,12 @@ final class AppState: ObservableObject {
             blocks.append(SystemBlock(text: "===== Your notes from earlier sessions (MEMORY.md) =====\n" + m, cached: true))
         }
         blocks.append(SystemBlock(text: "Code files in this version (use the tools to read them; paths are relative to the Windows 12 folder):\n" + ContextBuilder.fileList(files), cached: true))
+        if !work.files.isEmpty {
+            blocks.append(SystemBlock(text: "Unsaved edits are waiting in the workspace from earlier: " + work.files.keys.sorted().joined(separator: ", ") + ". read_file shows them. Save them with save_to_github when they are ready, or tell the user if they should be dropped."))
+        }
+        if commit.sha != latest?.sha {
+            blocks.append(SystemBlock(text: "An OLDER version is being shown right now, so saving is disabled. If a change is wanted, ask the user to tap Newest first."))
+        }
         return blocks
     }
 
@@ -417,6 +434,7 @@ final class AppState: ObservableObject {
         /// Current text of a file: the workspace copy if it was edited, else the shown version.
         func current(_ path: String) async throws -> String {
             if let t = work.files[path] { return t }
+            if let t = work.committed[path] { return t }
             return try await idx.text(of: path)
         }
         do {
@@ -488,7 +506,7 @@ final class AppState: ObservableObject {
                     let trimmedOld = old.trimmingCharacters(in: .whitespacesAndNewlines)
                     let m = trimmedOld.isEmpty ? 0 : text.components(separatedBy: trimmedOld).count - 1
                     if m == 1 {
-                        work.files[path] = text.replacingOccurrences(of: trimmedOld, with: new.trimmingCharacters(in: .newlines))
+                        work.files[path] = text.replacingOccurrences(of: trimmedOld, with: new.trimmingCharacters(in: .whitespacesAndNewlines))
                         return "Edited \(path) (matched after trimming spaces). Run check_js on it if it is JavaScript."
                     }
                     return "Error: old_text was not found in \(path). Read the lines again and copy them exactly (no line-number prefixes)."
@@ -525,6 +543,7 @@ final class AppState: ObservableObject {
             case "save_to_github":
                 guard settings.hasGitHubToken else { return "Error: there is no GitHub token in Settings, so nothing can be saved. Ask the user to add one." }
                 guard !work.files.isEmpty else { return "Error: nothing has been changed yet. Use edit_file or write_file first." }
+                guard idx.sha == work.head || idx.sha == latest?.sha else { return "Error: an older version is being shown, so saving would wipe out newer changes. Ask the user to tap Newest, then try again." }
                 let message = (input["message"] as? String ?? "Update from the Win12 Manager app").trimmingCharacters(in: .whitespacesAndNewlines)
                 // Refuse to save JavaScript that does not parse.
                 for (p, t) in work.files where p.hasSuffix(".js") || p.hasSuffix(".mjs") {
@@ -543,9 +562,11 @@ final class AppState: ObservableObject {
                 var full: [String: String] = [:]
                 for (p, t) in files { full[folder.isEmpty ? p : folder + "/" + p] = t }
                 let branch = settings.branch.trimmingCharacters(in: .whitespaces).isEmpty ? AppSettings.defaultBranch : settings.branch.trimmingCharacters(in: .whitespaces)
-                let sha = try await settings.github.commit(branch: branch, files: full, message: message + "\n\nMade with Claude in the Win12 Manager app.")
+                let sha = try await settings.github.commit(branch: branch, files: full, message: message + "\n\nMade with Claude in the Win12 Manager app.", expectedHead: work.head)
                 let changed = files.keys.sorted()
+                work.committed.merge(files) { _, new in new }
                 work.files = [:]
+                work.head = sha
                 lastSave = "Saved \(String(sha.prefix(7))): \(message)"
                 if let b = activeBug, let i = bugs.firstIndex(where: { $0.id == b }) { bugs[i].fixed = true }
                 activeBug = nil
@@ -741,7 +762,9 @@ enum BugStore {
 
 /// The files Claude changed during one chat run, before they are saved to GitHub.
 final class Workspace {
-    var files: [String: String] = [:]
+    var files: [String: String] = [:]        // edited, not saved yet
+    var committed: [String: String] = [:]    // saved in this session, newer than the shown version's text
+    var head: String?                        // branch head the edits are based on
 
     /// Parses JavaScript with JavaScriptCore (without running it) and reports the first syntax error.
     static func checkJS(_ source: String, name: String) -> String {
@@ -751,7 +774,7 @@ final class Workspace {
         ctx.setObject(source, forKeyedSubscript: "__src" as NSString)
         // new Function parses the whole file as a function body; `return` at top level is the only difference,
         // and these files never use it. A parse error throws a SyntaxError with the line number.
-        ctx.evaluateScript("try { new Function(__src); __ok = true; } catch (e) { __err = (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : String(e)) + (e && e.line ? ' (line ' + e.line + ')' : ''); }")
+        ctx.evaluateScript("try { new Function(__src); __ok = true; } catch (e) { __err = (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : String(e)) + (e && e.line ? ' (line ' + (e.line - 2) + ')' : ''); }")
         if let err = ctx.objectForKeyedSubscript("__err"), !err.isUndefined, let s = err.toString(), !s.isEmpty {
             return "Syntax error in \(name): \(s)"
         }

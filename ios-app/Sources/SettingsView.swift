@@ -68,7 +68,7 @@ struct SettingsView: View {
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
                     HStack(spacing: 12) {
                         M3TextField(label: "Current code", text: $oldCode, placeholder: "", secure: true, code: true, keyboard: .numberPad)
-                        M3TextField(label: "New code", text: $newCode, placeholder: "4 or more digits", secure: true, code: true, keyboard: .numberPad)
+                        M3TextField(label: "New code", text: $newCode, placeholder: "4 to 8 digits", secure: true, code: true, keyboard: .numberPad)
                         Button("Change code") { changeCode() }.buttonStyle(M3TonalButton())
                     }
                     if let n = codeNote {
@@ -117,7 +117,7 @@ struct SettingsView: View {
     private func changeCode() {
         let new = newCode.trimmingCharacters(in: .whitespaces)
         guard settings.checkPasscode(oldCode) else { codeNote = "The current code is wrong."; return }
-        guard new.count >= 4, new.allSatisfy({ $0.isNumber }) else { codeNote = "The new code needs at least 4 digits."; return }
+        guard (4...8).contains(new.count), new.allSatisfy({ $0.isNumber }) else { codeNote = "The new code needs 4 to 8 digits."; return }
         settings.setPasscode(new)
         oldCode = ""; newCode = ""
         codeNote = "Changed. The app will ask for the new code next time."

@@ -72,12 +72,13 @@ struct GitHubAPI {
 
     /// Makes one commit on `branch` that writes `files` (path -> full new content), using the Git data API:
     /// blobs -> tree -> commit -> move the branch. Returns the new commit sha.
-    func commit(branch: String, files: [String: String], message: String) async throws -> String {
+    func commit(branch: String, files: [String: String], message: String, expectedHead: String? = nil) async throws -> String {
         guard !token.isEmpty else { throw GitHubError.http(401, "No GitHub token. Add one in Settings to let Claude save changes.") }
         guard !files.isEmpty else { throw GitHubError.badData }
         let refPath = "/repos/\(owner)/\(repo)/git/ref/heads/\(branch)"
         let ref = try await sendJSON("GET", refPath, [:])
         guard let obj = ref["object"] as? [String: Any], let baseSha = obj["sha"] as? String else { throw GitHubError.badData }
+        if let e = expectedHead, e != baseSha { throw GitHubError.http(409, "The branch has a newer version than the one shown. Tap Newest and try again.") }
         let base = try await sendJSON("GET", "/repos/\(owner)/\(repo)/git/commits/\(baseSha)", [:])
         guard let baseTree = (base["tree"] as? [String: Any])?["sha"] as? String else { throw GitHubError.badData }
         var entries: [[String: Any]] = []
@@ -110,7 +111,9 @@ struct GitHubAPI {
             } else if http.statusCode == 404 {
                 msg = "Not found on GitHub. Check the owner, repo and branch in Settings."
             } else if http.statusCode == 422 {
-                msg = "GitHub could not list that branch. Check the branch name in Settings."
+                if let d = detail, d.lowercased().contains("fast forward") { msg = "The branch moved while saving. Try again." }
+                else if r.httpMethod == "GET" || r.httpMethod == nil { msg = "GitHub could not list that branch. Check the branch name in Settings." }
+                else { msg = "GitHub refused the change (\(detail ?? "422"))." }
             }
             throw GitHubError.http(http.statusCode, msg)
         }
