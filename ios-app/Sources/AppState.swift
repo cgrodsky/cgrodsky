@@ -392,7 +392,8 @@ final class AppState: ObservableObject {
             if let e = dropped {
                 guard emptyRetries < 2 else { throw e }
                 emptyRetries += 1
-                var step = ChatStep(icon: "arrow.clockwise", title: "The connection dropped, trying again")
+                let why = (e as? ClaudeError).map { $0.localizedDescription } ?? e.localizedDescription
+                var step = ChatStep(icon: "arrow.clockwise", title: "\(why.prefix(140)) — trying again")
                 step.done = true
                 update(replyID) { $0.steps.append(step); if !roundText.isEmpty { $0.text = String($0.text.dropLast(roundText.count)) } }
                 continue

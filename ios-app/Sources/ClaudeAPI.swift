@@ -215,6 +215,14 @@ extension ClaudeAPI {
                 let err = parsed?["error"] as? [String: Any]
                 throw ClaudeError.http(status, (err?["message"] as? String) ?? String(decoding: data.prefix(300), as: UTF8.self))
             }
+            // A 200 that is not an event stream did not come from Claude (a Wi-Fi filter or sign-in page in the way).
+            let ctype = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+            if !ctype.contains("text/event-stream") {
+                var data = Data()
+                for try await b in bytes { data.append(b); if data.count > 2_000 { break } }
+                let snippet = String(decoding: data.prefix(160), as: UTF8.self).replacingOccurrences(of: "\n", with: " ")
+                throw ClaudeError.network("the reply did not come from Claude (it was \(ctype.isEmpty ? "unknown" : ctype)). A Wi-Fi filter or sign-in page may be in the way. Try another network. Start of the reply: \(snippet)")
+            }
             try await parseSSE(bytes, emit: emit)
             return
         }
@@ -229,6 +237,7 @@ extension ClaudeAPI {
         var stopReason = ""
         var eventName = ""
         var dataLines: [String] = []
+        var sawStart = false
 
         func handle(event: String, json: [String: Any]) {
             let type = json["type"] as? String ?? event
@@ -268,6 +277,7 @@ extension ClaudeAPI {
                     emit(.toolUse(id: blocks[i]["id"] as? String ?? "", name: blocks[i]["name"] as? String ?? "", input: input))
                 }
             case "message_start":
+                sawStart = true
                 if let m = json["message"] as? [String: Any] {
                     servedModel = m["model"] as? String
                     if let u = m["usage"] as? [String: Any] { usage = Self.usage(from: u, output: 0) }
@@ -299,6 +309,8 @@ extension ClaudeAPI {
             }
         }
         if let err = blocks.first(where: { ($0["type"] as? String) == "_error" }) { throw ClaudeError.network(err["text"] as? String ?? "stream error") }
+        if !sawStart { throw ClaudeError.network("the connection was cut before Claude started answering (nothing came back). Check the Wi-Fi; a school or work filter may block api.anthropic.com.") }
+        if stopReason.isEmpty { throw ClaudeError.network("the connection was cut while Claude was answering.") }
         // Only complete, sendable blocks go back to the API.
         var content = blocks.filter { b in
             switch b["type"] as? String ?? "" {
