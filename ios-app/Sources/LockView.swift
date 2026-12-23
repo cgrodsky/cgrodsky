@@ -20,12 +20,15 @@ struct LockView: View {
     var body: some View {
         ZStack {
             M3.background.ignoresSafeArea()
-            VStack(spacing: 18) {
+            GeometryReader { geo in
+            // Shrinks on short screens, so nothing runs under the iPad's status bar or home bar.
+            let fit = min(1, max(0.55, (geo.size.height - 16) / 640))
+            VStack(spacing: 14) {
                 Text(Self.clock.string(from: now))
-                    .font(.system(size: 76, weight: .regular))
+                    .font(.system(size: 56, weight: .regular))
                     .foregroundColor(M3.primary)
                 Text(Self.day.string(from: now))
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundColor(M3.onSurfaceVariant)
                 HStack(spacing: 8) {
                     Image(systemName: "lock.fill").font(.system(size: 13, weight: .semibold))
@@ -53,9 +56,9 @@ struct LockView: View {
                     }
                 }
                 .font(.system(size: 14, weight: .semibold))
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     ForEach(keys, id: \.self) { row in
-                        HStack(spacing: 22) {
+                        HStack(spacing: 18) {
                             ForEach(row, id: \.self) { k in
                                 Button { tap(k) } label: { keyLabel(k) }
                                     .buttonStyle(PinKeyStyle(accent: k == "ok", plain: k == "del"))
@@ -65,15 +68,18 @@ struct LockView: View {
                     }
                 }
             }
-            .padding(32)
+            .padding(24)
+            .scaleEffect(fit)
+            .frame(width: geo.size.width, height: geo.size.height)
+            }
         }
         .onReceive(tick) { t in now = t }
     }
 
     @ViewBuilder private func keyLabel(_ k: String) -> some View {
-        if k == "del" { Image(systemName: "delete.left").font(.system(size: 24, weight: .regular)) }
-        else if k == "ok" { Image(systemName: "arrow.right").font(.system(size: 24, weight: .semibold)) }
-        else { Text(k).font(.system(size: 30, weight: .regular)) }
+        if k == "del" { Image(systemName: "delete.left").font(.system(size: 22, weight: .regular)) }
+        else if k == "ok" { Image(systemName: "arrow.right").font(.system(size: 22, weight: .semibold)) }
+        else { Text(k).font(.system(size: 26, weight: .regular)) }
     }
 
     private func tap(_ k: String) {
@@ -120,13 +126,13 @@ struct PinKeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundColor(accent ? M3.onPrimary : M3.onSurface)
-            .frame(width: 84, height: 84)
+            .frame(width: 72, height: 72)
             .background(
-                RoundedRectangle(cornerRadius: configuration.isPressed ? 26 : 42, style: .continuous)
+                RoundedRectangle(cornerRadius: configuration.isPressed ? 22 : 36, style: .continuous)
                     .fill(accent ? M3.primary : (plain ? Color.clear : M3.surfaceContainerHigh))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: configuration.isPressed ? 26 : 42, style: .continuous)
+                RoundedRectangle(cornerRadius: configuration.isPressed ? 22 : 36, style: .continuous)
                     .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
             )
             .opacity(enabled ? 1 : 0.4)
