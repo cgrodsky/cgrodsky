@@ -421,7 +421,7 @@ final class AppState: ObservableObject {
         if memory == nil { await loadMemory() }
         let system = systemBlocks(files: files, commit: commit)
         var messages = historyMessages(excluding: replyID)
-        let tools = Self.tools + Self.pageTools + [Self.drawTool]
+        let tools = Self.tools + Self.pageTools + [Self.drawTool, Self.agentTool]
         // Edits already saved in an earlier run belong to an older head; forget that overlay when the head moved.
         if work.head != latest?.sha { work.committed = [:]; work.head = latest?.sha }
         var rounds = 0
@@ -491,6 +491,7 @@ final class AppState: ObservableObject {
                     let out: Any
                     if Self.pageToolNames.contains(c.name) { out = await runPageTool(name: c.name, input: c.input) }
                     else if c.name == "draw_picture" { out = await runDrawTool(input: c.input, replyID: replyID) }
+                    else if c.name == "run_agent" { out = await runAgentTool(input: c.input, replyID: replyID) }
                     else { out = await runTool(name: c.name, input: c.input, idx: idx, files: files, work: work) }
                     step.done = true
                     update(replyID) { m in if let j = m.steps.firstIndex(where: { $0.id == step.id }) { m.steps[j].done = true } }
@@ -640,6 +641,7 @@ final class AppState: ObservableObject {
         case "memory_search": return ChatStep(icon: "brain", title: "Remembering: \((input["query"] as? String ?? "").prefix(60))")
         case "memory_read": return ChatStep(icon: "brain", title: "Reading memory \((input["file"] as? String ?? "").prefix(50)) from \(input["start"] as? Int ?? 0)")
         case "open_page": return ChatStep(icon: "safari", title: "Opening \((input["url"] as? String ?? "").prefix(80))")
+        case "run_agent": return ChatStep(icon: "sparkles", title: "Asking the special agent: \((input["task"] as? String ?? "").prefix(70))")
         default: return ChatStep(icon: "wrench", title: name)
         }
     }

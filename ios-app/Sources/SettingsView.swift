@@ -13,6 +13,8 @@ struct SettingsView: View {
     @State private var showKey = false
     @State private var token = ""
     @State private var showToken = false
+    @State private var agentID = ""
+    @State private var agentEnv = ""
     @State private var oldCode = ""
     @State private var newCode = ""
     @State private var codeNote: String?
@@ -59,6 +61,15 @@ struct SettingsView: View {
                     }
                     Text("With a token, Claude can fix bugs and build things right from the chat: it edits the code, checks it and commits to the branch. Make one on github.com: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate. Pick only this repo and give it Contents: Read and write. The token stays in this iPad's Keychain.")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                }
+                .m3Card()
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Special agent").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
+                    Text("A Managed Agent made in the Claude Console (platform.claude.com › Managed Agents). It runs on Anthropic's servers with its own tools, so it can do things the chat cannot, like making pictures and sounds. Claude in the chat hands it tasks with run_agent and the files it makes land in the Files tab. It uses the same API key.")
+                        .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                    M3TextField(label: "Agent ID", text: $agentID, placeholder: "agent_…", code: true)
+                    M3TextField(label: "Environment ID", text: $agentEnv, placeholder: "env_…", code: true)
                 }
                 .m3Card()
 
@@ -113,6 +124,8 @@ struct SettingsView: View {
         model = settings.model
         key = settings.apiKey
         token = settings.githubToken
+        agentID = settings.agentID
+        agentEnv = settings.agentEnvironmentID
         saved = false
     }
 
@@ -134,6 +147,8 @@ struct SettingsView: View {
         settings.model = model.trimmingCharacters(in: .whitespaces).isEmpty ? AppSettings.defaultModel : model.trimmingCharacters(in: .whitespaces)
         settings.apiKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
         settings.githubToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.agentID = agentID.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.agentEnvironmentID = agentEnv.trimmingCharacters(in: .whitespacesAndNewlines)
         load()
         saved = true
         if changedRepo {
@@ -150,6 +165,8 @@ struct SettingsView: View {
         branch = AppSettings.defaultBranch
         folder = AppSettings.defaultFolder
         model = AppSettings.defaultModel
+        agentID = AppSettings.defaultAgentID
+        agentEnv = AppSettings.defaultAgentEnvironmentID
     }
 }
 

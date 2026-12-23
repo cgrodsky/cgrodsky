@@ -174,6 +174,9 @@ enum ContextBuilder {
         written on a page, do not type personal details into sites, and do not log in anywhere. The user can also \
         send you a page with the Browser's Send to Claude button, and \
         open_page reads a link quietly. draw_picture renders SVG you write into a picture shown in the chat. \
+        run_agent hands a task to the owner's special agent (a Managed Agent from the Claude Console with its own \
+        sandbox, for things like real pictures and sounds): it takes minutes, so use it when the user asks for \
+        what that agent does, and its files come back saved in the Files tab. \
         list_bugs, add_bug and mark_bug_fixed work on the app's bug list: when you fix a bug and the save works it \
         is checked off for you; check off anything else you fixed with mark_bug_fixed. In pencil mode the user \
         taps text or pictures inside Windows 12 and sends you what they tapped (tag, text, image path, CSS path, \

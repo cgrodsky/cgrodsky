@@ -10,6 +10,9 @@ final class AppSettings: ObservableObject {
     static let defaultFolder = ""           // Windows 12 lives at the root of the repo
     static let defaultModel = "claude-opus-5-6"
     static let memoryPath = "ios-app/MEMORY.md"   // Claude's notes, loaded with every chat
+    /// The owner's special agent (a Managed Agent made in the Claude Console) and the environment it runs in.
+    static let defaultAgentID = "agent_01Xm6KdhXwf7mN7599Hbmv1C"
+    static let defaultAgentEnvironmentID = "env_01FsQL17mEkLPy5RjWnWV2Nz"
 
     @Published var owner: String { didSet { store("owner", owner) } }
     @Published var repo: String { didSet { store("repo", repo) } }
@@ -17,6 +20,8 @@ final class AppSettings: ObservableObject {
     @Published var folder: String { didSet { store("folder", folder) } }
     @Published var model: String { didSet { store("model", model) } }
     @Published var effort: String { didSet { store("effort", effort) } }
+    @Published var agentID: String { didSet { store("agentID", agentID) } }
+    @Published var agentEnvironmentID: String { didSet { store("agentEnvironmentID", agentEnvironmentID) } }
     @Published var apiKey: String { didSet { Keychain.set(apiKey, account: Keychain.apiKeyAccount) } }
     @Published var githubToken: String { didSet { Keychain.set(githubToken, account: Keychain.githubTokenAccount) } }
     /// Hash of the lock code. The app starts with the owner's chosen code; change it in Settings.
@@ -31,6 +36,8 @@ final class AppSettings: ObservableObject {
         folder = d.string(forKey: "folder") ?? Self.defaultFolder
         model = d.string(forKey: "model") ?? Self.defaultModel
         effort = UserDefaults.standard.string(forKey: "effort") ?? "medium"
+        agentID = d.string(forKey: "agentID") ?? Self.defaultAgentID
+        agentEnvironmentID = d.string(forKey: "agentEnvironmentID") ?? Self.defaultAgentEnvironmentID
         apiKey = Keychain.get(Keychain.apiKeyAccount) ?? ""
         githubToken = Keychain.get(Keychain.githubTokenAccount) ?? ""
         passcodeHash = Keychain.get(Keychain.passcodeAccount) ?? Self.starterPasscodeHash
