@@ -42,6 +42,12 @@ enum MemoryStore {
         var messages: [MemoryEntry]
     }
 
+    // Decoded files are cached by name + size + modification date, so listing and the system prompt
+    // never re-parse a big file, and search/read can run off the main thread.
+    private static let lock = NSLock()
+    private static var infoCache: [String: (size: Int, mtime: Date, info: MemoryFile)] = [:]
+    private static var entriesCache: [String: (mtime: Date, entries: [MemoryEntry])] = [:]
+
     private static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f }()
     private static let dayFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f }()
 
@@ -49,24 +55,49 @@ enum MemoryStore {
 
     static func list() -> [MemoryFile] {
         let urls = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])) ?? []
+        let names = Set(urls.map { $0.lastPathComponent })
+        lock.lock(); infoCache = infoCache.filter { names.contains($0.key) }; lock.unlock()
         return urls.filter { $0.pathExtension.lowercased() == "json" }.compactMap { info(of: $0) }.sorted { $0.date > $1.date }
     }
 
-    private static func info(of url: URL) -> MemoryFile? {
-        guard let data = try? Data(contentsOf: url), let doc = decode(data) else { return nil }
+    private static func stat(_ url: URL) -> (size: Int, mtime: Date) {
         let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
-        let modified = attrs?[.modificationDate] as? Date ?? Date()
-        let date = doc.exported.flatMap { iso.date(from: $0) } ?? doc.messages.last?.time.flatMap { iso.date(from: $0) } ?? modified
-        return MemoryFile(name: url.lastPathComponent, title: doc.title ?? url.deletingPathExtension().lastPathComponent, source: doc.source ?? "import",
-                          date: date, count: doc.messages.count, bytes: data.count)
+        return ((attrs?[.size] as? NSNumber)?.intValue ?? 0, attrs?[.modificationDate] as? Date ?? Date.distantPast)
+    }
+
+    private static func info(of url: URL) -> MemoryFile? {
+        let name = url.lastPathComponent
+        let st = stat(url)
+        lock.lock()
+        if let c = infoCache[name], c.size == st.size, c.mtime == st.mtime { lock.unlock(); return c.info }
+        lock.unlock()
+        guard let data = try? Data(contentsOf: url), let doc = decode(data) else { return nil }
+        let date = doc.exported.flatMap { iso.date(from: $0) } ?? doc.messages.last?.time.flatMap { iso.date(from: $0) } ?? st.mtime
+        let f = MemoryFile(name: name, title: doc.title ?? url.deletingPathExtension().lastPathComponent, source: doc.source ?? "import",
+                           date: date, count: doc.messages.count, bytes: data.count)
+        lock.lock()
+        infoCache[name] = (st.size, st.mtime, f)
+        entriesCache[name] = (st.mtime, doc.messages)
+        if entriesCache.count > 4, let oldest = entriesCache.keys.first(where: { $0 != name }) { entriesCache.removeValue(forKey: oldest) }
+        lock.unlock()
+        return f
     }
 
     static func entries(of name: String) -> (title: String, entries: [MemoryEntry])? {
-        guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)), let doc = decode(data) else { return nil }
-        return (doc.title ?? name, doc.messages)
+        let url = dir.appendingPathComponent(name)
+        let st = stat(url)
+        lock.lock()
+        if let c = entriesCache[name], c.mtime == st.mtime, let i = infoCache[name] { lock.unlock(); return (i.info.title, c.entries) }
+        lock.unlock()
+        guard let f = info(of: url) else { return nil }
+        lock.lock(); let e = entriesCache[name]?.entries; lock.unlock()
+        return e.map { (f.title, $0) }
     }
 
-    static func delete(_ name: String) { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
+    static func delete(_ name: String) {
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        lock.lock(); infoCache.removeValue(forKey: name); entriesCache.removeValue(forKey: name); lock.unlock()
+    }
 
     /// Accepts the app's own format ({title, messages:[{role,text}]}), a bare array of {role, text},
     /// Messages-API style [{role, content}] (content a string or text blocks), and the app's saved chats.
@@ -112,13 +143,19 @@ enum MemoryStore {
         if doc.source == nil { doc.source = "import" }
         if doc.title == nil { doc.title = (suggestedName as NSString).deletingPathExtension }
         if doc.exported == nil { doc.exported = iso.string(from: Date()) }
+        // The same chat imported again (a newer export, say) replaces the old copy instead of doubling every hit.
+        for f in list() where f.title == doc.title && f.source == doc.source {
+            guard let (_, old) = entries(of: f.name), let a = old.first, let b = doc.messages.first, a.text == b.text, a.time == b.time else { continue }
+            return write(doc, name: f.name)
+        }
         let base = safeName((suggestedName as NSString).deletingPathExtension)
         return write(doc, base: base)
     }
 
-    /// Archives older chat messages when a chat is compacted.
+    /// Archives older chat messages when a chat is compacted. Earlier recaps are kept as "summary" lines.
     static func archive(title: String, messages: [ChatMessage]) -> MemoryFile? {
         let entries: [MemoryEntry] = messages.compactMap { m in
+            if m.role == .note, m.text.hasPrefix("Memory recap:") { return MemoryEntry(role: "summary", time: iso.string(from: m.date), text: m.text, tools: nil) }
             guard m.role == .user || m.role == .assistant else { return nil }
             var text = m.text
             if !m.attachments.isEmpty { text += "\n(files: " + m.attachments.map { $0.name }.joined(separator: ", ") + ")" }
@@ -133,14 +170,17 @@ enum MemoryStore {
         return try? write(doc, base: dayFmt.string(from: Date()) + "-" + safeName(title)).get()
     }
 
-    private static func write(_ doc: Doc, base: String) -> Result<MemoryFile, MemoryError> {
+    private static func write(_ doc: Doc, base: String? = nil, name fixed: String? = nil) -> Result<MemoryFile, MemoryError> {
         let enc = JSONEncoder()
-        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        enc.outputFormatting = [.sortedKeys]
         guard let data = try? enc.encode(doc) else { return .failure(MemoryError("Could not encode the file.")) }
-        var name = base + ".json"
+        var name = fixed ?? ((base ?? "chat") + ".json")
         var n = 2
-        while FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { name = "\(base)-\(n).json"; n += 1 }
+        if fixed == nil {
+            while FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { name = "\(base ?? "chat")-\(n).json"; n += 1 }
+        }
         let url = dir.appendingPathComponent(name)
+        lock.lock(); infoCache.removeValue(forKey: name); entriesCache.removeValue(forKey: name); lock.unlock()
         do { try data.write(to: url, options: .atomic) } catch { return .failure(MemoryError(error.localizedDescription)) }
         guard let f = info(of: url) else { return .failure(MemoryError("Saved, but the file could not be read back.")) }
         return .success(f)
@@ -183,8 +223,7 @@ enum MemoryStore {
     }
 
     private static func snippet(_ text: String, around word: String, radius: Int = 160) -> String {
-        let low = text.lowercased()
-        guard let r = low.range(of: word) else { return String(text.prefix(radius * 2)) }
+        guard let r = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) else { return String(text.prefix(radius * 2)) }
         let start = text.index(r.lowerBound, offsetBy: -radius, limitedBy: text.startIndex) ?? text.startIndex
         let end = text.index(r.upperBound, offsetBy: radius, limitedBy: text.endIndex) ?? text.endIndex
         return (start > text.startIndex ? "…" : "") + text[start..<end].replacingOccurrences(of: "\n", with: " ") + (end < text.endIndex ? "…" : "")

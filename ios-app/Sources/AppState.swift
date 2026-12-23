@@ -42,7 +42,7 @@ final class AppState: ObservableObject {
     @Published var lastSave: String?                       // "Saved 1a2b3c4: fixed the dog menu"
     @Published var inspectMode = false { didSet { applyInspectMode() } }   // pencil: tap things in Windows 12
     @Published var inspectHit: InspectHit?                 // what was tapped in pencil mode
-    @Published var memoryFiles: [MemoryFile] = MemoryStore.list()   // the memory folder (Documents/memory)
+    @Published var memoryFiles: [MemoryFile] = []                  // the memory folder (Documents/memory)
     private var activeBug: UUID?                           // bug being fixed by the current chat run
     private var chatRun = 0                                // identity of the current chat task
     private var treeCache: [String: [TreeEntry]] = [:]     // full repo tree per commit sha
@@ -70,6 +70,7 @@ final class AppState: ObservableObject {
         conversations = ChatStore.load()
         usageDays = UsageStore.load()
         if let first = conversations.first { currentChatID = first.id; chat = first.messages }
+        refreshMemory()
         ClaudeAPI.onUsage = { [weak self] u, model in
             Task { @MainActor in self?.record(usage: u, model: model) }
         }
@@ -265,45 +266,62 @@ final class AppState: ObservableObject {
     }
 
     func addAttachment(_ a: Attachment) {
-        // A chat history JSON goes into the memory folder as well, so Claude can search it later.
-        if a.name.lowercased().hasSuffix(".json"), let data = UploadStore.data(of: a), MemoryStore.looksLikeChat(data) {
-            switch MemoryStore.importJSON(data: data, suggestedName: a.name) {
-            case .success(let f):
-                refreshMemory()
-                chat.append(ChatMessage(role: .note, text: "Saved to memory: \(f.name) (\(f.count) messages). Claude can search it with memory_search."))
-                persistChat()
-                return
-            case .failure: break
+        // A chat history JSON goes into the memory folder instead, so Claude can search it any time.
+        if a.name.lowercased().hasSuffix(".json"), let data = UploadStore.data(of: a) {
+            Task { [weak self] in
+                let result = await Task.detached(priority: .userInitiated) { MemoryStore.importJSON(data: data, suggestedName: a.name) }.value
+                guard let self = self else { return }
+                switch result {
+                case .success(let f):
+                    UploadStore.delete(a)
+                    self.refreshMemory()
+                    self.chat.append(ChatMessage(role: .note, text: "Saved to memory: \(f.name) (\(f.count) messages). Claude can search it with memory_search; it is also in Settings › Memory."))
+                    self.persistChat()
+                case .failure:
+                    self.pendingAttachments.append(a)
+                }
             }
+            return
         }
         pendingAttachments.append(a)
     }
 
-    func refreshMemory() { memoryFiles = MemoryStore.list() }
+    func refreshMemory() {
+        Task { [weak self] in
+            let files = await Task.detached(priority: .utility) { MemoryStore.list() }.value
+            self?.memoryFiles = files
+        }
+    }
 
     /// When a chat gets long, the older part is moved to a memory file and replaced by a short recap,
     /// so each request stays small and nothing is lost.
-    func compactIfNeeded() async {
+    func compactIfNeeded(replyID: UUID) async {
         let turns = chat.filter { $0.role == .user || $0.role == .assistant }
         let chars = turns.reduce(0) { $0 + $1.text.count + $1.thinking.count / 4 }
         guard turns.count > 44 || chars > 240_000 else { return }
         let keepFrom = max(0, chat.count - 12)
         let older = Array(chat[..<keepFrom])
-        guard older.filter({ $0.role == .user || $0.role == .assistant }).count >= 6 else { return }
+        guard older.filter({ $0.role == .user || $0.role == .assistant }).count >= 6, settings.hasKey else { return }
         let title = conversations.first(where: { $0.id == currentChatID })?.title ?? Conversation.title(from: chat)
+        var step = ChatStep(icon: "archivebox", title: "Compacting the chat: older messages go to memory")
+        update(replyID) { $0.steps.append(step) }
+        // The recap comes first; if it fails nothing is changed (it is tried again on the next question).
+        let run = chatRun, chatID = currentChatID
+        let earlier = older.filter { $0.role == .note && $0.text.hasPrefix("Memory recap:") }.map { $0.text }
+        let api = ClaudeAPI(apiKey: settings.apiKey, model: "claude-sonnet-5-6")
+        let text = older.filter { $0.role == .user || $0.role == .assistant }.map { "\($0.role.rawValue): \($0.text.prefix(3_000))" }.joined(separator: "\n\n")
+        var prompt = "Write a recap of this chat for Claude to keep working from. Keep every decision, every thing that was built or changed (with file names), what the user likes and dislikes, open problems, and the user's way of talking. Under 800 words, plain text."
+        if !earlier.isEmpty { prompt += "\n\nRecaps of even earlier parts, to fold in:\n" + earlier.joined(separator: "\n\n") }
+        prompt += "\n\nThe chat:\n" + String(text.suffix(150_000))
+        guard let s = try? await api.send(system: [], messages: [["role": "user", "content": prompt]], maxTokens: 2_500, effort: "low"),
+              chatRun == run, currentChatID == chatID, !Task.isCancelled, chat.count > keepFrom else { return }
         guard let file = MemoryStore.archive(title: title, messages: older) else { return }
         refreshMemory()
-        var recap = "Older part of this chat (\(file.count) messages) was moved to memory file \(file.name)."
-        if settings.hasKey {
-            let api = ClaudeAPI(apiKey: settings.apiKey, model: "claude-sonnet-5-6")
-            let text = older.filter { $0.role == .user || $0.role == .assistant }.map { "\($0.role.rawValue): \($0.text.prefix(3_000))" }.joined(separator: "\n\n")
-            let prompt = "Write a recap of this chat for Claude to keep working from. Keep every decision, every thing that was built or changed (with file names), what the user likes and dislikes, open problems, and the user's way of talking. Under 700 words, plain text.\n\n" + String(text.suffix(150_000))
-            if let s = try? await api.send(system: [], messages: [["role": "user", "content": prompt]], maxTokens: 2_000, effort: "low") {
-                recap += "\n\n" + s.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
+        let recap = "Older part of this chat (\(file.count) messages) was moved to memory file \(file.name).\n\n" + s.trimmingCharacters(in: .whitespacesAndNewlines)
         let keep = Array(chat[keepFrom...])
         chat = [ChatMessage(role: .note, text: "Memory recap: " + recap)] + keep
+        step.done = true
+        update(replyID) { m in if let j = m.steps.firstIndex(where: { $0.id == step.id }) { m.steps[j].done = true } }
         persistChat()
     }
     func removeAttachment(_ a: Attachment) { pendingAttachments.removeAll { $0.id == a.id } }
@@ -368,7 +386,7 @@ final class AppState: ObservableObject {
         chatTask = Task { [weak self] in
             guard let self = self else { return }
             do {
-                await self.compactIfNeeded()
+                await self.compactIfNeeded(replyID: replyID)
                 try await self.runAgent(replyID: replyID, commit: commit)
             } catch is CancellationError {
             } catch {
@@ -734,17 +752,19 @@ final class AppState: ObservableObject {
                 if activeBug == open[n - 1].id { activeBug = nil }
                 return "Checked off: \(open[n - 1].what)"
             case "memory_list":
-                let files = MemoryStore.list()
+                let files = await Task.detached(priority: .userInitiated) { MemoryStore.list() }.value
                 if files.isEmpty { return "The memory folder is empty. Chats are archived here when they get long, and the user can import chat history JSON files." }
                 return files.map { "\($0.name): \u{201C}\($0.title)\u{201D}, \($0.count) messages, \(Fmt.absolute.string(from: $0.date)), from \($0.source)" }.joined(separator: "\n")
             case "memory_search":
                 guard let q = input["query"] as? String, !q.trimmingCharacters(in: .whitespaces).isEmpty else { return "Error: query is required." }
-                let hits = MemoryStore.search(q, limit: max(1, min(input["limit"] as? Int ?? 20, 60)), file: input["file"] as? String)
+                let limit = max(1, min(input["limit"] as? Int ?? 20, 60)), only = input["file"] as? String
+                let hits = await Task.detached(priority: .userInitiated) { MemoryStore.search(q, limit: limit, file: only) }.value
                 if hits.isEmpty { return "No message in memory contains all of: \(q). Try fewer or different words." }
                 return hits.map { "\($0.file) [\($0.index)] \($0.role)\($0.time.map { " " + String($0.prefix(10)) } ?? ""): \($0.snippet)" }.joined(separator: "\n")
             case "memory_read":
                 guard let f = input["file"] as? String, !f.isEmpty else { return "Error: file is required." }
-                return MemoryStore.read(f, start: input["start"] as? Int ?? 0, count: input["count"] as? Int ?? 30)
+                let start = input["start"] as? Int ?? 0, count = input["count"] as? Int ?? 30
+                return await Task.detached(priority: .userInitiated) { MemoryStore.read(f, start: start, count: count) }.value
             case "add_bug":
                 guard let what = input["what"] as? String, !what.isEmpty else { return "Error: what is required." }
                 var b = Bug(file: input["file"] as? String ?? "", line: input["line"] as? Int ?? 0, what: what, commit: self.current?.shortSha)

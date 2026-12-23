@@ -258,7 +258,7 @@ struct FileViewer: View {
                 if let t = text { Text("\(t.components(separatedBy: "\n").count) lines").font(.system(size: 12)).foregroundColor(M3.onSurfaceVariant) }
                 Spacer()
                 if loading { ProgressView().tint(M3.primary) }
-                if let t = target, !isUpload {
+                if let t = target, !isUpload, !isMemory {
                     Button { state.askAbout(t.path, line: t.line) } label: { Label("Ask Claude", systemImage: "bubble.left.and.bubble.right") }
                         .buttonStyle(M3TonalButton())
                     Button { state.addBug(file: t.path, line: t.line ?? 1, what: "Something is wrong here"); state.tab = 1 } label: { Label("Bug", systemImage: "ladybug") }
@@ -312,9 +312,12 @@ struct FileViewer: View {
             let name = String(t.path.dropFirst(7))
             guard let (ttl, entries) = MemoryStore.entries(of: name) else { note = "This memory file is gone."; return }
             var s = "\(ttl)\n\(entries.count) messages\n"
+            var total = 0
             for (i, e) in entries.enumerated() {
-                s += "\n── [\(i)] \(e.role)\(e.time.map { " · " + String($0.prefix(16)) } ?? "") ──\n\(e.text)\n"
-                if s.count > 2_500_000 { s += "\n(stopped here, the file is very long)"; break }
+                let piece = "\n── [\(i)] \(e.role)\(e.time.map { " · " + String($0.prefix(16)) } ?? "") ──\n\(e.text)\n"
+                s += piece
+                total += piece.utf8.count
+                if total > 600_000 { s += "\n(stopped here at message \(i) of \(entries.count): the file is very long. Ask Claude to memory_read the rest.)"; break }
             }
             bytes = s.utf8.count
             text = s
