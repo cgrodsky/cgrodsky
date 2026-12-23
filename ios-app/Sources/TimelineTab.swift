@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import PhotosUI
 import UniformTypeIdentifiers
 
@@ -350,15 +351,7 @@ struct ChatBubble: View {
                         if let a = message.attachments.first(where: { $0.id.uuidString == id }) { state.openFile("upload:" + a.stored) }
                     }
                     ForEach(message.attachments.filter { $0.kind == .image }) { a in
-                        if let data = UploadStore.data(of: a), let img = UIImage(data: data) {
-                            Button { state.openFile("upload:" + a.stored) } label: {
-                                Image(uiImage: img).resizable().scaledToFit()
-                                    .frame(maxWidth: 420, maxHeight: 300)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(M3.outlineVariant, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        AttachmentThumb(attachment: a) { state.openFile("upload:" + a.stored) }
                     }
                 }
                 if !message.thinking.isEmpty || (message.streaming && message.text.isEmpty) {
@@ -609,5 +602,40 @@ struct BugCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .m3Card(color: bug.fixed ? M3.surfaceContainerLow : M3.surfaceContainer)
         .opacity(bug.fixed ? 0.8 : 1)
+    }
+}
+
+
+/// A picture in a chat bubble, decoded once (downsampled) and cached, so streaming re-renders stay cheap.
+struct AttachmentThumb: View {
+    let attachment: Attachment
+    let onTap: () -> Void
+    @State private var image: UIImage?
+    static let cache = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        Group {
+            if let img = image {
+                Button(action: onTap) {
+                    Image(uiImage: img).resizable().scaledToFit()
+                        .frame(maxWidth: 420, maxHeight: 300)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(M3.outlineVariant, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .task(id: attachment.stored) {
+            let key = attachment.stored as NSString
+            if let c = Self.cache.object(forKey: key) { image = c; return }
+            let url = attachment.url
+            let img: UIImage? = await Task.detached(priority: .utility) {
+                guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 840, kCGImageSourceCreateThumbnailWithTransform: true]
+                guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+                return UIImage(cgImage: cg)
+            }.value
+            if let i = img { Self.cache.setObject(i, forKey: key); image = i }
+        }
     }
 }

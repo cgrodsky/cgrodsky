@@ -16,6 +16,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.allowsInlineMediaPlayback = true
+        // No saved logins or cookies: a fresh, private session every launch, so nothing on a page can act as you.
+        config.websiteDataStore = .nonPersistent()
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.navigationDelegate = self
         wv.allowsBackForwardNavigationGestures = true
@@ -77,7 +79,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
         if let a = UploadStore.save(data: Data((header + text).utf8), name: (safe.isEmpty ? "page" : safe) + ".txt") { out.append(a) }
         let cfg = WKSnapshotConfiguration()
         cfg.afterScreenUpdates = true
-        if let img = try? await webView.takeSnapshot(configuration: cfg), let jpg = img.jpegData(compressionQuality: 0.8),
+        if let img = try? await webView.takeSnapshot(configuration: cfg), let jpg = AppState.jpeg(img, maxPixels: 1600, quality: 0.8),
            let a = UploadStore.save(data: jpg, name: (safe.isEmpty ? "page" : safe) + ".jpg") { out.append(a) }
         return out
     }

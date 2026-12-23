@@ -12,7 +12,10 @@ extension AppState {
         guard let svg = input["svg"] as? String, svg.range(of: "<svg", options: .caseInsensitive) != nil, svg.contains("</svg>") else {
             return "Error: svg must be complete <svg …>…</svg> markup."
         }
-        if svg.range(of: "<script", options: .caseInsensitive) != nil || svg.range(of: "<foreignObject", options: .caseInsensitive) != nil || svg.range(of: "href=\"http", options: .caseInsensitive) != nil {
+        let remote = svg.range(of: #"(href|src)\s*=\s*["']?\s*(https?:|//)"#, options: [.regularExpression, .caseInsensitive]) != nil
+            || svg.range(of: #"url\(\s*["']?\s*(https?:|//)"#, options: [.regularExpression, .caseInsensitive]) != nil
+            || svg.range(of: "@import", options: .caseInsensitive) != nil
+        if svg.range(of: "<script", options: .caseInsensitive) != nil || svg.range(of: "<foreignObject", options: .caseInsensitive) != nil || remote {
             return "Error: scripts, foreignObject and outside links are not allowed in pictures. Draw with shapes, paths, text and gradients."
         }
         let rawTitle = (input["title"] as? String ?? "picture").trimmingCharacters(in: .whitespaces)
@@ -62,11 +65,18 @@ final class SVGRenderer: NSObject, WKNavigationDelegate {
     func render(svg: String, width: CGFloat) async -> Data? {
         guard let wv = makeWebView() else { return nil }
         let html = """
-        <!doctype html><html><head><meta name="viewport" content="width=\(Int(width))"><style>html,body{margin:0;padding:0;background:transparent}svg{display:block;width:\(Int(width))px;height:auto}</style></head><body>\(svg)</body></html>
+        <!doctype html><html><head><meta name="viewport" content="width=\(Int(width))"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"><style>html,body{margin:0;padding:0;background:transparent}svg{display:block;width:\(Int(width))px;height:auto}</style></head><body>\(svg)</body></html>
         """
         wv.frame = CGRect(x: 0, y: 0, width: width, height: width)
+        finishWait()
         wv.loadHTMLString(html, baseURL: nil)
+        // Wait for the page, but never forever: a killed web process or a bad load resumes after 10 s.
+        let timeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            self?.finishWait()
+        }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in waiting = c }
+        timeout.cancel()
         try? await Task.sleep(nanoseconds: 300_000_000)
         let h = (try? await wv.evaluateJavaScript("(function(){var s=document.querySelector('svg');return s?Math.ceil(s.getBoundingClientRect().height):0;})()")) as? Double ?? 0
         let height = max(64, min(4096, h > 0 ? CGFloat(h) : width))
@@ -81,10 +91,25 @@ final class SVGRenderer: NSObject, WKNavigationDelegate {
         return image?.pngData()
     }
 
+    private func finishWait() {
+        waiting?.resume()
+        waiting = nil
+    }
+
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        Task { @MainActor in self.waiting?.resume(); self.waiting = nil }
+        Task { @MainActor in self.finishWait() }
     }
     nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        Task { @MainActor in self.waiting?.resume(); self.waiting = nil }
+        Task { @MainActor in self.finishWait() }
+    }
+    nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in self.finishWait() }
+    }
+    nonisolated func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Task { @MainActor in
+            self.finishWait()
+            self.webView?.removeFromSuperview()
+            self.webView = nil
+        }
     }
 }

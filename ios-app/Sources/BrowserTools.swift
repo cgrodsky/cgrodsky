@@ -111,6 +111,7 @@ extension AppState {
                 ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpg.base64EncodedString()]],
             ] as [[String: Any]]
         case "page_run_js":
+            guard isWin12 else { return "Error: page_run_js only works inside Windows 12 (target \"windows12\"). On web pages use page_read, page_click and page_type." }
             guard let code = input["code"] as? String, !code.isEmpty else { return "Error: code is required." }
             let wrapped = "(function(){ try { var r = eval(__a[0]); if (r && typeof r.then === 'function') return 'Promise (result not awaited)'; if (r === undefined) return 'undefined'; try { return typeof r === 'string' ? r : JSON.stringify(r, null, 1); } catch (e) { return String(r); } } catch (e) { return 'Error: ' + (e && e.message ? e.message : String(e)); } })()"
             let r = await js(wv, wrapped, args: [code])
@@ -166,22 +167,27 @@ extension AppState {
         let img: UIImage? = await withCheckedContinuation { cont in
             wv.takeSnapshot(with: cfg) { image, _ in cont.resume(returning: image) }
         }
-        guard var image = img else { return nil }
-        let maxW: CGFloat = 1280
-        if image.size.width > maxW {
-            let scale = maxW / image.size.width
-            let size = CGSize(width: maxW, height: image.size.height * scale)
-            image = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-        }
-        return image.jpegData(compressionQuality: 0.7)
+        guard let image = img else { return nil }
+        return Self.jpeg(image, maxPixels: 1280, quality: 0.7)
+    }
+
+    /// JPEG with the longest side at most `maxPixels` real pixels (snapshots come back at screen scale).
+    static func jpeg(_ image: UIImage, maxPixels: CGFloat, quality: CGFloat) -> Data? {
+        let pxW = image.size.width * image.scale, pxH = image.size.height * image.scale
+        let k = min(1, maxPixels / max(pxW, pxH))
+        let size = CGSize(width: (pxW * k).rounded(), height: (pxH * k).rounded())
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: fmt).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }.jpegData(compressionQuality: quality)
     }
 
     private static let readJS = """
     (function(){
       function vis(e){var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none';}
-      var links=[];var as=document.querySelectorAll('a[href],button,input[type=submit],input[type=button],[role=button],[onclick],.app,.tile,.icon,.taskbar-item,.start-item,[data-app],[data-action],li[tabindex],div[tabindex]');
+      document.querySelectorAll('[data-claude-n]').forEach(function(e){e.removeAttribute('data-claude-n');});
+      var links=[];var as=document.querySelectorAll('a[href],button,input[type=submit],input[type=button],[role=button],[onclick],.dicon,.tb-btn,.sm12-app,.sm12-tile,[data-app],[data-open],[data-action],li[tabindex],div[tabindex]');
       for(var i=0;i<as.length&&links.length<150;i++){var a=as[i];if(!vis(a))continue;
-        var t=(a.innerText||a.value||a.getAttribute('aria-label')||a.title||a.getAttribute('data-app')||a.getAttribute('data-action')||'').trim().replace(/\\s+/g,' ').slice(0,80);
+        var t=(a.innerText||a.value||a.getAttribute('aria-label')||a.title||a.getAttribute('data-app')||a.getAttribute('data-open')||a.getAttribute('data-key')||a.getAttribute('data-action')||(a.classList.contains('start')?'Start':'')||'').trim().replace(/\\s+/g,' ').slice(0,80);
         if(!t)continue;links.push((links.length+1)+'. '+t+(a.href&&a.tagName==='A'&&a.href.indexOf('javascript:')!==0?' -> '+a.href:''));a.setAttribute('data-claude-n',links.length);}
       var txt=document.body?document.body.innerText:'';
       return JSON.stringify({title:document.title,url:location.href,text:txt,links:links.join('\\n'),scrollY:window.scrollY,height:document.body?document.body.scrollHeight:0,inner:window.innerHeight});
@@ -191,15 +197,18 @@ extension AppState {
     private static let clickJS = """
     (function(n,t){
       var el=null;
-      if(n>0){el=document.querySelector('[data-claude-n="'+n+'"]');}
-      if(!el&&t){t=t.toLowerCase();var all=document.querySelectorAll('a,button,input[type=submit],input[type=button],[role=button],summary,label,[onclick],.app,.tile,.icon,.taskbar-item,.start-item,[data-app],[data-action]');
-        function txt(e){return ((e.innerText||e.value||e.getAttribute('aria-label')||e.title||e.getAttribute('data-app')||'')+'').trim().toLowerCase();}
-        for(var i=0;i<all.length;i++){if(txt(all[i])===t){el=all[i];break;}}
-        if(!el)for(var i=0;i<all.length;i++){if(txt(all[i]).indexOf(t)>=0){el=all[i];break;}}}
+      function vis(e){var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none';}
+      if(n>0){var c=document.querySelectorAll('[data-claude-n="'+n+'"]');for(var k=0;k<c.length;k++){if(vis(c[k])){el=c[k];break;}}}
+      if(!el&&t){t=t.toLowerCase();var all=document.querySelectorAll('a,button,input[type=submit],input[type=button],[role=button],summary,label,[onclick],.dicon,.tb-btn,.sm12-app,.sm12-tile,[data-app],[data-open],[data-action]');
+        function txt(e){return ((e.innerText||e.value||e.getAttribute('aria-label')||e.title||e.getAttribute('data-app')||e.getAttribute('data-open')||e.getAttribute('data-key')||(e.classList.contains('start')?'Start':'')||'')+'').trim().toLowerCase();}
+        for(var i=0;i<all.length;i++){if(vis(all[i])&&txt(all[i])===t){el=all[i];break;}}
+        if(!el)for(var i=0;i<all.length;i++){if(vis(all[i])&&txt(all[i]).indexOf(t)>=0){el=all[i];break;}}}
       if(!el)return 'notfound';
       try{el.scrollIntoView({block:'center'});}catch(e){}
       var r=el.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;
-      ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(ev){try{el.dispatchEvent(new MouseEvent(ev,{bubbles:true,cancelable:true,clientX:x,clientY:y,view:window}));}catch(e){}});
+      var evs=['pointerdown','mousedown','pointerup','mouseup','click'];
+      if(el.closest&&el.closest('.dicon')){evs.push('dblclick');}
+      evs.forEach(function(ev){try{el.dispatchEvent(new MouseEvent(ev,{bubbles:true,cancelable:true,clientX:x,clientY:y,view:window}));}catch(e){}});
       return 'ok:'+((el.innerText||el.value||el.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').slice(0,60));
     })(__a[0],__a[1])
     """
