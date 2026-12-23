@@ -40,6 +40,8 @@ final class AppState: ObservableObject {
     @Published var unlocked = false                        // the lock code was typed this launch
     @Published var sidebarOpen = false                     // the Windows 12 side panel
     @Published var lastSave: String?                       // "Saved 1a2b3c4: fixed the dog menu"
+    @Published var inspectMode = false { didSet { applyInspectMode() } }   // pencil: tap things in Windows 12
+    @Published var inspectHit: InspectHit?                 // what was tapped in pencil mode
     private var activeBug: UUID?                           // bug being fixed by the current chat run
     private var chatRun = 0                                // identity of the current chat task
     private var treeCache: [String: [TreeEntry]] = [:]     // full repo tree per commit sha
@@ -264,8 +266,17 @@ final class AppState: ObservableObject {
     func addAttachment(_ a: Attachment) { pendingAttachments.append(a) }
     func removeAttachment(_ a: Attachment) { pendingAttachments.removeAll { $0.id == a.id } }
 
+    /// Tells the Windows 12 page whether taps should pick elements (pencil) or work normally (eye).
+    func applyInspectMode() {
+        guard let wv = win12WebView else { return }
+        wv.evaluateJavaScript("window.__w12InspectSet && window.__w12InspectSet(\(inspectMode ? "true" : "false"));", completionHandler: nil)
+    }
+
     /// Sends Claude off to fix a bug from the list: it edits the code, checks it and saves to GitHub.
-    func fixBug(_ bug: Bug) {
+    func fixBug(_ bug: Bug) { fixBugWithContext(bug, extra: nil) }
+
+    /// Same, with extra context about where the bug is (the element tapped in pencil mode).
+    func fixBugWithContext(_ bug: Bug, extra: String?) {
         guard !chatBusy else { return }
         guard settings.hasGitHubToken else {
             chat.append(ChatMessage(role: .error, text: "To let Claude save fixes, add a GitHub token in Settings first."))
@@ -282,7 +293,8 @@ final class AppState: ObservableObject {
         var q = "Fix bug \(number) from the bug list and save it to GitHub: "
         if !bug.file.isEmpty { q += bug.file + (bug.line > 0 ? " line \(bug.line)" : "") + ": " }
         q += bug.what
-        q += "\n\nRead the code around it first, make the smallest change that fixes it, run check_js on every JavaScript file you changed, then save_to_github with a short message. It gets checked off when the save works; if you find it was already fine, use mark_bug_fixed. Tell me what you changed in one or two sentences."
+        if let extra = extra, !extra.isEmpty { q += "\n\nWhere it is on screen:\n" + extra }
+        q += "\n\nRead the code around it first (search_code finds text and class names), make the smallest change that fixes it, run check_js on every JavaScript file you changed, then save_to_github with a short message. It gets checked off when the save works; if you find it was already fine, use mark_bug_fixed. Tell me what you changed in one or two sentences."
         tab = 1
         if sendChat(q) { activeBug = bug.id }
     }
@@ -352,15 +364,17 @@ final class AppState: ObservableObject {
         // Edits already saved in an earlier run belong to an older head; forget that overlay when the head moved.
         if work.head != latest?.sha { work.committed = [:]; work.head = latest?.sha }
         var rounds = 0
+        var emptyRetries = 0
         while rounds < 40 {
             try Task.checkCancellation()
             var finished: (stop: String, content: [[String: Any]])?
             var calls: [(id: String, name: String, input: [String: Any])] = []
+            var roundText = ""
             for try await ev in claude.stream(system: system, messages: messages, tools: tools, maxTokens: 16_000, effort: settings.effort) {
                 try Task.checkCancellation()
                 switch ev {
                 case .thinking(let t): update(replyID) { $0.thinking += t }
-                case .text(let t): update(replyID) { $0.text += t }
+                case .text(let t): roundText += t; update(replyID) { $0.text += t }
                 case .toolUse(let id, let name, let input): calls.append((id, name, input))
                 case .finished(let stop, let content): finished = (stop, content)
                 case .usage(let u, let served):
@@ -370,9 +384,24 @@ final class AppState: ObservableObject {
                 }
             }
             guard let fin = finished else { throw ClaudeError.badOutput }
-            // After a server-side fallback some tool_use blocks are not echoed; only run the ones that are.
-            let echoed = Set(fin.content.compactMap { ($0["type"] as? String) == "tool_use" ? $0["id"] as? String : nil })
-            calls = calls.filter { echoed.contains($0.id) }
+            // After a server-side fallback the first model's tool_use blocks are dropped; only run the ones still there.
+            if fin.content.contains(where: { ($0["type"] as? String) == "fallback" }) {
+                let echoed = Set(fin.content.compactMap { ($0["type"] as? String) == "tool_use" ? $0["id"] as? String : nil })
+                calls = calls.filter { echoed.contains($0.id) }
+            }
+            // Nothing came back (the connection dropped, or Claude stopped after thinking): try once more by itself.
+            if calls.isEmpty, roundText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, fin.stop != "max_tokens", emptyRetries < 2 {
+                emptyRetries += 1
+                var step = ChatStep(icon: "arrow.clockwise", title: fin.stop.isEmpty ? "The connection dropped, trying again" : "Claude stopped early, asking it to continue")
+                step.done = true
+                update(replyID) { $0.steps.append(step) }
+                if !fin.stop.isEmpty, !fin.content.isEmpty {
+                    messages.append(["role": "assistant", "content": fin.content])
+                    messages.append(["role": "user", "content": "You stopped without doing anything or writing anything. Please continue: do the task with the tools, then write your answer."])
+                }
+                rounds += 1
+                continue
+            }
             if fin.stop == "tool_use", !calls.isEmpty {
                 messages.append(["role": "assistant", "content": fin.content])
                 var results: [[String: Any]] = []
@@ -399,7 +428,7 @@ final class AppState: ObservableObject {
             break
         }
         if rounds >= 0 { update(replyID) { $0.text += "\n\n(Stopped after \(rounds) rounds of tool steps. Ask me to continue if there is more to do.)" } }
-        update(replyID) { if $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { $0.text = "(Claude finished without writing an answer. Try asking again.)" } }
+        update(replyID) { if $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { $0.text = "(Claude finished without writing an answer, even after a retry. This usually means the network cut the reply off. Try again, or pick a lower effort.)" } }
     }
 
     /// Instructions, Claude's notes and the file list. The notes and the file list get cache breakpoints.

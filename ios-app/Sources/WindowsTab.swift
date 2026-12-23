@@ -3,6 +3,7 @@ import SwiftUI
 /// Tab 1: Windows 12 full screen, with a small chip that says which version is loaded.
 struct WindowsTab: View {
     @EnvironmentObject var state: AppState
+    @EnvironmentObject var settings: AppSettings
     @State private var chipHidden = false
 
     var body: some View {
@@ -18,6 +19,21 @@ struct WindowsTab: View {
                     .padding(.top, 6)
             }
             Win12Sidebar()
+            if state.inspectMode {
+                VStack {
+                    Spacer()
+                    HStack(spacing: 8) {
+                        Image(systemName: "hand.tap.fill").foregroundColor(M3.primary)
+                        Text("Pencil mode: tap any text or picture in Windows 12 to edit it, ask about it, or report a bug.")
+                            .font(.system(size: 13)).foregroundColor(M3.onSurface)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Capsule().fill(M3.surfaceContainerHigh.opacity(0.95)))
+                    .overlay(Capsule().stroke(M3.primary.opacity(0.5), lineWidth: 1))
+                    .padding(.bottom, 14)
+                }
+                .allowsHitTesting(false)
+            }
             if state.chatBusy, let m = state.chat.last(where: { $0.role == .assistant }), m.steps.last?.tab == 0 {
                 VStack {
                     Spacer()
@@ -42,6 +58,12 @@ struct WindowsTab: View {
             }
         }
         .background(Color.black)
+        .sheet(item: $state.inspectHit) { hit in
+            InspectSheet(hit: hit)
+                .environmentObject(state)
+                .environmentObject(settings)
+                .presentationDetents([.medium, .large])
+        }
     }
 
     private var waiting: some View {
@@ -69,6 +91,7 @@ struct VersionChip: View {
     var body: some View {
         HStack(spacing: 8) {
             if hidden {
+                Toggle("", isOn: $state.inspectMode).toggleStyle(M3SwitchStyle()).labelsHidden()
                 Button { withAnimation { hidden = false } } label: {
                     Image(systemName: "chevron.down")
                 }
@@ -102,6 +125,8 @@ struct VersionChip: View {
                     Button("Newest") { state.showNewest() }
                         .buttonStyle(M3FilledButton())
                 }
+                Toggle("", isOn: $state.inspectMode).toggleStyle(M3SwitchStyle()).labelsHidden()
+                    .help("Eye: use Windows 12. Pencil: tap things to edit, ask or report")
                 Button { state.reloadWeb() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(M3IconButton())
                 Button { withAnimation { hidden = true } } label: { Image(systemName: "chevron.up") }

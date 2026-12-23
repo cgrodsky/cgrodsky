@@ -20,6 +20,8 @@ struct Win12WebView: UIViewRepresentable {
 
         let content = WKUserContentController()
         content.addUserScript(WKUserScript(source: Self.startupScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        content.addUserScript(WKUserScript(source: InspectScript.source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        content.add(context.coordinator, name: "inspect")
         config.userContentController = content
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -73,7 +75,18 @@ struct Win12WebView: UIViewRepresentable {
     """
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "inspect", let d = message.body as? [String: Any] else { return }
+            let src = (d["src"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            state.inspectHit = InspectHit(tag: d["tag"] as? String ?? "div",
+                                          text: d["text"] as? String ?? "",
+                                          src: src.isEmpty ? nil : src,
+                                          alt: d["alt"] as? String,
+                                          selector: d["selector"] as? String ?? "",
+                                          windowTitle: d["windowTitle"] as? String)
+        }
+
         var loadedSha: String?
         var loadedToken = -1
         let state: AppState
@@ -87,6 +100,7 @@ struct Win12WebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             state.webLoading = false
+            state.applyInspectMode()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

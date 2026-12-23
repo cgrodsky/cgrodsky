@@ -175,7 +175,9 @@ enum ContextBuilder {
         send you a page with the Browser's Send to Claude button, and \
         open_page reads a link quietly. draw_picture renders SVG you write into a picture shown in the chat. \
         list_bugs, add_bug and mark_bug_fixed work on the app's bug list: when you fix a bug and the save works it \
-        is checked off for you; check off anything else you fixed with mark_bug_fixed. \
+        is checked off for you; check off anything else you fixed with mark_bug_fixed. In pencil mode the user \
+        taps text or pictures inside Windows 12 and sends you what they tapped (tag, text, image path, CSS path, \
+        window): use search_code on the text or class names to find where it comes from. \
         You can also change the code yourself: edit_file (replace an exact snippet), write_file (new or small files), \
         check_js (syntax check) and save_to_github (one commit with all your changes; the cache token in index.html \
         is bumped for you). When asked to fix or build something: read the code around it, make focused edits, run \

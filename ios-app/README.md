@@ -35,6 +35,9 @@ A SwiftUI iPad app for the Windows 12 project.
   Each reply shows its tokens and cost. The effort menu (Low … Max) sets how hard Claude thinks.
 * **Bugs** – Claude can read the bug list (`list_bugs`), add to it, and check bugs off (`mark_bug_fixed`);
   a bug fixed through **Fix it** is checked off automatically when the save succeeds.
+* **Eye / pencil switch** on the Windows 12 tab: eye uses Windows 12 normally; pencil makes a tap on any
+  text or picture open a sheet to edit it (Claude changes the code and saves), ask Claude about it, report a
+  bug or have Claude fix one right there.
 * **Side panel** on the Windows 12 tab (handle at the left edge): skip back and forward through versions,
   jump to the newest, open chat / bugs / files / settings, reset the saved Windows 12 data, lock the app.
 * **Lock code** – asked every time the app opens (starts as a code the owner chose; change it in Settings).
