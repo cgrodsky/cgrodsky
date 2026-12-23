@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
 
 /// Tab 2: commit timeline on top (or on the left in landscape), Claude chat and bugs under it.
 struct TimelineTab: View {
@@ -128,31 +130,20 @@ struct CommitCard: View {
 
 struct ChatSection: View {
     @EnvironmentObject var state: AppState
+    @EnvironmentObject var settings: AppSettings
     @State private var draft = ""
+    @State private var importing = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var pickNote: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                SectionTitle(text: "Ask Claude")
-                if let c = state.current {
-                    Text("about \(c.shortSha)")
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                        .foregroundColor(M3.primary)
-                }
-                if !state.contextFiles.isEmpty {
-                    M3Chip(text: "\(state.contextFiles.count) file\(state.contextFiles.count == 1 ? "" : "s") sent", icon: "doc.text")
-                }
-                Spacer()
-                if !state.chat.isEmpty {
-                    Button { state.clearChat() } label: { Image(systemName: "trash") }
-                        .buttonStyle(M3IconButton())
-                }
-            }
+            header
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 10) {
                         if state.chat.isEmpty {
-                            Text("Claude gets the relevant Windows 12 code with every question, so ask things like \"why does the snack bar cider bottle float?\" or \"where is the bowling score counted?\".")
+                            Text("This is Claude with its notes from building Windows 12 with you. Ask anything about the code, attach files with the paperclip, and watch it think and read files as it works.")
                                 .font(.system(size: 14))
                                 .foregroundColor(M3.onSurfaceVariant)
                                 .padding(8)
@@ -160,67 +151,228 @@ struct ChatSection: View {
                         ForEach(state.chat) { m in
                             ChatBubble(message: m).id(m.id)
                         }
-                        if state.chatBusy {
-                            HStack(spacing: 8) {
-                                ProgressView().tint(M3.primary)
-                                Text("Claude is reading the code…").font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
-                            }
-                            .padding(8)
-                            .id("busy")
-                        }
+                        Color.clear.frame(height: 1).id("end")
                     }
                     .padding(.vertical, 4)
                 }
-                .onChange(of: state.chat.count) { _ in
-                    withAnimation { proxy.scrollTo(state.chat.last?.id, anchor: .bottom) }
-                }
-                .onChange(of: state.chatBusy) { busy in
-                    if busy { withAnimation { proxy.scrollTo("busy", anchor: .bottom) } }
+                .onChange(of: state.chat.count) { _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                .onChange(of: state.chat.last?.text.count ?? 0) { _ in proxy.scrollTo("end", anchor: .bottom) }
+                .onChange(of: state.chat.last?.steps.count ?? 0) { _ in proxy.scrollTo("end", anchor: .bottom) }
+            }
+            if !state.pendingAttachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(state.pendingAttachments) { a in
+                            HStack(spacing: 6) {
+                                Image(systemName: AttachmentIcon.name(a.kind)).font(.system(size: 12))
+                                Text(a.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                                Text(Fmt.bytes(a.bytes)).font(.system(size: 11)).foregroundColor(M3.onSurfaceVariant)
+                                Button { state.removeAttachment(a) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 14)) }.buttonStyle(.plain)
+                            }
+                            .foregroundColor(M3.onSecondaryContainer)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Capsule().fill(M3.secondaryContainer))
+                        }
+                    }
                 }
             }
-            HStack(alignment: .bottom, spacing: 10) {
-                M3TextField(label: "Question", text: $draft, placeholder: "Ask about the code…", onSubmit: send)
-                Button { send() } label: { Image(systemName: "paperplane.fill") }
-                    .buttonStyle(M3IconButton(filled: true))
-                    .disabled(state.chatBusy || draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .opacity(state.chatBusy ? 0.5 : 1)
+            if let n = pickNote {
+                Text(n).font(.system(size: 12)).foregroundColor(M3.error)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                Button { importing = true } label: { Image(systemName: "paperclip") }
+                    .buttonStyle(M3IconButton())
                     .padding(.bottom, 2)
+                PhotosPicker(selection: $photoItems, maxSelectionCount: 6, matching: .any(of: [.images, .screenshots])) {
+                    Image(systemName: "photo").font(.system(size: 18, weight: .semibold)).foregroundColor(M3.primary).frame(width: 40, height: 40)
+                        .background(Circle().fill(M3.surfaceContainerHigh))
+                }
+                .padding(.bottom, 2)
+                M3TextField(label: "Ask Claude", text: $draft, placeholder: "Ask, or attach a file…", onSubmit: send)
+                if state.chatBusy {
+                    Button { state.stopChat() } label: { Image(systemName: "stop.fill") }
+                        .buttonStyle(M3IconButton(filled: true))
+                        .padding(.bottom, 2)
+                } else {
+                    Button { send() } label: { Image(systemName: "paperplane.fill") }
+                        .buttonStyle(M3IconButton(filled: true))
+                        .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty && state.pendingAttachments.isEmpty)
+                        .padding(.bottom, 2)
+                }
             }
         }
         .m3Card(color: M3.surfaceContainerLow)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                var failed = 0
+                for u in urls { if let a = UploadStore.importFile(from: u) { state.addAttachment(a) } else { failed += 1 } }
+                pickNote = failed > 0 ? "\(failed) file\(failed == 1 ? "" : "s") couldn't be read." : nil
+            case .failure(let e):
+                pickNote = e.localizedDescription
+            }
+        }
+        .onChange(of: photoItems) { items in
+            guard !items.isEmpty else { return }
+            Task {
+                for (i, item) in items.enumerated() {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+                        if let a = UploadStore.save(data: data, name: "photo-\(Int(Date().timeIntervalSince1970) % 100000)-\(i + 1).\(ext)") { state.addAttachment(a) }
+                    }
+                }
+                photoItems = []
+            }
+        }
+        .onChange(of: state.draftPrefill) { p in
+            if let p = p { draft = p; state.draftPrefill = nil }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            SectionTitle(text: "Claude")
+            Menu {
+                ForEach(KnownModels.list, id: \.id) { m in
+                    Button {
+                        settings.model = m.id
+                    } label: {
+                        if settings.model == m.id { Label("\(m.name) · \(m.note)", systemImage: "checkmark") } else { Text("\(m.name) · \(m.note)") }
+                    }
+                }
+                if !KnownModels.list.contains(where: { $0.id == settings.model }) {
+                    Button { } label: { Label(settings.model, systemImage: "checkmark") }
+                }
+                Divider()
+                Button { state.tab = 3 } label: { Label("Type another model ID…", systemImage: "gearshape") }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "cpu").font(.system(size: 12, weight: .semibold))
+                    Text(KnownModels.name(for: settings.model)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                }
+                .foregroundColor(M3.onSecondaryContainer)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().fill(M3.secondaryContainer))
+            }
+            if let c = state.current {
+                Text(c.shortSha)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundColor(M3.primary)
+            }
+            Image(systemName: state.memory == nil ? "brain" : "brain.head.profile")
+                .font(.system(size: 14))
+                .foregroundColor(state.memory == nil ? M3.outline : M3.success)
+                .help(state.memory == nil ? (state.memoryNote ?? "Claude's notes have not loaded yet") : "Claude's notes from earlier sessions are loaded")
+            Spacer()
+            if !state.chat.isEmpty {
+                Button { state.clearChat() } label: { Image(systemName: "trash") }
+                    .buttonStyle(M3IconButton())
+            }
+        }
     }
 
     private func send() {
         guard !state.chatBusy else { return }
-        if state.sendChat(draft) { draft = "" }
+        if state.sendChat(draft) { draft = ""; pickNote = nil }
+    }
+}
+
+enum AttachmentIcon {
+    static func name(_ k: Attachment.Kind) -> String {
+        switch k {
+        case .image: return "photo"
+        case .pdf: return "doc.richtext"
+        case .text: return "doc.text"
+        case .other: return "doc"
+        }
     }
 }
 
 struct ChatBubble: View {
+    @EnvironmentObject var state: AppState
     let message: ChatMessage
+    @State private var showThinking = false
 
     private var isUser: Bool { message.role == .user }
 
     var body: some View {
         HStack {
             if isUser { Spacer(minLength: 60) }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 if message.role == .error {
                     Label("Problem", systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 12, weight: .bold)).foregroundColor(M3.error)
                 }
-                Text(Self.render(message.text))
-                    .font(.system(size: 15))
-                    .foregroundColor(isUser ? M3.onPrimaryContainer : M3.onSurface)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !message.attachments.isEmpty {
+                    FlowChips(items: message.attachments.map { a in (a.id.uuidString, AttachmentIcon.name(a.kind), a.name) }) { id in
+                        if let a = message.attachments.first(where: { $0.id.uuidString == id }) { state.openFile("upload:" + a.stored) }
+                    }
+                }
+                if !message.thinking.isEmpty || (message.streaming && message.text.isEmpty) {
+                    Button { withAnimation { showThinking.toggle() } } label: {
+                        HStack(spacing: 6) {
+                            if message.streaming && message.text.isEmpty { ProgressView().scaleEffect(0.7).tint(M3.primary) } else { Image(systemName: "brain").font(.system(size: 12)) }
+                            Text(message.streaming && message.text.isEmpty ? "Thinking…" : "Thought about it")
+                                .font(.system(size: 12, weight: .semibold))
+                            if !message.thinking.isEmpty { Image(systemName: showThinking ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold)) }
+                        }
+                        .foregroundColor(M3.onSurfaceVariant)
+                    }
+                    .buttonStyle(.plain)
+                    if (showThinking || message.streaming) && !message.thinking.isEmpty {
+                        Text(message.thinking)
+                            .font(.system(size: 13))
+                            .foregroundColor(M3.onSurfaceVariant)
+                            .italic()
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(M3.surfaceContainerLow))
+                            .textSelection(.enabled)
+                    }
+                }
+                if !message.steps.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(message.steps) { s in
+                            Button {
+                                if let p = s.path { state.openFile(p, line: s.line) }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if s.done { Image(systemName: s.icon).font(.system(size: 12)).foregroundColor(M3.primary).frame(width: 16) }
+                                    else { ProgressView().scaleEffect(0.6).tint(M3.primary).frame(width: 16, height: 16) }
+                                    Text(s.title).font(.system(size: 13, design: .monospaced)).foregroundColor(s.path == nil ? M3.onSurfaceVariant : M3.primary).lineLimit(2)
+                                    if s.path != nil { Image(systemName: "arrow.up.right.square").font(.system(size: 11)).foregroundColor(M3.outline) }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(s.path == nil)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(M3.surfaceContainerLow))
+                }
+                if !message.text.isEmpty {
+                    Text(Self.render(message.text))
+                        .font(.system(size: 15))
+                        .foregroundColor(isUser ? M3.onPrimaryContainer : M3.onSurface)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if message.streaming && !message.text.isEmpty {
+                    HStack(spacing: 6) { ProgressView().scaleEffect(0.6).tint(M3.primary); Text("writing…").font(.system(size: 11)).foregroundColor(M3.onSurfaceVariant) }
+                }
+                if let m = message.model, message.role == .assistant, !message.streaming {
+                    Text(KnownModels.name(for: m)).font(.system(size: 10, weight: .semibold)).foregroundColor(M3.outline)
+                }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
+            .frame(maxWidth: isUser ? nil : .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(isUser ? M3.primaryContainer : (message.role == .error ? M3.errorContainer.opacity(0.5) : M3.surfaceContainerHigh))
             )
-            if !isUser { Spacer(minLength: 60) }
+            if !isUser { Spacer(minLength: 20) }
         }
     }
 
@@ -230,6 +382,31 @@ struct ChatBubble: View {
             return a
         }
         return AttributedString(cleaned)
+    }
+}
+
+/// Small wrapping row of tappable chips (attachments on a message).
+struct FlowChips: View {
+    let items: [(id: String, icon: String, text: String)]
+    let onTap: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(items, id: \.id) { it in
+                    Button { onTap(it.id) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: it.icon).font(.system(size: 11))
+                            Text(it.text).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        }
+                        .foregroundColor(M3.onSurface)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(M3.surfaceContainerHighest))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 }
 
@@ -334,6 +511,7 @@ struct BugCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(bug.file.isEmpty ? "(no file)" : bug.file)
+                        .onTapGesture { if !bug.file.isEmpty { state.openFile(bug.file, line: bug.line > 0 ? bug.line : nil) } }
                         .font(.system(size: 13, weight: .semibold, design: .monospaced))
                         .foregroundColor(M3.primary)
                         .lineLimit(1)

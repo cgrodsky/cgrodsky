@@ -127,3 +127,173 @@ struct ClaudeAPI {
         return text
     }
 }
+
+// MARK: - Streaming with tools
+
+/// What the stream reports while Claude works.
+enum ClaudeEvent {
+    case thinking(String)                       // a piece of the thinking summary
+    case text(String)                           // a piece of the answer
+    case toolUse(id: String, name: String, input: [String: Any])
+    case finished(stopReason: String, content: [[String: Any]])
+}
+
+/// A tool Claude may call. `input` is a JSON Schema object.
+struct ClaudeTool {
+    let name: String
+    let description: String
+    let input: [String: Any]
+    var json: [String: Any] { ["name": name, "description": description, "input_schema": input] }
+}
+
+extension ClaudeAPI {
+    /// Streams one Messages request. Thinking summaries and answer text arrive as they are produced;
+    /// tool calls arrive complete; `.finished` carries the whole assistant content (thinking blocks
+    /// included, with their signatures) so it can be sent back when continuing after tool results.
+    func stream(system: [SystemBlock], messages: [[String: Any]], tools: [ClaudeTool], maxTokens: Int, effort: String) -> AsyncThrowingStream<ClaudeEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await self.runStream(system: system, messages: messages, tools: tools, maxTokens: maxTokens, effort: effort) { continuation.yield($0) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func runStream(system: [SystemBlock], messages: [[String: Any]], tools: [ClaudeTool], maxTokens: Int, effort: String,
+                           emit: @escaping (ClaudeEvent) -> Void) async throws {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { throw ClaudeError.noKey }
+        var body: [String: Any] = [
+            "model": model,
+            "max_tokens": maxTokens,
+            "system": system.map { $0.json },
+            "messages": messages,
+            "stream": true,
+            "thinking": ["type": "adaptive", "display": "summarized"],
+            "output_config": ["effort": effort],
+        ]
+        if !tools.isEmpty { body["tools"] = tools.map { $0.json } }
+        if supportsFallback { body["fallbacks"] = "default" }
+        guard let url = URL(string: "https://api.anthropic.com/v1/messages") else { throw ClaudeError.badOutput }
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 600)
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        r.setValue(key, forHTTPHeaderField: "x-api-key")
+        r.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        if supportsFallback { r.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta") }
+        r.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        var attempt = 0
+        while true {
+            let bytes: URLSession.AsyncBytes
+            let resp: URLResponse
+            do {
+                (bytes, resp) = try await Self.session.bytes(for: r)
+            } catch {
+                throw ClaudeError.network(error.localizedDescription)
+            }
+            let http = resp as? HTTPURLResponse
+            let status = http?.statusCode ?? 0
+            if status != 200 {
+                var data = Data()
+                for try await b in bytes { data.append(b); if data.count > 20_000 { break } }
+                if [429, 503, 529].contains(status), attempt < 2 {
+                    let wait = Double(http?.value(forHTTPHeaderField: "retry-after") ?? "") ?? Double(2 << attempt)
+                    try? await Task.sleep(nanoseconds: UInt64(min(max(wait, 1), 30) * 1_000_000_000))
+                    attempt += 1
+                    continue
+                }
+                let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                let err = parsed?["error"] as? [String: Any]
+                throw ClaudeError.http(status, (err?["message"] as? String) ?? String(decoding: data.prefix(300), as: UTF8.self))
+            }
+            try await parseSSE(bytes, emit: emit)
+            return
+        }
+    }
+
+    /// Reads server-sent events and rebuilds the content blocks.
+    private func parseSSE(_ bytes: URLSession.AsyncBytes, emit: @escaping (ClaudeEvent) -> Void) async throws {
+        var blocks: [[String: Any]] = []        // finished and in-progress blocks, by index
+        var partialJSON: [Int: String] = [:]    // tool input being streamed
+        var stopReason = ""
+        var eventName = ""
+        var dataLines: [String] = []
+
+        func handle(event: String, json: [String: Any]) {
+            let type = json["type"] as? String ?? event
+            switch type {
+            case "content_block_start":
+                guard let i = json["index"] as? Int, let cb = json["content_block"] as? [String: Any] else { return }
+                while blocks.count <= i { blocks.append([:]) }
+                var b = cb
+                if (b["type"] as? String) == "thinking" { b["thinking"] = b["thinking"] as? String ?? ""; b["signature"] = b["signature"] as? String ?? "" }
+                if (b["type"] as? String) == "text" { b["text"] = b["text"] as? String ?? "" }
+                if (b["type"] as? String) == "tool_use" { partialJSON[i] = "" }
+                blocks[i] = b
+            case "content_block_delta":
+                guard let i = json["index"] as? Int, i < blocks.count, let d = json["delta"] as? [String: Any] else { return }
+                switch d["type"] as? String ?? "" {
+                case "text_delta":
+                    let t = d["text"] as? String ?? ""
+                    blocks[i]["text"] = (blocks[i]["text"] as? String ?? "") + t
+                    emit(.text(t))
+                case "thinking_delta":
+                    let t = d["thinking"] as? String ?? ""
+                    blocks[i]["thinking"] = (blocks[i]["thinking"] as? String ?? "") + t
+                    emit(.thinking(t))
+                case "signature_delta":
+                    blocks[i]["signature"] = (blocks[i]["signature"] as? String ?? "") + (d["signature"] as? String ?? "")
+                case "input_json_delta":
+                    partialJSON[i, default: ""] += d["partial_json"] as? String ?? ""
+                default: break
+                }
+            case "content_block_stop":
+                guard let i = json["index"] as? Int, i < blocks.count else { return }
+                if (blocks[i]["type"] as? String) == "tool_use" {
+                    let raw = partialJSON[i] ?? ""
+                    var input: [String: Any] = [:]
+                    if !raw.isEmpty, let parsedInput = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] { input = parsedInput }
+                    blocks[i]["input"] = input
+                    emit(.toolUse(id: blocks[i]["id"] as? String ?? "", name: blocks[i]["name"] as? String ?? "", input: input))
+                }
+            case "message_delta":
+                if let d = json["delta"] as? [String: Any], let s = d["stop_reason"] as? String { stopReason = s }
+            case "error":
+                let e = json["error"] as? [String: Any]
+                blocks.append(["type": "_error", "text": (e?["message"] as? String) ?? "stream error"])
+            default: break
+            }
+        }
+
+        for try await line in bytes.lines {
+            if line.hasPrefix("event:") { eventName = line.dropFirst(6).trimmingCharacters(in: .whitespaces); continue }
+            if line.hasPrefix("data:") { dataLines.append(String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)); continue }
+            if line.isEmpty {
+                if !dataLines.isEmpty {
+                    let payload = dataLines.joined(separator: "\n")
+                    if let d = payload.data(using: .utf8), let json = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] { handle(event: eventName, json: json) }
+                }
+                eventName = ""; dataLines = []
+            }
+        }
+        if let err = blocks.first(where: { ($0["type"] as? String) == "_error" }) { throw ClaudeError.network(err["text"] as? String ?? "stream error") }
+        // Only complete, sendable blocks go back to the API.
+        let content = blocks.filter { b in
+            switch b["type"] as? String ?? "" {
+            case "thinking": return !((b["signature"] as? String ?? "").isEmpty)
+            case "text": return !((b["text"] as? String ?? "").isEmpty)
+            case "tool_use", "redacted_thinking": return true
+            default: return false
+            }
+        }
+        if stopReason == "refusal" { throw ClaudeError.refused("") }
+        emit(.finished(stopReason: stopReason, content: content))
+    }
+}

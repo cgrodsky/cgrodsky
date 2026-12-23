@@ -29,7 +29,9 @@ struct SettingsView: View {
                     Text("The key is kept only in this iPad's Keychain. It is never put in the code or the repo.")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
                     M3TextField(label: "Model", text: $model, placeholder: AppSettings.defaultModel, code: true)
-                    Text("Default: \(AppSettings.defaultModel). Use a Claude 4.6 or newer model ID (claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5…). Chat uses medium effort, Find bugs uses high.")
+                    Text("Default: \(AppSettings.defaultModel). Use a Claude 4.6 or newer model ID (claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5…). The chat header has a quick switch for the common ones. Chat uses medium effort, Find bugs uses high.")
+                        .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                    Text("Claude's notes: \(AppSettings.memoryPath) in the repo is loaded with every chat, so the app's Claude knows the project. Edit that file to change what it remembers.")
                         .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
                 }
                 .m3Card()

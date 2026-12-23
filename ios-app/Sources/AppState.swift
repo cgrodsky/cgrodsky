@@ -7,7 +7,9 @@ final class AppState: ObservableObject {
     let settings: AppSettings
 
     // Navigation
-    @Published var tab = 0                       // 0 Windows 12, 1 Timeline, 2 Settings
+    @Published var tab = 0                       // 0 Windows 12, 1 Timeline, 2 Files, 3 Settings
+    @Published var fileToOpen: FileTarget?       // set by chat steps / bugs: the Files tab opens it
+    @Published var draftPrefill: String?         // text the chat box should start with ("About js/gta.js: ")
 
     // Timeline
     @Published var commits: [Commit] = []
@@ -25,9 +27,11 @@ final class AppState: ObservableObject {
     // Chat
     @Published var chat: [ChatMessage] = []
     @Published var chatBusy = false
-    @Published var contextFiles: [String] = []   // files Claude has been given in this chat
-    private var contextSnippets: [CodeSnippet] = []
-    private var contextSha: String?
+    @Published var pendingAttachments: [Attachment] = []   // files picked for the next question
+    @Published var memory: String?                         // Claude's notes from the repo (MEMORY.md)
+    @Published var memoryNote: String?
+    private var memorySha: String?
+    private var chatTask: Task<Void, Never>?
     private var index: CodeIndex?
 
     // Bugs
@@ -38,6 +42,22 @@ final class AppState: ObservableObject {
     init(settings: AppSettings) {
         self.settings = settings
         bugs = BugStore.load()
+        chat = ChatStore.load()
+    }
+
+    /// Every attachment that was ever sent (for the Files tab) plus the ones waiting to be sent.
+    var allAttachments: [Attachment] {
+        UploadStore.all(referenced: pendingAttachments + chat.flatMap { $0.attachments })
+    }
+
+    func openFile(_ path: String, line: Int? = nil) {
+        fileToOpen = FileTarget(path: path, line: line)
+        tab = 2
+    }
+
+    func askAbout(_ path: String, line: Int? = nil) {
+        draftPrefill = line.map { "About \(path) line \($0): " } ?? "About \(path): "
+        tab = 1
     }
 
     var latest: Commit? { commits.first }
@@ -57,6 +77,7 @@ final class AppState: ObservableObject {
             page = 1
             moreAvailable = list.count >= 40
             if let sel = selected, let fresh = list.first(where: { $0.sha == sel.sha }) { selected = fresh }
+            await loadMemory()
         } catch {
             commitsError = error.localizedDescription
         }
@@ -100,103 +121,281 @@ final class AppState: ObservableObject {
         return idx
     }
 
-    func clearChat() {
-        chat = []
-        contextSnippets = []
-        contextFiles = []
-        contextSha = nil
-        index = nil
+    /// Claude's notes live in the repo (ios-app/MEMORY.md), so they are updated together with the code.
+    func loadMemory() async {
+        guard let latest = latest, memorySha != latest.sha else { return }
+        do {
+            memory = try await settings.github.rawText(sha: latest.sha, path: AppSettings.memoryPath)
+            memorySha = latest.sha
+            memoryNote = nil
+        } catch {
+            memoryNote = "Couldn't load Claude's notes (\(AppSettings.memoryPath)): \(error.localizedDescription)"
+        }
     }
+
+    func clearChat() {
+        stopChat()
+        chat = []
+        index = nil
+        ChatStore.save(chat)
+    }
+
+    func stopChat() {
+        chatTask?.cancel()
+        chatTask = nil
+        if chatBusy, let i = chat.lastIndex(where: { $0.streaming }) {
+            chat[i].streaming = false
+            if chat[i].text.isEmpty && chat[i].steps.isEmpty && chat[i].thinking.isEmpty { chat.remove(at: i) } else { chat[i].text += "\n\n(stopped)" }
+        }
+        chatBusy = false
+        ChatStore.save(chat)
+    }
+
+    func addAttachment(_ a: Attachment) { pendingAttachments.append(a) }
+    func removeAttachment(_ a: Attachment) { pendingAttachments.removeAll { $0.id == a.id } }
 
     /// Returns false when the question was not accepted (busy, no key, no commit yet).
     @discardableResult
     func sendChat(_ raw: String) -> Bool {
         let question = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !chatBusy else { return false }
+        guard !question.isEmpty || !pendingAttachments.isEmpty, !chatBusy else { return false }
         guard settings.hasKey else {
             chat.append(ChatMessage(role: .error, text: ClaudeError.noKey.localizedDescription))
             return false
         }
         guard let commit = current else {
-            chat.append(ChatMessage(role: .error, text: "The commit list hasn't loaded yet, so there is no code to send. Pull the timeline to refresh."))
+            chat.append(ChatMessage(role: .error, text: "The commit list hasn't loaded yet, so there is no code to look at. Pull the timeline to refresh."))
             return false
         }
-        chat.append(ChatMessage(role: .user, text: question))
+        let files = pendingAttachments
+        pendingAttachments = []
+        chat.append(ChatMessage(role: .user, text: question.isEmpty ? "(files attached)" : question, attachments: files))
+        var reply = ChatMessage(role: .assistant, text: "", model: settings.model)
+        reply.streaming = true
+        chat.append(reply)
+        let replyID = reply.id
         chatBusy = true
-        Task {
+        chatTask = Task { [weak self] in
+            guard let self = self else { return }
             do {
-                let reply = try await answer(question: question, commit: commit)
-                chat.append(ChatMessage(role: .assistant, text: reply))
+                try await self.runAgent(replyID: replyID, commit: commit)
+            } catch is CancellationError {
             } catch {
-                chat.append(ChatMessage(role: .error, text: error.localizedDescription))
+                if let i = self.chat.firstIndex(where: { $0.id == replyID }) {
+                    if self.chat[i].text.isEmpty && self.chat[i].steps.isEmpty && self.chat[i].thinking.isEmpty { self.chat.remove(at: i) } else { self.chat[i].streaming = false }
+                }
+                if !Task.isCancelled { self.chat.append(ChatMessage(role: .error, text: error.localizedDescription)) }
             }
-            chatBusy = false
+            if let i = self.chat.firstIndex(where: { $0.id == replyID }) { self.chat[i].streaming = false }
+            self.chatBusy = false
+            self.chatTask = nil
+            ChatStore.save(self.chat)
         }
         return true
     }
 
-    private func answer(question: String, commit: Commit) async throws -> String {
-        let claude = ClaudeAPI(apiKey: settings.apiKey, model: settings.model)
-        let idx = codeIndex(for: commit)
-        if contextSha != commit.sha {
-            // A different version: start the code context over (the chat text stays).
-            contextSnippets = []
-            contextFiles = []
-            contextSha = commit.sha
-        }
-        let files = try await idx.codeFiles()
-        let keywords = ContextBuilder.keywords(in: question)
-
-        // 1. Files whose names match the question, 2. index.html, 3. if that is thin, ask Claude which files to read.
-        var wanted: [String] = ContextBuilder.filenameMatches(files, keywords: keywords).map { $0.path }
-        if files.contains(where: { $0.path == "index.html" }) && !wanted.contains("index.html") { wanted.append("index.html") }
-        if wanted.count < 3 {
-            let picked = (try? await pickFiles(claude: claude, files: files, question: question)) ?? []
-            for p in picked where !wanted.contains(p) && files.contains(where: { $0.path == p }) { wanted.append(p) }
-        }
-        var used = contextSnippets.reduce(0) { $0 + $1.text.count }
-        for path in wanted.prefix(ContextBuilder.maxFiles + 2) where !contextSnippets.contains(where: { $0.path == path }) {
-            guard contextSnippets.count < ContextBuilder.maxFiles + 2 else { break }
-            let room = ContextBuilder.totalLimit - used
-            guard room > 4_000 else { break }
-            if let snip = try? await idx.snippet(for: path, keywords: keywords, limit: min(ContextBuilder.fileLimit, room)) {
-                contextSnippets.append(snip)
-                used += snip.text.count
-            }
-        }
-        contextFiles = contextSnippets.map { $0.path }
-
-        let system = systemBlocks(files: files, commit: commit)
-        let turns: [[String: Any]] = chat.compactMap { m in
-            switch m.role {
-            case .user: return ["role": "user", "content": m.text]
-            case .assistant: return ["role": "assistant", "content": m.text]
-            default: return nil
-            }
-        }
-        var messages = Array(turns.suffix(24))
-        // The conversation must start with a user turn.
-        while let first = messages.first, (first["role"] as? String) != "user" { messages.removeFirst() }
-        // The last entry is the question that was just added to `chat`.
-        if (messages.last?["role"] as? String) != "user" {
-            messages.append(["role": "user", "content": question])
-        }
-        return try await claude.send(system: system, messages: messages, maxTokens: 8_000, effort: "medium")
+    private func update(_ id: UUID, _ change: (inout ChatMessage) -> Void) {
+        guard let i = chat.firstIndex(where: { $0.id == id }) else { return }
+        change(&chat[i])
     }
 
-    /// One block per file, cache breakpoint on the last one: a follow-up question that adds a file
-    /// still finds the earlier files in the prompt cache.
-    private func systemBlocks(files: [TreeEntry], commit: Commit) -> [SystemBlock] {
-        var blocks = [SystemBlock(text: ContextBuilder.instructions(settings: settings, commit: commit)),
-                      SystemBlock(text: "All code files in this version:\n" + ContextBuilder.fileList(files))]
-        for s in contextSnippets {
-            blocks.append(SystemBlock(text: "===== \(s.path)\(s.partial ? " (parts)" : "") =====\n" + s.text))
+    /// The agent loop: stream an answer; when Claude calls tools, run them, send the results back, repeat.
+    private func runAgent(replyID: UUID, commit: Commit) async throws {
+        let claude = ClaudeAPI(apiKey: settings.apiKey, model: settings.model)
+        let idx = codeIndex(for: commit)
+        let files = try await idx.codeFiles()
+        if memory == nil { await loadMemory() }
+        let system = systemBlocks(files: files, commit: commit)
+        var messages = historyMessages(excluding: replyID)
+        let tools = Self.tools
+        var rounds = 0
+        while rounds < 14 {
+            try Task.checkCancellation()
+            var finished: (stop: String, content: [[String: Any]])?
+            var calls: [(id: String, name: String, input: [String: Any])] = []
+            for try await ev in claude.stream(system: system, messages: messages, tools: tools, maxTokens: 16_000, effort: "medium") {
+                try Task.checkCancellation()
+                switch ev {
+                case .thinking(let t): update(replyID) { $0.thinking += t }
+                case .text(let t): update(replyID) { $0.text += t }
+                case .toolUse(let id, let name, let input): calls.append((id, name, input))
+                case .finished(let stop, let content): finished = (stop, content)
+                }
+            }
+            guard let fin = finished else { throw ClaudeError.badOutput }
+            if fin.stop == "tool_use", !calls.isEmpty {
+                messages.append(["role": "assistant", "content": fin.content])
+                var results: [[String: Any]] = []
+                for c in calls {
+                    try Task.checkCancellation()
+                    var step = Self.step(for: c.name, input: c.input)
+                    update(replyID) { $0.steps.append(step) }
+                    let out = await runTool(name: c.name, input: c.input, idx: idx, files: files)
+                    step.done = true
+                    update(replyID) { m in if let j = m.steps.firstIndex(where: { $0.id == step.id }) { m.steps[j].done = true } }
+                    results.append(["type": "tool_result", "tool_use_id": c.id, "content": out])
+                }
+                messages.append(["role": "user", "content": results])
+                // Text written before a tool call stays; the final answer continues under it.
+                update(replyID) { if !$0.text.isEmpty && !$0.text.hasSuffix("\n\n") { $0.text += "\n\n" } }
+                rounds += 1
+                continue
+            }
+            if fin.stop == "max_tokens" { update(replyID) { $0.text += "\n\n(The answer was cut off because it got too long.)" } }
+            break
         }
-        blocks[blocks.count - 1].cached = true
+        update(replyID) { if $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { $0.text = "(Claude finished without writing an answer. Try asking again.)" } }
+    }
+
+    /// Instructions, Claude's notes and the file list. The notes and the file list get cache breakpoints.
+    private func systemBlocks(files: [TreeEntry], commit: Commit) -> [SystemBlock] {
+        var blocks = [SystemBlock(text: ContextBuilder.instructions(settings: settings, commit: commit))]
+        if let m = memory, !m.isEmpty {
+            blocks.append(SystemBlock(text: "===== Your notes from earlier sessions (MEMORY.md) =====\n" + m, cached: true))
+        }
+        blocks.append(SystemBlock(text: "Code files in this version (use the tools to read them; paths are relative to the Windows 12 folder):\n" + ContextBuilder.fileList(files), cached: true))
         return blocks
     }
 
-    /// Asks Claude (briefly) which files are worth reading for a question.
+    /// Earlier turns as API messages. Attachments are re-sent for the last few user turns only.
+    private func historyMessages(excluding replyID: UUID) -> [[String: Any]] {
+        let turns = chat.filter { ($0.role == .user || $0.role == .assistant) && $0.id != replyID }
+        let recent = Array(turns.suffix(30))
+        let userIdx = recent.indices.filter { recent[$0].role == .user }
+        let withFiles = Set(userIdx.suffix(4))
+        var out: [[String: Any]] = []
+        for (i, m) in recent.enumerated() {
+            if m.role == .assistant {
+                let t = m.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty { out.append(["role": "assistant", "content": t]) }
+                continue
+            }
+            var content: [[String: Any]] = []
+            if withFiles.contains(i) {
+                for a in m.attachments { content.append(contentsOf: UploadStore.blocks(for: a)) }
+            } else if !m.attachments.isEmpty {
+                content.append(["type": "text", "text": "(files attached earlier: " + m.attachments.map { $0.name }.joined(separator: ", ") + ")"])
+            }
+            content.append(["type": "text", "text": m.text])
+            out.append(["role": "user", "content": content])
+        }
+        while let first = out.first, (first["role"] as? String) != "user" { out.removeFirst() }
+        // Two turns of the same role in a row are merged (an assistant turn that was stopped, for example).
+        var merged: [[String: Any]] = []
+        for m in out {
+            if let last = merged.last, (last["role"] as? String) == (m["role"] as? String) {
+                let lc = last["content"], mc = m["content"]
+                var blocks: [[String: Any]] = []
+                for c in [lc, mc] {
+                    if let s = c as? String { blocks.append(["type": "text", "text": s]) }
+                    else if let b = c as? [[String: Any]] { blocks.append(contentsOf: b) }
+                }
+                merged[merged.count - 1]["content"] = blocks
+            } else {
+                merged.append(m)
+            }
+        }
+        return merged
+    }
+
+    // MARK: - Tools Claude can use
+
+    static let tools: [ClaudeTool] = [
+        ClaudeTool(name: "read_file", description: "Read part of a file from the Windows 12 repo at the version being shown. Lines come back numbered. Read at most 300 lines per call; call again with other line numbers to see more.",
+                   input: ["type": "object", "properties": ["path": ["type": "string", "description": "File path exactly as in the file list"], "start_line": ["type": "integer", "description": "First line (1-based), default 1"], "end_line": ["type": "integer", "description": "Last line, default start_line + 199"]], "required": ["path"]]),
+        ClaudeTool(name: "search_code", description: "Search all code files (html/js/css) of the shown version for a word or phrase (case-insensitive). Returns up to 60 matching lines as path:line: text.",
+                   input: ["type": "object", "properties": ["query": ["type": "string"], "path": ["type": "string", "description": "Only search this file (optional)"]], "required": ["query"]]),
+        ClaudeTool(name: "list_files", description: "List files in the repo at the shown version, including assets, with sizes. Optional folder prefix to narrow it down.",
+                   input: ["type": "object", "properties": ["folder": ["type": "string", "description": "Only list paths under this folder (optional)"]], "required": []]),
+        ClaudeTool(name: "recent_commits", description: "The newest commits (versions) in the timeline: short sha, date and message.",
+                   input: ["type": "object", "properties": ["count": ["type": "integer", "description": "How many, default 15, max 40"]], "required": []]),
+        ClaudeTool(name: "commit_changes", description: "What one commit changed: the list of files and the diff (trimmed).",
+                   input: ["type": "object", "properties": ["sha": ["type": "string", "description": "Full or short sha from recent_commits"]], "required": ["sha"]]),
+    ]
+
+    static func step(for name: String, input: [String: Any]) -> ChatStep {
+        switch name {
+        case "read_file":
+            let path = input["path"] as? String ?? "?"
+            let a = (input["start_line"] as? Int) ?? 1, b = (input["end_line"] as? Int) ?? (a + 199)
+            return ChatStep(icon: "doc.text", title: "Reading \(path) lines \(a) to \(b)", path: path, line: a)
+        case "search_code":
+            return ChatStep(icon: "magnifyingglass", title: "Searching for \u{201C}\(input["query"] as? String ?? "")\u{201D}" + ((input["path"] as? String).map { " in \($0)" } ?? ""), path: input["path"] as? String)
+        case "list_files": return ChatStep(icon: "folder", title: "Listing files" + ((input["folder"] as? String).map { " in \($0)" } ?? ""))
+        case "recent_commits": return ChatStep(icon: "clock.arrow.circlepath", title: "Looking at recent versions")
+        case "commit_changes": return ChatStep(icon: "plus.forwardslash.minus", title: "Reading the changes in \(String((input["sha"] as? String ?? "").prefix(7)))")
+        default: return ChatStep(icon: "wrench", title: name)
+        }
+    }
+
+    private func runTool(name: String, input: [String: Any], idx: CodeIndex, files: [TreeEntry]) async -> String {
+        do {
+            switch name {
+            case "read_file":
+                guard let path = input["path"] as? String else { return "Error: path is required." }
+                let text = try await idx.text(of: path)
+                let lines = text.components(separatedBy: "\n")
+                let a = max(1, (input["start_line"] as? Int) ?? 1)
+                var b = min(lines.count, (input["end_line"] as? Int) ?? (a + 199))
+                if b - a >= 300 { b = a + 299 }
+                guard a <= lines.count else { return "The file has only \(lines.count) lines." }
+                var out = "\(path): lines \(a)-\(b) of \(lines.count)\n" + CodeIndex.numbered(Array(lines[(a - 1)..<b]), from: a - 1)
+                if out.count > 60_000 { out = String(out.prefix(60_000)) + "\n…(cut: ask for fewer lines)" }
+                return out
+            case "search_code":
+                guard let q = input["query"] as? String, !q.isEmpty else { return "Error: query is required." }
+                let only = input["path"] as? String
+                let needle = q.lowercased()
+                var hits: [String] = []
+                var searched = 0
+                for f in files where only == nil || f.path == only {
+                    guard let text = try? await idx.text(of: f.path) else { continue }
+                    searched += 1
+                    for (i, line) in text.components(separatedBy: "\n").enumerated() where line.lowercased().contains(needle) {
+                        let t = line.trimmingCharacters(in: .whitespaces)
+                        hits.append("\(f.path):\(i + 1): " + (t.count > 160 ? String(t.prefix(160)) + "…" : t))
+                        if hits.count >= 60 { break }
+                    }
+                    if hits.count >= 60 { break }
+                }
+                if hits.isEmpty { return "No matches for \"\(q)\" in \(searched) files." }
+                return "\(hits.count) match\(hits.count == 1 ? "" : "es")\(hits.count >= 60 ? " (first 60)" : ""):\n" + hits.joined(separator: "\n")
+            case "list_files":
+                let all = try await settings.github.tree(sha: idx.sha)
+                let folder = settings.cleanFolder
+                let prefix = folder.isEmpty ? "" : folder + "/"
+                let sub = (input["folder"] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+                var rows: [String] = []
+                for e in all where e.path.hasPrefix(prefix) {
+                    let rel = String(e.path.dropFirst(prefix.count))
+                    if !sub.isEmpty && !rel.hasPrefix(sub + "/") && rel != sub { continue }
+                    rows.append("\(rel) (\(Fmt.bytes(e.size ?? 0)))")
+                }
+                let shown = rows.prefix(400)
+                return "\(rows.count) files\(rows.count > 400 ? ", first 400 shown; pass a folder to narrow it" : ""):\n" + shown.joined(separator: "\n")
+            case "recent_commits":
+                let n = min(40, max(1, (input["count"] as? Int) ?? 15))
+                return commits.prefix(n).map { "\($0.shortSha)  \(Fmt.absolute.string(from: $0.date))  \($0.title)" }.joined(separator: "\n")
+            case "commit_changes":
+                guard let short = input["sha"] as? String else { return "Error: sha is required." }
+                let sha = commits.first { $0.sha.hasPrefix(short) }?.sha ?? short
+                let d = try await settings.github.commitDetail(sha: sha)
+                var out = "Commit \(String(sha.prefix(7)))\n"
+                var used = 0
+                for f in d.files ?? [] {
+                    out += "\n--- \(f.filename) (\(f.status))\n"
+                    if let p = f.patch, used < 40_000 { let chunk = String(p.prefix(12_000)); out += chunk + (p.count > 12_000 ? "\n…(diff trimmed)\n" : "\n"); used += chunk.count }
+                }
+                return out
+            default:
+                return "Error: unknown tool \(name)."
+            }
+        } catch {
+            return "Error: \(error.localizedDescription)"
+        }
+    }
+
+    /// Asks Claude (briefly) which files are worth reading for a question (used by Find bugs).
     private func pickFiles(claude: ClaudeAPI, files: [TreeEntry], question: String) async throws -> [String] {
         let schema: [String: Any] = [
             "type": "object",
@@ -344,6 +543,11 @@ final class AppState: ObservableObject {
         }
         return out
     }
+}
+
+struct FileTarget: Equatable {
+    let path: String
+    let line: Int?
 }
 
 /// Bugs are saved as JSON in the app's Documents folder.

@@ -6,6 +6,7 @@ struct RootView: View {
     private let items = [
         NavItem(label: "Windows 12", icon: "desktopcomputer", activeIcon: "desktopcomputer"),
         NavItem(label: "Timeline", icon: "clock.arrow.circlepath", activeIcon: "clock.arrow.circlepath"),
+        NavItem(label: "Files", icon: "folder", activeIcon: "folder.fill"),
         NavItem(label: "Settings", icon: "gearshape", activeIcon: "gearshape.fill"),
     ]
 
@@ -20,6 +21,9 @@ struct RootView: View {
                     TimelineTab()
                         .transition(.opacity)
                 } else if state.tab == 2 {
+                    FilesTab()
+                        .transition(.opacity)
+                } else if state.tab == 3 {
                     SettingsView()
                         .transition(.opacity)
                 }

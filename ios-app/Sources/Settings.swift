@@ -9,6 +9,7 @@ final class AppSettings: ObservableObject {
     static let defaultBranch = "claude/windows-12-setup-experience-FsKgd"
     static let defaultFolder = ""           // Windows 12 lives at the root of the repo
     static let defaultModel = "claude-opus-5-6"
+    static let memoryPath = "ios-app/MEMORY.md"   // Claude's notes, loaded with every chat
 
     @Published var owner: String { didSet { store("owner", owner) } }
     @Published var repo: String { didSet { store("repo", repo) } }
