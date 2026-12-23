@@ -27,6 +27,42 @@
   const SID = "S-1-5-21-3623811015-3361044348-30300820-1001";
   const ERR_WRITE = (n) => "Cannot edit " + (n || "(Default)") + ": Error writing the value's new contents.";
 
+  // ---------------- live bindings (js/reglive-*.js) ----------------
+  // Other files wire a value to real behaviour with Registry.bind(path, name, binding):
+  //   type  the value's type ("REG_DWORD", "REG_SZ", ...)
+  //   def   default data. With def the value is listed in its key from the start; without it the value
+  //         only exists once someone creates it (policies such as NoDesktop).
+  //   get   optional: read the data from the real setting, so the two never disagree
+  //   set   (data, info) apply it. Return a string to refuse the edit with that message. data is null when
+  //         the value was deleted and has no def. info = { type, boot, deleted }.
+  //   del   optional: the value was deleted (otherwise set(def or null) is called)
+  //   boot  false = do not apply the stored data again at startup (use it when set() saves a real setting itself)
+  // The keys on the way to a bound value exist even when the tree above does not list them.
+  const LIVE = {}, LIVE_AT = {}, LIVE_KEYS = {};
+  const SID_RE = /^HKEY_USERS\\S-1-5-21-[0-9-]+-1001(?=\\|$)/i;
+  const canon = (path) => normPath(path).replace(SID_RE, "HKEY_CURRENT_USER");
+  const liveId = (path, name) => lc(canon(path)) + "\\" + lc(name);
+  const liveOf = (path, name) => LIVE[liveId(path, name)] || null;
+  function bind(path, name, b) {
+    const full = canon(path), e = Object.assign({ path: full, name: String(name) }, b);
+    LIVE[liveId(full, name)] = e;
+    (LIVE_AT[lc(full)] = LIVE_AT[lc(full)] || []).push(e);
+    const segs = full.split("\\");
+    for (let i = 2; i <= segs.length; i++) { const par = lc(segs.slice(0, i - 1).join("\\")); (LIVE_KEYS[par] = LIVE_KEYS[par] || {})[lc(segs[i - 1])] = segs[i - 1]; }
+    return e;
+  }
+  // The id a value's saved data is filed under. Bound values under HKEY_USERS\<this user> share HKEY_CURRENT_USER's.
+  const valId = (path, name) => (liveOf(path, name) ? liveId(path, name) : lc(path) + "\\" + lc(name));
+  function liveSet(b, data, info) { try { return (b.set && b.set(data, info || {})) || null; } catch (e) { return "Cannot apply " + (b.name || "(Default)") + ": " + (e && e.message ? e.message : e); } }
+  function liveGone(b) { try { if (b.del) return b.del() || null; return liveSet(b, b.def !== undefined ? b.def : null, { type: b.type, deleted: true }); } catch (e) { return null; } }
+  // At startup: put back every saved value that is bound and keeps its state only in the registry.
+  function bootLive() {
+    const st = store();
+    const run = (id, type, data) => { const b = LIVE[id]; if (b && b.set && b.boot !== false) liveSet(b, data, { type, boot: true }); };
+    Object.keys(st.over).forEach((id) => run(id, st.over[id].type, st.over[id].data));
+    Object.keys(st.keys).forEach((k) => { const vals = st.keys[k].values || {}; Object.keys(vals).forEach((n) => run(lc(canon(st.keys[k].path)) + "\\" + n, vals[n].type, vals[n].data)); });
+  }
+
   // ---------------- value constructors ----------------
   // static value (editable; edits persist as overrides)
   const sz = (name, data) => ({ name, type: "REG_SZ", data });
@@ -303,6 +339,8 @@
     const out = node.user ? [] : call(node.kids).slice();
     const lp = lc(path) + "\\";
     const st = store();
+    const virt = LIVE_KEYS[lc(canon(path))];
+    if (virt) Object.keys(virt).forEach((k) => { if (!out.some((n) => lc(n.name) === k)) out.push({ name: virt[k], kids: [], vals: [], virtual: true }); });
     Object.keys(st.keys).forEach((k) => {
       const e = st.keys[k]; if (!e.created) return;
       if (k.startsWith(lp) && k.slice(lp.length).indexOf("\\") < 0 && !out.some((n) => lc(n.name) === k.slice(lp.length))) out.push({ name: e.path.split("\\").pop(), user: true, kids: [], vals: [] });
@@ -330,16 +368,27 @@
   function valuesOf(node, path) {
     const lp = lc(path), st = store(), out = [];
     if (!node.user) call(node.vals).forEach((v) => {
-      const id = lp + "\\" + lc(v.name);
+      const b = v.mapped ? null : liveOf(path, v.name);
+      const id = b ? liveId(path, v.name) : lp + "\\" + lc(v.name);
       if (st.delv[id] && !v.mapped) return;
       let data, type = v.type;
       if (v.mapped) { try { data = v.get(); } catch (_) { data = ""; } }
       else if (st.over[id]) { data = st.over[id].data; type = st.over[id].type; }
       else data = v.data;
-      out.push({ name: v.name, type, data, def: v, kind: v.mapped ? (v.ro ? "ro" : "mapped") : "static" });
+      if (b && b.get) { try { const d = b.get(); if (d != null) { data = d; type = b.type || v.type; } } catch (_) {} }
+      out.push({ name: v.name, type, data, def: v, kind: v.mapped ? (v.ro ? "ro" : "mapped") : "static", live: !!b });
+    });
+    // bound values with a default that the tree does not list
+    if (!node.user || node.virtual) (LIVE_AT[lc(canon(path))] || []).forEach((b) => {
+      if (b.def === undefined || out.some((o) => lc(o.name) === lc(b.name))) return;
+      const id = liveId(path, b.name); if (st.delv[id]) return;
+      let data = b.def, type = b.type || "REG_SZ";
+      if (st.over[id]) { data = st.over[id].data; type = st.over[id].type; }
+      if (b.get) { try { const d = b.get(); if (d != null) { data = d; type = b.type || type; } } catch (_) {} }
+      out.push({ name: b.name, type, data, def: { name: b.name, type: b.type || "REG_SZ", data: b.def }, kind: "static", live: true });
     });
     const uk = st.keys[lp];
-    if (uk && uk.values) Object.keys(uk.values).forEach((k) => { const v = uk.values[k]; if (!out.some((o) => lc(o.name) === k)) out.push({ name: v.name, type: v.type, data: v.data, kind: "user" }); });
+    if (uk && uk.values) Object.keys(uk.values).forEach((k) => { const v = uk.values[k]; if (!out.some((o) => lc(o.name) === k)) out.push({ name: v.name, type: v.type, data: v.data, kind: "user", live: !!liveOf(path, v.name) }); });
     if (!out.some((o) => o.name === "")) out.push({ name: "", type: "REG_SZ", data: null, kind: "default" });
     return out.sort((a, b) => (a.name === "" ? -1 : b.name === "" ? 1 : a.name.localeCompare(b.name, undefined, { sensitivity: "base" })));
   }
@@ -355,7 +404,14 @@
       log("Application", "Information", "Registry Editor", 2, "Value " + path + "\\" + (name || "(Default)") + " was set to " + fmtData(type, data) + " and applied to this PC.");
       return null;
     }
-    if (v && v.kind === "static") { store().over[lc(path) + "\\" + lc(name)] = { type, data }; delete store().delv[lc(path) + "\\" + lc(name)]; State.save(); return null; }
+    const b = liveOf(path, name);
+    if (b) {
+      const r = liveSet(b, data, { type }); if (r) return r;
+      log("Application", "Information", "Registry Editor", 2, "Value " + path + "\\" + (name || "(Default)") + " was set to " + fmtData(type, data) + " and applied to this PC.");
+    }
+    // A built-in value that was deleted and is made again comes back as itself, not as a separate created value.
+    const sid = valId(path, name);
+    if ((v && v.kind === "static") || (!v && (store().delv[sid] || (b && b.def !== undefined)))) { store().over[sid] = { type, data }; delete store().delv[sid]; State.save(); return null; }
     if (!v && node.onNewValue) { const handled = node.onNewValue(name, type, data); if (handled) return null; }
     const k = ukey(path, true); k.values[lc(name)] = { name, type, data }; State.save(); return null;
   }
@@ -363,8 +419,9 @@
     const node = nodeAt(path); if (!node) return "Cannot find the key.";
     const v = valuesOf(node, path).find((x) => lc(x.name) === lc(name)); if (!v) return null;
     if (v.kind === "default") return null;
-    if (v.kind === "user") { const k = ukey(path); delete k.values[lc(name)]; State.save(); return null; }
-    if (v.kind === "static") { if (/^HKEY_LOCAL_MACHINE\\HARDWARE/i.test(path)) return "Unable to delete all specified values."; store().delv[lc(path) + "\\" + lc(name)] = true; delete store().over[lc(path) + "\\" + lc(name)]; State.save(); return null; }
+    const b = liveOf(path, name);
+    if (v.kind === "user") { const k = ukey(path); delete k.values[lc(name)]; State.save(); if (b) liveGone(b); return null; }
+    if (v.kind === "static") { if (/^HKEY_LOCAL_MACHINE\\HARDWARE/i.test(path)) return "Unable to delete all specified values."; const id = valId(path, name); store().delv[id] = true; delete store().over[id]; State.save(); if (b) liveGone(b); return null; }
     if (v.def.del) { const r = v.def.del(); return r || null; }
     return "Unable to delete all specified values.";
   }
@@ -380,7 +437,8 @@
   function deleteKey(path) {
     const node = nodeAt(path); if (!node) return null;
     if (path.indexOf("\\") < 0) return "Cannot delete " + path + ": Error while deleting key.";
-    if (node.user) { const lp = lc(path); const st = store(); Object.keys(st.keys).forEach((k) => { if (k === lp || k.startsWith(lp + "\\")) delete st.keys[k]; }); State.save(); return null; }
+    if (node.virtual) return "Cannot delete " + node.name + ": Error while deleting key.";
+    if (node.user) { const lp = lc(path); const st = store(); Object.keys(st.keys).forEach((k) => { if (k === lp || k.startsWith(lp + "\\")) { const e = st.keys[k]; delete st.keys[k]; Object.keys(e.values || {}).forEach((n) => { const b = liveOf(e.path, e.values[n].name); if (b) liveGone(b); }); } }); State.save(); return null; }
     if (node.onDelete) return node.onDelete() || null;
     return "Cannot delete " + node.name + ": Error while deleting key.";
   }
@@ -395,7 +453,9 @@
     const node = nodeAt(path); const vals = valuesOf(node, path); const v = vals.find((x) => lc(x.name) === lc(old));
     if (!v || (v.kind !== "user")) return "Cannot rename " + (old || "(Default)") + ": Error while renaming value.";
     if (vals.some((x) => lc(x.name) === lc(nn))) return "The Registry Editor cannot rename " + old + ". The specified value name already exists.";
-    const k = ukey(path); delete k.values[lc(old)]; k.values[lc(nn)] = { name: nn, type: v.type, data: v.data }; State.save(); return null;
+    const k = ukey(path); delete k.values[lc(old)]; k.values[lc(nn)] = { name: nn, type: v.type, data: v.data }; State.save();
+    const was = liveOf(path, old), now = liveOf(path, nn); if (was) liveGone(was); if (now) liveSet(now, v.data, { type: v.type });
+    return null;
   }
 
   // ---------------- formatting ----------------
@@ -545,7 +605,7 @@
       if (!cur) { tb.innerHTML = ""; return; }
       const node = nodeAt(cur); if (!node) { tb.innerHTML = ""; return; }
       const vals = valuesOf(node, cur);
-      tb.innerHTML = vals.map((v) => `<tr data-n="${esc(v.name)}" class="${selVal === v.name ? "sel" : ""} ${found && found.p === cur && found.v === v.name ? "st-found" : ""}" tabindex="-1"><td>${TYPE_IC(v.type)}${v.name === "" ? "(Default)" : esc(v.name)}${v.kind === "mapped" ? '<span class="st-real" title="Linked to a real setting on this PC — editing it changes the desktop">live</span>' : v.kind === "ro" ? '<span class="st-real st-real-ro" title="Read from this device">real</span>' : ""}</td><td>${v.type}</td><td>${esc(fmtData(v.type, v.data))}</td></tr>`).join("");
+      tb.innerHTML = vals.map((v) => `<tr data-n="${esc(v.name)}" class="${selVal === v.name ? "sel" : ""} ${found && found.p === cur && found.v === v.name ? "st-found" : ""}" tabindex="-1"><td>${TYPE_IC(v.type)}${v.name === "" ? "(Default)" : esc(v.name)}${v.kind === "mapped" || v.live ? '<span class="st-real" title="Linked to a real setting on this PC — editing it changes the desktop">live</span>' : v.kind === "ro" ? '<span class="st-real st-real-ro" title="Read from this device">real</span>' : ""}</td><td>${v.type}</td><td>${esc(fmtData(v.type, v.data))}</td></tr>`).join("");
       tb.querySelectorAll("tr").forEach((tr) => {
         const n = tr.dataset.n;
         tr.onclick = () => { selVal = n; tb.querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel")); tr.classList.add("sel"); paintStatus(); };
@@ -565,7 +625,7 @@
       if (!cur || selVal == null) return;
       const node = nodeAt(cur); const v = valuesOf(node, cur).find((x) => x.name === selVal); if (!v) return;
       const nameShown = v.name === "" ? "(Default)" : v.name;
-      const live = v.kind === "mapped" ? `<div class="st-live">${svgI("info", 14)} This value is linked to a real setting — OK applies it to the desktop.</div>` : v.kind === "ro" ? `<div class="st-live">${svgI("info", 14)} Read from your device (read-only).</div>` : "";
+      const live = v.kind === "mapped" || v.live ? `<div class="st-live">${svgI("info", 14)} This value is linked to a real setting — OK applies it to the desktop.</div>` : v.kind === "ro" ? `<div class="st-live">${svgI("info", 14)} Read from your device (read-only).</div>` : "";
       let type = binary ? "REG_BINARY" : v.type;
       if (type === "REG_DWORD" || type === "REG_QWORD") {
         const is64 = type === "REG_QWORD";
@@ -752,5 +812,19 @@
     T.elevate({ name: "Registry Editor", publisher: "Microsoft Windows", iconKey: "regedit" }, () => { elevatedThisSession = true; openRegedit(); });
   };
   AppRegistry.regedt32 = AppRegistry.regedit;
-  window.Registry = { nodeAt, valuesOf, setValue, deleteValue, createKey, deleteKey, exportText, importText, normPath, fmtData };
+  window.Registry = { nodeAt, valuesOf, setValue, deleteValue, createKey, deleteKey, exportText, importText, normPath, fmtData, bind, bootLive,
+    // The data of a value as the editor shows it, or undefined when it does not exist.
+    read: (path, name) => { const n = nodeAt(path); if (!n) return undefined; const v = valuesOf(n, n.path).find((x) => lc(x.name) === lc(name || "")); return v && v.kind !== "default" ? v.data : undefined; },
+    isLive: (path, name) => !!liveOf(path, name) };
+  // Saved registry tweaks are put back each time the desktop is built.
+  (function () {
+    let wrapped = false;
+    function wrap() {
+      if (wrapped || !window.WM || typeof WM.buildDesktop !== "function") return;
+      wrapped = true;
+      const orig = WM.buildDesktop;
+      WM.buildDesktop = function () { const r = orig.apply(this, arguments); setTimeout(() => { try { bootLive(); } catch (_) {} }, 0); return r; };
+    }
+    wrap(); window.addEventListener("DOMContentLoaded", wrap);
+  })();
 })();

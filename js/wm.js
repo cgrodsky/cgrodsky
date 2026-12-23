@@ -218,6 +218,9 @@
     { id: "canva", name: "Canva" },
   ];
 
+  // Names the Registry Editor can change (js/reglive-system.js): the Recycle Bin's name (CLSID) and app names (Uninstall\<app>\DisplayName).
+  const regBinName = () => { try { return (window.RegLiveSystem && RegLiveSystem.shellName("bin")) || "Recycle Bin"; } catch (_) { return "Recycle Bin"; } };
+  const regAppName = (id, name) => { try { return (window.RegLiveSystem && RegLiveSystem.appName(id, name)) || name; } catch (_) { return name; } };
   function xpOn() { return !!(S().desktop && S().desktop.xpTheme); }
   function hiddenIcons() { return (S().desktop && S().desktop.hiddenIcons) || []; }
   function binItems() { if (!S().desktop.bin) S().desktop.bin = []; return S().desktop.bin; }
@@ -243,11 +246,11 @@
   }
 
   AppRegistry.recyclebin = function () {
-    const { body } = createWindow({ title: "Recycle Bin", icon: Icon.mini("recyclebin", "Recycle Bin"), width: 520, height: 420, appId: "recyclebin" });
+    const { body } = createWindow({ title: regBinName(), icon: Icon.mini("recyclebin", "Recycle Bin"), width: 520, height: 420, appId: "recyclebin" });
     function render() {
       const items = binItems();
       body.innerHTML = `<div class="rbin">
-        <div class="rbin-bar"><b>Recycle Bin</b><span class="grow"></span><button class="pill-btn" id="empty" ${items.length ? "" : "disabled"}>Empty Recycle Bin</button></div>
+        <div class="rbin-bar"><b>${escAttr(regBinName())}</b><span class="grow"></span><button class="pill-btn" id="empty" ${items.length ? "" : "disabled"}>Empty Recycle Bin</button></div>
         <div class="rbin-list"></div>
       </div>`;
       const list = body.querySelector(".rbin-list");
@@ -546,7 +549,7 @@
     const seen = new Set();
     const hidden = hiddenIcons();
     const inGroup = groupedIds();
-    const items = DEFAULT_SHORTCUTS.slice();
+    const items = DEFAULT_SHORTCUTS.map((s) => ({ id: s.id, name: regAppName(s.id, s.name) }));
     S().installedApps.forEach((id) => {
       if (DEFAULT_SHORTCUTS.some((s) => s.id === id)) return;
       const app = Catalog.storeApps.find((a) => a.id === id);
@@ -559,7 +562,7 @@
     // Recycle Bin is always first and is the drop target. Show the empty-bin art
     // when nothing's in it, the full bin (paper poking out) when it holds items.
     const binKey = binItems().length ? "recyclebin" : "recyclebin_empty";
-    const bin = el(`<div class="dicon dbin" data-bin="1"><div class="glyph">${Icon.big(binKey, "Recycle Bin")}</div><div class="label">Recycle Bin</div></div>`);
+    const bin = el(`<div class="dicon dbin" data-bin="1"><div class="glyph">${Icon.big(binKey, "Recycle Bin")}</div><div class="label">${escAttr(regBinName())}</div></div>`);
     bin.onclick = (e) => { e.stopPropagation(); if (bin.classList.contains("selected")) { open("recyclebin"); return; } clearDeskSel(); bin.classList.add("selected"); };
     iconWrap.appendChild(bin);
 
@@ -1900,7 +1903,7 @@
     const body = searchPanel.querySelector(".sp-body");
     body.innerHTML = "";
     const query = (q || "").trim();
-    if (spMode === "images") {
+    if (spMode === "images" && !document.body.classList.contains("rl-no-web")) {
       if (!query) { body.appendChild(el(`<div class="sp-empty">Type something to search for pictures — like “cats”, “mountains” or “space”.</div>`)); return; }
       body.appendChild(el(`<div class="sp-head">Images</div>`));
       imageGrid(body, query, 30, false);
@@ -1908,7 +1911,8 @@
     }
     const apps = allInstalledApps();
     const matches = query ? apps.filter((a) => a.name.toLowerCase().includes(query.toLowerCase())) : apps.slice(0, 8);
-    const know = query ? knowledgeFor(query) : null;
+    const noWeb = document.body.classList.contains("rl-no-web");   // BingSearchEnabled = 0 in the registry (js/reglive-explorer.js)
+    const know = query && !noWeb ? knowledgeFor(query) : null;
     if (know) {
       body.appendChild(el(`<div class="sp-head">Top result</div>`));
       const card = el(`<div class="sp-know"><img class="sp-know-img" src="${know.img}?v=1" alt=""><div class="sp-know-tx"><div class="sp-know-name">${know.name}</div><div class="sp-know-desc">${know.desc}</div></div></div>`);
@@ -1930,7 +1934,7 @@
       body.appendChild(el(`<div class="sp-head">Apps</div>`));
       body.appendChild(el(`<div class="sp-empty">No apps found for “${query.replace(/</g, "&lt;")}”</div>`));
     }
-    if (spMode === "apps") return;
+    if (spMode === "apps" || noWeb) return;
     if (query && query.length > 1) {
       body.appendChild(el(`<div class="sp-head">Images</div>`));
       const sec = el(`<div class="sp-img-sec"></div>`); body.appendChild(sec);
@@ -2056,7 +2060,7 @@
       if (!shown.length && !files.length) left.appendChild(el(`<div class="sm12-letter">No apps found</div>`));
       const web = el(`<button class="sm12-app"><span class="sm12-app-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span><span>Search the web for “${escq(filter.trim())}”</span></button>`);
       web.onclick = () => { startMenu.classList.remove("open"); if (window.Browser) window.Browser.openTo("https://www.bing.com/search?q=" + encodeURIComponent(filter.trim())); };
-      left.appendChild(web);
+      if (!document.body.classList.contains("rl-no-web")) left.appendChild(web);   // BingSearchEnabled = 0: no web row
     }
     // ---- right top: folders ----
     const folders = startMenu.querySelector(".sm12-folders");
@@ -2148,6 +2152,7 @@
   // ---------------- App opening dispatch ----------------
   function recordRecent(id) {
     if (!id) return;
+    if (window.RegPolicies && RegPolicies.noRecent && RegPolicies.noRecent()) return;   // NoRecentDocsHistory = 1 in the registry (js/reglive-policies.js)
     if (!S().appData) S().appData = {};
     const r = S().appData.recentApps || (S().appData.recentApps = []);
     const i = r.indexOf(id); if (i >= 0) r.splice(i, 1);
@@ -2156,6 +2161,8 @@
     if (startMenu && startMenu.classList.contains("open")) renderStartApps(startMenu.querySelector(".search").value);
   }
   function open(appId) {
+    // Registry policies (js/reglive-policies.js) can refuse an app before it starts: the DisallowRun list.
+    try { if (window.RegPolicies && RegPolicies.beforeOpen && RegPolicies.beforeOpen(appId) === false) return; } catch (_) {}
     recordRecent(appId);
     if (appId === "store__") { AppRegistry.store(); return; }
     if (appId === "recyclebin") { AppRegistry.recyclebin(); return; }

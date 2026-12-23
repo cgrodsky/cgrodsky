@@ -215,7 +215,7 @@
 
   // ---- apps & processes (the real window manager) ----
   const APP_ALIAS = { notepad: "notepad", calc: "calculator", calculator: "calculator", mspaint: "paint", paint: "paint", explorer: "fileexplorer", control: "settings", "ms-settings:": "settings", settings: "settings", msedge: "edge", edge: "edge", chrome: "chrome", browser: "browser", winword: "word", word: "word", excel: "excel", powerpnt: "powerpoint", powerpoint: "powerpoint", outlook: "outlook", taskmgr: "taskmanager", cmd: "terminal", wt: "terminal", terminal: "terminal", code: "vscode", vscode: "vscode", snippingtool: "snip", camera: "camera", photos: "photos", store: "store__", copilot: "copilot", clock: "clock", solitaire: "solitaire", minecraft: "minecraft", xbox: "xbox", defender: "security", mail: "mail", maps: "maps", weather: "weather", spotify: "spotify" };
-  function findApp(name) {
+  function findApp(name, viaAppPath) {
     const n = lc(name).replace(/\.exe$/, "");
     if (!n) return null;
     const id = APP_ALIAS[n] || n;
@@ -224,7 +224,10 @@
     if (AR[id] && typeof AR[id] === "function") return id;
     const cat = (window.Catalog && window.Catalog.storeApps) || [];
     const hit = cat.find((a) => lc(a.id) === id || lc(a.builtin) === id || lc(a.name).replace(/\s+/g, "") === id.replace(/\s+/g, ""));
-    return hit ? hit.id : null;
+    if (hit || viaAppPath === true) return hit ? hit.id : null;
+    // App Paths in the registry (js/reglive-shell.js): name.exe starts the program its (Default) path names
+    try { const t = window.RegShell && RegShell.appPathTarget && RegShell.appPathTarget(n); if (t) return findApp(t, true); } catch (_) {}
+    return null;
   }
   function launchApp(id) { try { window.WM.open(id); return true; } catch (e) { return false; } }
   const PIDS = new WeakMap(); let pidNext = 4200 + Math.floor(Math.random() * 400) * 4;
@@ -364,6 +367,8 @@
     function winEnv() {
       const u = userName(), home = winPath(HOME());
       const base = { ALLUSERSPROFILE: "C:\\ProgramData", APPDATA: home + "\\AppData\\Roaming", COMMONPROGRAMFILES: "C:\\Program Files\\Common Files", COMPUTERNAME: HOSTNAME, COMSPEC: "C:\\Windows\\system32\\cmd.exe", HOMEDRIVE: "C:", HOMEPATH: "\\Users\\" + u, LOCALAPPDATA: home + "\\AppData\\Local", NUMBER_OF_PROCESSORS: String(navigator.hardwareConcurrency || 4), OS: "Windows_NT", PATH: "C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\", PATHEXT: ".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WSH;.MSC", PROCESSOR_ARCHITECTURE: "AMD64", PROGRAMDATA: "C:\\ProgramData", PROGRAMFILES: "C:\\Program Files", "PROGRAMFILES(X86)": "C:\\Program Files (x86)", PROMPT: "$P$G", PUBLIC: "C:\\Users\\Public", SYSTEMDRIVE: "C:", SYSTEMROOT: "C:\\Windows", TEMP: "C:\\Windows\\Temp", TMP: "C:\\Windows\\Temp", USERDOMAIN: HOSTNAME, USERNAME: u, USERPROFILE: home, WINDIR: "C:\\Windows" };
+      // HKCU\Environment and the machine's Environment key in the registry (js/reglive-shell.js)
+      try { if (window.RegShell && RegShell.env) RegShell.env(base); } catch (_) {}
       Object.keys(ts.env).forEach((k) => (base[k.toUpperCase()] = ts.env[k]));
       Object.keys(sessionEnv).forEach((k) => { if (sessionEnv[k] == null) delete base[k]; else base[k] = sessionEnv[k]; });
       return base;
@@ -684,7 +689,7 @@
       if (sw === "/flushdns") { io.out("\nWindows IP Configuration\n\nSuccessfully flushed the DNS Resolver Cache."); return 0; }
       if (sw === "/release" || sw === "/renew") { io.out("\nWindows IP Configuration\n"); io.out(sw === "/release" ? "Wi-Fi adapter released its address. Run 'ipconfig /renew' to get one again." : "Wi-Fi:\n   IPv4 Address. . . . . . . . . . . : " + t.ip); return 0; }
       io.out("\nWindows IP Configuration\n");
-      if (all) { io.out(`   Host Name . . . . . . . . . . . . : ${HOSTNAME}\n   Primary Dns Suffix  . . . . . . . : \n   Node Type . . . . . . . . . . . . : Hybrid\n   IP Routing Enabled. . . . . . . . : No\n`); }
+      if (all) { io.out(`   Host Name . . . . . . . . . . . . : ${HOSTNAME}\n   Primary Dns Suffix  . . . . . . . : ${(window.RegLiveSystem && RegLiveSystem.domain()) || ""}\n   Node Type . . . . . . . . . . . . : Hybrid\n   IP Routing Enabled. . . . . . . . : No\n`); }
       io.out("Wireless LAN adapter Wi-Fi:\n");
       if (!on) { io.out("   Media State . . . . . . . . . . . : Media disconnected\n   Connection-specific DNS Suffix  . : "); return 0; }
       if (all) io.out(`   Description . . . . . . . . . . . : Cameron Virtual Wi-Fi 7 Adapter\n   Physical Address. . . . . . . . . : ${t.mac}\n   DHCP Enabled. . . . . . . . . . . : Yes`);
@@ -698,7 +703,7 @@
       const heap = performance && performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { return "UTC"; } })();
       const boot = new Date(performance.timeOrigin || Date.now() - performance.now());
-      const rows = [["Host Name", HOSTNAME], ["OS Name", "Microsoft Windows 12 Pro"], ["OS Version", VERSION + " N/A Build 2026"], ["OS Manufacturer", "Microsoft Corporation"], ["OS Configuration", "Standalone Workstation"], ["OS Build Type", "Multiprocessor Free"], ["Registered Owner", (d.profile && d.profile.username) || "User"], ["Product ID", d.productKey ? String(d.productKey).slice(0, 23) : "00330-80000-00000-AA000"], ["Original Install Date", dosDate(TS().epoch).replace("  ", ", ")], ["System Boot Time", dosDate(boot.getTime()).replace("  ", ", ")], ["System Manufacturer", "Cameron Systems"], ["System Model", "Windows 12 Web PC (" + (navigator.platform || "browser") + ")"], ["System Type", "x64-based PC"], ["Processor(s)", `1 Processor(s) Installed.\n${" ".repeat(27)}[01]: ${navigator.hardwareConcurrency || 4} logical processors`], ["Windows Directory", "C:\\Windows"], ["System Directory", "C:\\Windows\\system32"], ["System Locale", navigator.language || "en-US"], ["Time Zone", tz], ["Total Physical Memory", num(mem) + " MB"], ["Available Physical Memory", heap != null ? num(Math.max(0, mem - heap)) + " MB" : "unknown"], ["Disk C: free space", num(DISK.free) + " bytes of " + num(DISK.total)], ["Display", `${screen.width} x ${screen.height} @ ${window.devicePixelRatio || 1}x`], ["Network Card(s)", navigator.onLine === false ? "Wi-Fi: Media disconnected" : "Wi-Fi: Connected, IP " + TS().ip], ["Browser (host)", navigator.userAgent]];
+      const rows = [["Host Name", HOSTNAME], ["OS Name", "Microsoft Windows 12 Pro"], ["OS Version", VERSION + " N/A Build 2026"], ["OS Manufacturer", "Microsoft Corporation"], ["OS Configuration", "Standalone Workstation"], ["OS Build Type", "Multiprocessor Free"], ["Registered Owner", (d.profile && d.profile.username) || "User"], ["Registered Organization", (window.RegLiveSystem && RegLiveSystem.org()) || ""], ["Domain", (window.RegLiveSystem && RegLiveSystem.domain()) || "WORKGROUP"],["Product ID", d.productKey ? String(d.productKey).slice(0, 23) : "00330-80000-00000-AA000"], ["Original Install Date", dosDate(TS().epoch).replace("  ", ", ")], ["System Boot Time", dosDate(boot.getTime()).replace("  ", ", ")], ["System Manufacturer", "Cameron Systems"], ["System Model", "Windows 12 Web PC (" + (navigator.platform || "browser") + ")"], ["System Type", "x64-based PC"], ["Processor(s)", `1 Processor(s) Installed.\n${" ".repeat(27)}[01]: ${navigator.hardwareConcurrency || 4} logical processors`], ["Windows Directory", "C:\\Windows"], ["System Directory", "C:\\Windows\\system32"], ["System Locale", navigator.language || "en-US"], ["Time Zone", tz], ["Total Physical Memory", num(mem) + " MB"], ["Available Physical Memory", heap != null ? num(Math.max(0, mem - heap)) + " MB" : "unknown"], ["Disk C: free space", num(DISK.free) + " bytes of " + num(DISK.total)], ["Display", `${screen.width} x ${screen.height} @ ${window.devicePixelRatio || 1}x`], ["Network Card(s)", navigator.onLine === false ? "Wi-Fi: Media disconnected" : "Wi-Fi: Connected, IP " + TS().ip], ["Browser (host)", navigator.userAgent]];
       rows.forEach(([k, v]) => io.out((k + ":").padEnd(27) + v));
       return 0;
     }
@@ -1234,7 +1239,10 @@
     }
     function cmdSetx(c) {
       const [k, v] = c.a; if (!k || v == null) { c.io.err("ERROR: Invalid syntax.\nType \"SETX /?\" for usage."); return 1; }
-      TS().env[k.toUpperCase()] = v; State.save(); c.io.out("\nSUCCESS: Specified value was saved."); return 0;
+      // saved under HKCU\Environment when the registry is there (js/reglive-shell.js)
+      let inReg = false; try { inReg = !!(window.RegShell && RegShell.setx && RegShell.setx(k, v)); } catch (_) {}
+      if (!inReg) TS().env[k.toUpperCase()] = v;
+      State.save(); c.io.out("\nSUCCESS: Specified value was saved."); return 0;
     }
     function cmdPath(c) { const raw = c.raw(); if (!raw) { c.io.out("PATH=" + getEnv("PATH")); return 0; } sessionEnv.PATH = raw === ";" ? "" : raw.replace(/^=/, ""); return 0; }
     function cmdTree(c) {
@@ -2168,6 +2176,8 @@
       renderPrompt();
     }
     if (prof.banner === "legacy") { started = true; renderPrompt(); } else start();
+    // Command Processor AutoRun and DefaultColor from the registry (js/reglive-shell.js)
+    try { if (window.RegShell && RegShell.sessionStart) RegShell.sessionStart({ shell: prof.shell, exec: (line) => execLine(line, { dead: false }) }); } catch (_) {}
 
     const api = {
       el: termEl, input: cmd, profile: prof,

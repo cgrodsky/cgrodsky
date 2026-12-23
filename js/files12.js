@@ -140,10 +140,16 @@
     (function rec(x) { Object.keys(x.children || {}).forEach((k) => { const c = x.children[k]; if (!c) return; if (c.type === "folder") { folders++; rec(c); } else { files++; const b = byteLen(c); bytes += b; disk += onDisk(b); } }); })(node);
     return { files, folders, bytes, disk };
   }
+  // File types and shell folder names from the registry (js/reglive-system.js): HKEY_CLASSES_ROOT\.ext and its type.
+  const regLive = (fn, arg, dflt) => { try { const r = window.RegLiveSystem; const v = r && r[fn] ? r[fn](arg) : null; return v || dflt; } catch (e) { return dflt; } };
+  const shellName = (k, dflt) => regLive("shellName", k, dflt);
+  window.addEventListener("reglive-system-change", () => { INST.forEach((i) => i.repaint && i.repaint()); });
   function typeOf(name, n) {
     if (n.type === "folder") return n._zdir ? "File folder (compressed)" : "File folder";
     const ext = extOf(name);
     if (n.kind === "shortcut") return "Shortcut";
+    const regType = ext ? regLive("typeName", ext, "") : "";
+    if (regType) return regType;
     if (ext === "zip") return "Compressed (zipped) Folder";
     const k = ({ word: "Microsoft Word Document", pptx: "Microsoft PowerPoint Presentation", xlsx: "Microsoft Excel Worksheet", system: "System file", pdf: "PDF Document" })[n.kind];
     if (k) return k;
@@ -603,8 +609,16 @@
   function openFile(name, node, path) {
     const x = info(name, node);
     if (x.shortcut) return followShortcut(name, node);
+    const reg = x.ext ? regLive("openWith", x.ext, null) : null;   // an edited file type in the registry (read first: a new edit clears an older "Always use" pick)
     const pick = assoc()[x.ext || "(none)"];
     if (pick && appById(pick) && appById(pick).avail()) return launch(pick, name, node, path);
+    if (reg && reg.app && appById(reg.app) && appById(reg.app).avail()) {
+      // Photos only shows pictures and videos: say so instead of quietly opening another app
+      if (reg.app === "photos" && !appById("photos").ok(x)) { fxAlert("Photos", esc(name) + "<br>It looks like we don't support this file format."); return; }
+      return launch(reg.app, name, node, path);
+    }
+    if (reg && reg.run && has(reg.run)) { node.atime = Date.now(); WM.open(reg.run); return; }
+    if (reg && reg.missing) { fxAlert(name, "Windows cannot find '" + esc(reg.missing) + "'. Make sure you typed the name correctly, and then try again."); return; }
     if (x.zip && path) { window.FilesStartPath = path.slice(); WM.open("fileexplorer"); return; }
     if (x.pdf) return launch("edge", name, node, path);
     if (x.media === "video" && window.DriveVideo && DriveVideo.openNode) { node.atime = Date.now(); DriveVideo.openNode(name, node, path); return; }   // Video app is the player for all non-YouTube videos (js/drivevideo.js)
@@ -732,7 +746,7 @@
       list.forEach((e) => { if (e.node.type === "folder") { folders++; const s = stats(e.node); size += s.bytes; disk += s.disk; files += s.files; folders += s.folders; } else { files++; const b = byteLen(e.node); size += b; disk += onDisk(b); } });
       const parent = single ? single.path : list[0].path;
       const sameParent = list.every((e) => e.path.join("/") === parent.join("/"));
-      const opens = single && !x.folder ? (assoc()[x.ext || "(none)"] && appById(assoc()[x.ext || "(none)"])) || (x.zip ? appById("fileexplorer") : x.pdf ? appById("edge") : appsFor(single.name, n)[0]) : null;
+      const opens = single && !x.folder ? (assoc()[x.ext || "(none)"] && appById(assoc()[x.ext || "(none)"])) || appById((regLive("openWith", x.ext, null) || {}).app) || (x.zip ? appById("fileexplorer") : x.pdf ? appById("edge") : appsFor(single.name, n)[0]) : null;
       const d = el(`<div>
         <div class="fx-p-top"><span class="fx-p-ic">${single ? glyph(single.name, n, 36) : glyph("x", { type: "file" }, 36)}</span>${single ? `<input class="fx-p-name" value="${esc(state.name)}" spellcheck="false" aria-label="Name">` : `<b>${files} file${files === 1 ? "" : "s"}${folders ? ", " + folders + " folder" + (folders === 1 ? "" : "s") : ""}</b>`}</div>
         <hr>
@@ -1042,7 +1056,7 @@
     const tab = () => tabs[ti];
     const place = () => tab().place;
     const lastSeg = (p) => p[p.length - 1];
-    const placeName = (pl) => pl.kind === "pc" ? "This PC" : pl.kind === "quick" ? "Quick Access" : pl.kind === "gallery" ? "Gallery" : pl.kind === "bin" ? "Recycle Bin" : pl.kind === "label" ? (LABELS.find((l) => l[0] === pl.label) || [, "Label"])[1] : pl.kind === "search" ? "Search Results in " + (pl.path && pl.path.length ? lastSeg(pl.path) : "This PC") : pl.kind === "zip" ? (pl.inner && pl.inner.length ? lastSeg(pl.inner) : lastSeg(pl.path)) : (lastSeg(pl.path) || "This PC");
+    const placeName = (pl) => pl.kind === "pc" ? shellName("pc", "This PC") : pl.kind === "quick" ? "Quick Access" : pl.kind === "gallery" ? "Gallery" : pl.kind === "bin" ? shellName("bin", "Recycle Bin") : pl.kind === "label" ? (LABELS.find((l) => l[0] === pl.label) || [, "Label"])[1] : pl.kind === "search" ? "Search Results in " + (pl.path && pl.path.length ? lastSeg(pl.path) : "This PC") : pl.kind === "zip" ? (pl.inner && pl.inner.length ? lastSeg(pl.inner) : lastSeg(pl.path)) : (lastSeg(pl.path) || "This PC");
     const placeIcon = (pl) => pl.kind === "pc" ? I.pc : pl.kind === "quick" ? I.star : pl.kind === "gallery" ? I.galleryC : pl.kind === "bin" ? I.bin : pl.kind === "label" ? I.tag : pl.kind === "search" ? I.search : pl.kind === "zip" ? glyph("a.zip", { type: "file" }, 18) : (pl.path.length ? glyph(lastSeg(pl.path), { type: "folder" }, 18) : I.pc);
     const samePlace = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     let saveT = 0;
@@ -1127,7 +1141,7 @@
       const sep = () => addr.appendChild(el(`<span class="fx12-sep">›</span>`));
       addr.appendChild(el(`<span class="fx12-addr-ic">${placeIcon(pl)}</span>`));
       if (pl.kind === "folder" || pl.kind === "zip") {
-        crumb("This PC", () => go({ kind: "pc" }));
+        crumb(shellName("pc", "This PC"), () => go({ kind: "pc" }));
         pl.path.forEach((seg, i) => { sep(); const p = pl.path.slice(0, i + 1); if (pl.kind === "zip" && i === pl.path.length - 1) crumb(seg, () => go({ kind: "zip", path: pl.path.slice(), inner: [] })); else crumb(seg, () => openFolder(p), p); });
         if (pl.kind === "zip") (pl.inner || []).forEach((seg, i) => { sep(); crumb(seg, () => go({ kind: "zip", path: pl.path.slice(), inner: pl.inner.slice(0, i + 1) })); });
       } else crumb(placeName(pl), () => {});
@@ -1181,9 +1195,9 @@
       c1.appendChild(item(I.star, "Quick Access", on("quick"), () => go({ kind: "quick" })));
       c1.appendChild(item(I.galleryC, "Gallery", on("gallery"), () => go({ kind: "gallery" })));
       c1.appendChild(item(I.cloud, "OneDrive", on("folder", "OneDrive"), () => openFolder(["OneDrive"]), ["OneDrive"], folderMenu(["OneDrive"])));
-      c1.appendChild(item(I.pc, "This PC", on("pc"), () => go({ kind: "pc" })));
+      c1.appendChild(item(I.pc, shellName("pc", "This PC"), on("pc"), () => go({ kind: "pc" })));
       const nb = binList().length;
-      c1.appendChild(item(I.bin, "Recycle Bin" + (nb ? " (" + nb + ")" : ""), on("bin"), () => go({ kind: "bin" }), null, () => [{ t: "Open", fn: () => go({ kind: "bin" }) }, { t: "Empty Recycle Bin", ic: I.del, disabled: !nb, fn: emptyBin }]));
+      c1.appendChild(item(I.bin, shellName("bin", "Recycle Bin") + (nb ? " (" + nb + ")" : ""), on("bin"), () => go({ kind: "bin" }), null, () => [{ t: "Open", fn: () => go({ kind: "bin" }) }, { t: "Empty Recycle Bin", ic: I.del, disabled: !nb, fn: emptyBin }]));
       side.appendChild(c1);
       const c2 = el(`<div class="fx12-card"><div class="fx12-card-h">${I.folder}<b>Folders</b></div></div>`);
       QUICK.concat(root()["Homework"] ? ["Homework"] : []).forEach((q) => c2.appendChild(item(glyph(q, { type: "folder" }, 18), q, on("folder", q), () => openFolder([q]), [q], folderMenu([q]))));
@@ -1292,10 +1306,11 @@
         const s1 = section("Quick access", I.star);
         const q = QUICK.filter((n) => r[n]).map((name) => ({ name, node: r[name], path: [] })).concat(pins().filter((p) => kidsAt(p)).map((p) => ({ name: lastSeg(p), node: nodeAt(p), path: p.slice(0, -1) })));
         s1.appendChild(grid(q, V.layout === "list" ? "grid" : V.layout)); view.appendChild(s1);
-        const rec = recentFiles(12).filter((x) => showH() || !x.node.hidden);
+        const noRec = document.body.classList.contains("rl-no-recent");   // ShowRecent = 0 in the registry (js/reglive-explorer.js)
+        const rec = noRec ? [] : recentFiles(12).filter((x) => showH() || !x.node.hidden);
         const s2 = section("Recent files"); currentList = q.concat(rec);
         if (rec.length) s2.appendChild(grid(rec, "list")); else s2.appendChild(el(`<div class="fx12-empty">Files you open or save will show up here.</div>`));
-        view.appendChild(s2);
+        if (!noRec) view.appendChild(s2);
       } else if (pl.kind === "gallery") {
         paintGallery();
       } else {

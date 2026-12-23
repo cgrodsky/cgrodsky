@@ -383,6 +383,7 @@
   }
   let audio = null;
   function beep() {
+    if (window.SysBeepOff) return;   // HKCU\Control Panel\Sound\Beep = "no" (js/reglive-controlpanel.js)
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       audio = audio || new AC(); const o = audio.createOscillator(), g = audio.createGain();

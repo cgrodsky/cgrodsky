@@ -437,7 +437,8 @@
         const sizeOf = (id) => jsonBytes(ad[id]) + jsonBytes(S()[id] && typeof S()[id] === "object" ? S()[id] : undefined);
         function rows() {
           const dates = ad.installDates || {};
-          return installedList().map((a) => ({ ...a, pub: publisher(a.app), date: dates[a.id] || 0, size: sizeOf(a.id), ver: a.removable ? "1.0." + (a.id.length * 7 % 90) : "12.0.26100" }))
+          const regU = (id, n) => { try { return (window.RegLiveSystem && RegLiveSystem.appValue(id, n)) || ""; } catch (_) { return ""; } };   // Uninstall\<app> Publisher / DisplayVersion edited in the registry
+          return installedList().map((a) => ({ ...a, pub: regU(a.id, "Publisher") || publisher(a.app), date: dates[a.id] || 0, size: sizeOf(a.id), ver: regU(a.id, "DisplayVersion") || (a.removable ? "1.0." + (a.id.length * 7 % 90) : "12.0.26100") }))
             .filter((r) => !filterT || (r.name + " " + r.pub).toLowerCase().includes(filterT))
             .sort((x, y) => { const a = x[sortK], b = y[sortK]; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b))) * dir; });
         }
@@ -816,7 +817,8 @@
     const s2 = section(main, "System");
     s2.innerHTML = kv([["Processor:", esc(navigator.hardwareConcurrency ? navigator.hardwareConcurrency + " logical processors (" + bi.arch + ")" : "Not reported")], ["Installed memory (RAM):", esc(memory)], ["System type:", esc((bi.arch.startsWith("x64") ? "64-bit operating system, x64-based processor" : bi.arch.startsWith("ARM") ? "64-bit operating system, ARM-based processor" : "64-bit operating system"))], ["Pen and Touch:", esc(touch)], ["Display:", esc(screen.width + " × " + screen.height + " · " + (window.devicePixelRatio || 1) + "× scaling · " + screen.colorDepth + "-bit color")], ["Graphics:", esc(gpuName() || "Not reported")], ["Host:", esc(bi.name + " " + bi.ver + " on " + bi.os)]]);
     const s3 = section(main, "Computer name, domain, and workgroup settings");
-    s3.innerHTML = kv([["Computer name:", `<b class="st-cn">${esc(deviceName())}</b>`], ["Full computer name:", esc(deviceName())], ["Computer description:", ""], ["Workgroup:", "WORKGROUP"]]);
+    let dnsDomain = ""; try { dnsDomain = (window.RegLiveSystem && RegLiveSystem.domain()) || ""; } catch (_) {}   // Tcpip\Parameters\Domain in the registry (js/reglive-system.js)
+    s3.innerHTML = kv([["Computer name:", `<b class="st-cn">${esc(deviceName())}</b>`], ["Full computer name:", esc(deviceName() + (dnsDomain ? "." + dnsDomain : ""))], ["Computer description:", ""], dnsDomain ? ["Domain:", esc(dnsDomain)] : ["Workgroup:", "WORKGROUP"]]);
     s3.appendChild(btn(svgI("shield", 14) + " Change settings", () => {
       elevate({ name: "System Properties", iconKey: "controlpanel" }, () => {
         const m = modal(main, "Computer Name/Domain Changes", `<div class="st-form"><div class="st-dim">You can change the name of this computer. Changes might affect access to network resources.</div><label class="st-lbl">Computer name:</label><input class="st-input" maxlength="15" value="${esc(deviceName())}"><div class="st-dim">Letters, numbers and hyphens only (15 max).</div></div>`, [["OK", "ok", true], ["Cancel", "cancel"]]);
@@ -1255,7 +1257,8 @@
     msedge: "edge", edge: "edge", chrome: "chrome", iexplore: "edge", winword: "word", excel: "excel", powerpnt: "powerpoint", outlook: "outlook", onenote: "onenote", snippingtool: "snip", "ms-windows-store:": "store__", store: "store__", copilot: "copilot", "ms-settings:": "set:system", settings: "settings", calendar: "calendar",
     "%temp%": "dir:C:\\Windows\\Temp", temp: "dir:C:\\Windows\\Temp", "%windir%": "dir:C:\\Windows", "%systemroot%": "dir:C:\\Windows", "%userprofile%": "dir:~", "~": "dir:~", ".": "dir:~", "%appdata%": "dir:~", "shell:desktop": "dir:Desktop", "shell:downloads": "dir:Downloads", "shell:documents": "dir:Documents", "shell:recyclebinfolder": "recyclebin", "shell:appsfolder": "act:start",
   };
-  function runHistory() { const a = S().appData; if (!Array.isArray(a.runMRU)) a.runMRU = []; return a.runMRU; }
+  // Start_TrackProgs = 0 in the registry (js/reglive-explorer.js): Run keeps and shows no history.
+  function runHistory() { if (document.body.classList.contains("rl-no-trackprogs")) return []; const a = S().appData; if (!Array.isArray(a.runMRU)) a.runMRU = []; return a.runMRU; }
   function pushHistory(cmd) { const h = runHistory(); const i = h.findIndex((x) => x.toLowerCase() === cmd.toLowerCase()); if (i >= 0) h.splice(i, 1); h.unshift(cmd); if (h.length > 26) h.length = 26; State.save(); }
   // Resolve a Windows-ish path to File Explorer's path array (or null).
   function resolvePath(raw) {
@@ -1323,6 +1326,8 @@
     const app = Catalog.storeApps.find((a) => !a.decorative && (a.id.toLowerCase() === key || a.name.toLowerCase() === lc || (a.builtin && a.builtin.toLowerCase() === key)));
     if (app && (isInstalled(app.id) || AR[app.builtin || app.id])) { go(() => WM.open(app.id)); return { ok: true }; }
     if (AR[key] && typeof AR[key] === "function") { go(() => WM.open(key)); return { ok: true }; }
+    // %NAME% from the registry's Environment keys, then App Paths\name.exe (js/reglive-shell.js)
+    if (!(opts && opts.viaRegShell) && window.RegShell && RegShell.runFallback) { const r2 = RegShell.runFallback(cmd, (c2) => runCommand(c2, Object.assign({}, opts, { viaRegShell: true }))); if (r2 && r2.ok) return r2; }
     return { ok: false, notFound: true };
   }
   window.SysRun = runCommand;

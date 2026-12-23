@@ -230,7 +230,7 @@
         { ic: "puzzle", t: "Optional features", s: "Extra functionality for your device" },
         { ic: "web", t: "Apps for websites", s: "Websites that can open in an app instead of a browser" },
         { ic: "video", t: "Video playback", s: "Video adjustments, HDR streaming, battery options" },
-        { ic: "rocket", t: "Startup", s: "Apps that start automatically when you sign in" },
+        { ic: "rocket", t: "Startup", s: "Apps that start automatically when you sign in", sub: "startupapps" },
       ],
       accounts: [
         { ic: "idcard", t: "Your info", s: "Your name, profile picture", sub: "yourinfo" },
@@ -389,7 +389,7 @@
         <tr><td>Device name</td><td>${esc(S().deviceName || deviceName())}</td></tr><tr><td>Processor</td><td>${esc(navigator.hardwareConcurrency ? navigator.hardwareConcurrency + " logical processors (reported by the browser)" : "Virtual processor")}</td></tr>
         <tr><td>Installed RAM</td><td>${esc(navigator.deviceMemory ? navigator.deviceMemory.toFixed(1) + " GB" : "Not reported by this browser")}</td></tr><tr><td>System type</td><td>${esc((/arm|aarch/i.test(navigator.userAgent) || /Mac|iP(hone|ad)/.test(navigator.platform) ? "64-bit operating system, ARM-based processor" : "64-bit operating system, x64-based processor"))}</td></tr></table>`));
       h.appendChild(card(`<div class="w12s-row-t">Windows specifications</div><table class="w12s-spec">
-        <tr><td>Edition</td><td>Windows 12 Home</td></tr><tr><td>Version</td><td>26H1 (simulation)</td></tr><tr><td>Registered to</td><td>${esc(userName())}</td></tr></table>
+        <tr><td>Edition</td><td>Windows 12 Home</td></tr><tr><td>Version</td><td>26H1 (simulation)</td></tr><tr><td>Registered to</td><td>${esc(userName())}</td></tr>${window.RegLiveSystem && RegLiveSystem.org() ? `<tr class="rl-org-row"><td>Organization</td><td>${esc(RegLiveSystem.org())}</td></tr>` : ""}</table>
         <p class="w12s-row-s" style="margin-top:8px">A pretend computer made for fun. Not affiliated with Microsoft.</p>
         <p class="w12s-row-s">Some app icons by <a class="w12s-link" style="font-size:inherit" href="https://icons8.com" target="_blank" rel="noopener">Icons8</a>.</p>`));
       if (window.Recovery) Recovery.settingsAbout(h, { line, card, el, note });

@@ -51,6 +51,7 @@
   let shakeStash = null;          // array of entries, or null when nothing stashed
 
   function doShake(heldEntry) {
+    if (document.body.classList.contains("rl-no-shake")) return;   // DisallowShaking = 1 in the registry (js/reglive-explorer.js)
     if (shakeStash && shakeStash.length) {
       // Second shake -> restore exactly what we hid.
       shakeStash.forEach(restoreWin);
