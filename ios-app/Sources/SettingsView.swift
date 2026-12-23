@@ -200,7 +200,7 @@ struct MemoryCard: View {
                     guard let data = try? Data(contentsOf: u) else { note = "Could not read \(u.lastPathComponent)."; continue }
                     switch MemoryStore.importJSON(data: data, suggestedName: u.lastPathComponent) {
                     case .success: ok += 1
-                    case .failure(let why): note = "\(u.lastPathComponent): \(why)"
+                    case .failure(let why): note = "\(u.lastPathComponent): \(why.text)"
                     }
                 }
                 if ok > 0 { note = "Imported \(ok) file\(ok == 1 ? "" : "s")." }

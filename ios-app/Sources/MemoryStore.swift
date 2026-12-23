@@ -19,6 +19,12 @@ struct MemoryFile: Identifiable, Equatable {
     let bytes: Int
 }
 
+struct MemoryError: LocalizedError {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var errorDescription: String? { text }
+}
+
 /// Long-term memory: every chat that was compacted, plus any chat history files the person imports.
 /// Claude searches and reads these with the memory_* tools.
 enum MemoryStore {
@@ -101,8 +107,8 @@ enum MemoryStore {
     // MARK: Writing
 
     /// Saves an imported file in the standard format. Returns the new memory file or an error message.
-    static func importJSON(data: Data, suggestedName: String) -> Result<MemoryFile, String> {
-        guard var doc = decode(data) else { return .failure("That file is not a chat history. It needs a list of messages with role and text.") }
+    static func importJSON(data: Data, suggestedName: String) -> Result<MemoryFile, MemoryError> {
+        guard var doc = decode(data) else { return .failure(MemoryError("That file is not a chat history. It needs a list of messages with role and text.")) }
         if doc.source == nil { doc.source = "import" }
         if doc.title == nil { doc.title = (suggestedName as NSString).deletingPathExtension }
         if doc.exported == nil { doc.exported = iso.string(from: Date()) }
@@ -127,16 +133,16 @@ enum MemoryStore {
         return try? write(doc, base: dayFmt.string(from: Date()) + "-" + safeName(title)).get()
     }
 
-    private static func write(_ doc: Doc, base: String) -> Result<MemoryFile, String> {
+    private static func write(_ doc: Doc, base: String) -> Result<MemoryFile, MemoryError> {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? enc.encode(doc) else { return .failure("Could not encode the file.") }
+        guard let data = try? enc.encode(doc) else { return .failure(MemoryError("Could not encode the file.")) }
         var name = base + ".json"
         var n = 2
         while FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { name = "\(base)-\(n).json"; n += 1 }
         let url = dir.appendingPathComponent(name)
-        do { try data.write(to: url, options: .atomic) } catch { return .failure(error.localizedDescription) }
-        guard let f = info(of: url) else { return .failure("Saved, but the file could not be read back.") }
+        do { try data.write(to: url, options: .atomic) } catch { return .failure(MemoryError(error.localizedDescription)) }
+        guard let f = info(of: url) else { return .failure(MemoryError("Saved, but the file could not be read back.")) }
         return .success(f)
     }
 
