@@ -18,6 +18,28 @@ struct WindowsTab: View {
                     .padding(.top, 6)
             }
             Win12Sidebar()
+            if state.chatBusy, let m = state.chat.last(where: { $0.role == .assistant }), m.steps.last?.tab == 0 {
+                VStack {
+                    Spacer()
+                    Button { state.tab = 1 } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            ProgressView().tint(M3.primary).scaleEffect(0.8).padding(.top, 2)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(m.steps.last?.title ?? "Claude is working…").font(.system(size: 13, weight: .semibold)).foregroundColor(M3.onSurface).lineLimit(1)
+                                let th = m.thinking.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !th.isEmpty { Text(String(th.suffix(220))).font(.system(size: 12)).italic().foregroundColor(M3.onSurfaceVariant).lineLimit(3) }
+                            }
+                            Spacer()
+                            Image(systemName: "bubble.left.and.bubble.right").foregroundColor(M3.primary)
+                        }
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(M3.surfaceContainerHigh.opacity(0.96)))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(M3.outlineVariant, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(12)
+                }
+            }
         }
         .background(Color.black)
     }

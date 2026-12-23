@@ -31,6 +31,7 @@ struct Win12WebView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .black
         if #available(iOS 16.4, *) { webView.isInspectable = true }
+        state.win12WebView = webView
         return webView
     }
 

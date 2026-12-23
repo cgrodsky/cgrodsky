@@ -25,7 +25,16 @@ A SwiftUI iPad app for the Windows 12 project.
 * **Files tab** – every file of the shown version in a sidebar tree, plus your uploads, with a code viewer
   (line numbers, jump to line). **Ask Claude** starts a question about the file; **Bug** adds a bug for it.
 * **Browser tab** – search the web (DuckDuckGo) or type an address; **Send to Claude** attaches the page's
-  text and a screenshot to the chat. Claude also has an `open_page` tool to read links itself.
+  text and a screenshot to the chat. Claude can also drive the browser itself (`web_search`, `page_open`,
+  `page_read`, `page_click`, `page_type`, `page_scroll`, `page_screenshot`, `page_run_js`) and the same tools
+  work on the running Windows 12 simulation (`target: "windows12"`), while a strip shows what it is thinking.
+* **Pictures** – `draw_picture` renders SVG that Claude writes into a PNG shown in the chat and kept in Files.
+* **Chats** – every chat is saved. The list button in the chat header shows all of them with search, rename
+  and delete; the plus button starts a new one. "Project history" opens Claude's notes (`MEMORY.md`).
+* **Usage** – the chip in the chat header shows today's estimated cost; tap it for totals by day and model.
+  Each reply shows its tokens and cost. The effort menu (Low … Max) sets how hard Claude thinks.
+* **Bugs** – Claude can read the bug list (`list_bugs`), add to it, and check bugs off (`mark_bug_fixed`);
+  a bug fixed through **Fix it** is checked off automatically when the save succeeds.
 * **Side panel** on the Windows 12 tab (handle at the left edge): skip back and forward through versions,
   jump to the newest, open chat / bugs / files / settings, reset the saved Windows 12 data, lock the app.
 * **Lock code** – asked every time the app opens (starts as a code the owner chose; change it in Settings).

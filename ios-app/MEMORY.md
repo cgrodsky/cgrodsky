@@ -41,7 +41,8 @@ A GTA-style open-world city called Harbor County, built with three.js. Highlight
 - Tabs: Windows 12 (web view of any commit through the `win12://app/<sha>/<path>` scheme handler), Timeline (commits, this chat, bugs), Files (file tree and code viewer), Settings (API key in the Keychain, model, repo).
 - The chat streams, shows my thinking summary and every tool call as a step; steps open the file in the Files tab. Files of any type can be attached: images and PDFs are sent as-is, text files inline. The model can be switched from the chat header.
 - I can change the code from the app when a GitHub token is set in Settings: edit_file / write_file, check_js (JavaScriptCore parse), then save_to_github makes one commit on the branch and bumps the `?v=` cache token in index.html. The app then reloads the new version; the site follows in about two minutes. Bugs in the list have a "Fix it" button that sends me to fix and save them.
-- The Browser tab searches the web and sends pages to me (page text + screenshot as attachments); open_page lets me read links myself.
+- The Browser tab searches the web and sends pages to me (page text + screenshot as attachments); open_page lets me read links myself. I can also drive the Browser and the running Windows 12 (page_read / page_click / page_type / page_screenshot / page_run_js with target "windows12") and the owner watches a live thinking strip.
+- draw_picture renders my SVG into pictures (not photos). All chats are saved and listed; usage (tokens, estimated cost) is shown per reply and in a Usage screen; the effort level is a menu in the chat header. list_bugs / add_bug / mark_bug_fixed work the bug list; Fix it checks a bug off when the save works.
 - The app opens with a lock code (changeable in Settings) and has a side panel over Windows 12 to skip through versions, open chat / bugs / files / settings, reset the saved Windows 12 data and lock the app.
 
 ## Recent history (newest first)

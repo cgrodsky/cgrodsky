@@ -16,6 +16,7 @@ final class AppSettings: ObservableObject {
     @Published var branch: String { didSet { store("branch", branch) } }
     @Published var folder: String { didSet { store("folder", folder) } }
     @Published var model: String { didSet { store("model", model) } }
+    @Published var effort: String { didSet { store("effort", effort) } }
     @Published var apiKey: String { didSet { Keychain.set(apiKey, account: Keychain.apiKeyAccount) } }
     @Published var githubToken: String { didSet { Keychain.set(githubToken, account: Keychain.githubTokenAccount) } }
     /// Hash of the lock code. The app starts with the owner's chosen code; change it in Settings.
@@ -29,6 +30,7 @@ final class AppSettings: ObservableObject {
         branch = d.string(forKey: "branch") ?? Self.defaultBranch
         folder = d.string(forKey: "folder") ?? Self.defaultFolder
         model = d.string(forKey: "model") ?? Self.defaultModel
+        effort = UserDefaults.standard.string(forKey: "effort") ?? "medium"
         apiKey = Keychain.get(Keychain.apiKeyAccount) ?? ""
         githubToken = Keychain.get(Keychain.githubTokenAccount) ?? ""
         passcodeHash = Keychain.get(Keychain.passcodeAccount) ?? Self.starterPasscodeHash

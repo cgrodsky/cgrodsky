@@ -102,15 +102,53 @@ enum UploadStore {
 }
 
 /// The chat, saved as JSON so it continues after the app is closed.
+/// All chats, in Documents/chats.json. The old single chat.json is pulled in as the first chat.
 enum ChatStore {
-    static let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("chat.json")
-    static func load() -> [ChatMessage] {
-        guard let d = try? Data(contentsOf: url), var list = try? JSONDecoder().decode([ChatMessage].self, from: d) else { return [] }
-        for i in list.indices { list[i].streaming = false }
+    static let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    static let url = docs.appendingPathComponent("chats.json")
+    static let legacy = docs.appendingPathComponent("chat.json")
+
+    static func load() -> [Conversation] {
+        if let d = try? Data(contentsOf: url), var list = try? JSONDecoder().decode([Conversation].self, from: d) {
+            for i in list.indices { for j in list[i].messages.indices { list[i].messages[j].streaming = false } }
+            return list.sorted { $0.updated > $1.updated }
+        }
+        if let d = try? Data(contentsOf: legacy), var old = try? JSONDecoder().decode([ChatMessage].self, from: d), !old.isEmpty {
+            for i in old.indices { old[i].streaming = false }
+            let c = Conversation(title: Conversation.title(from: old), created: old.first?.date ?? Date(), updated: old.last?.date ?? Date(), messages: old)
+            save([c])
+            try? FileManager.default.removeItem(at: legacy)
+            return [c]
+        }
+        return []
+    }
+
+    static func save(_ list: [Conversation]) {
+        guard let d = try? JSONEncoder().encode(list) else { return }
+        try? d.write(to: url, options: .atomic)
+    }
+}
+
+extension Conversation {
+    static func title(from messages: [ChatMessage]) -> String {
+        guard let first = messages.first(where: { $0.role == .user && !$0.text.isEmpty && $0.text != "(files attached)" }) else { return "New chat" }
+        let t = first.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        return t.count > 60 ? String(t.prefix(57)) + "…" : t
+    }
+}
+
+/// Usage totals per day and model, in UserDefaults.
+enum UsageStore {
+    static let key = "usageDays"
+    static func load() -> [UsageDay] {
+        guard let d = UserDefaults.standard.data(forKey: key), let list = try? JSONDecoder().decode([UsageDay].self, from: d) else { return [] }
         return list
     }
-    static func save(_ chat: [ChatMessage]) {
-        guard let d = try? JSONEncoder().encode(chat.suffix(400).map { $0 }) else { return }
-        try? d.write(to: url, options: .atomic)
+    static func save(_ list: [UsageDay]) {
+        if let d = try? JSONEncoder().encode(list.suffix(2000).map { $0 }) { UserDefaults.standard.set(d, forKey: key) }
+    }
+    static var dayKey: String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: Date())
     }
 }

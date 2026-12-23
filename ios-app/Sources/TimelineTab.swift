@@ -133,6 +133,8 @@ struct ChatSection: View {
     @EnvironmentObject var settings: AppSettings
     @State private var draft = ""
     @State private var showMemoryInfo = false
+    @State private var showUsage = false
+    @State private var showChats = false
     @State private var importing = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickNote: String?
@@ -259,6 +261,33 @@ struct ChatSection: View {
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Capsule().fill(M3.secondaryContainer))
             }
+            Menu {
+                ForEach(Efforts.list, id: \.id) { e in
+                    Button { settings.effort = e.id } label: {
+                        if settings.effort == e.id { Label("\(e.name) · \(e.hint)", systemImage: "checkmark") } else { Text("\(e.name) · \(e.hint)") }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 12, weight: .semibold))
+                    Text(Efforts.name(for: settings.effort)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                }
+                .foregroundColor(M3.onSecondaryContainer)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().fill(M3.secondaryContainer))
+            }
+            Button { showUsage = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chart.bar").font(.system(size: 12, weight: .semibold))
+                    Text(Pricing.dollars(state.todayCost) + " today").font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundColor(M3.onSurfaceVariant)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().stroke(M3.outlineVariant, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showUsage) { UsageView().environmentObject(state) }
             if let c = state.current {
                 Text(c.shortSha)
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
@@ -275,10 +304,12 @@ struct ChatSection: View {
                     .font(.system(size: 14)).foregroundColor(M3.onSurface).padding(16).frame(maxWidth: 320)
             }
             Spacer()
-            if !state.chat.isEmpty {
-                Button { state.clearChat() } label: { Image(systemName: "trash") }
-                    .buttonStyle(M3IconButton())
-            }
+            Button { showChats = true } label: { Image(systemName: "list.bullet.rectangle") }
+                .buttonStyle(M3IconButton())
+                .sheet(isPresented: $showChats) { ChatListView().environmentObject(state) }
+            Button { state.newChat() } label: { Image(systemName: "plus.bubble") }
+                .buttonStyle(M3IconButton())
+                .disabled(state.chat.isEmpty)
         }
     }
 
@@ -302,7 +333,7 @@ enum AttachmentIcon {
 struct ChatBubble: View {
     @EnvironmentObject var state: AppState
     let message: ChatMessage
-    @State private var showThinking = false
+    @State private var showThinking = true
 
     private var isUser: Bool { message.role == .user }
 
@@ -317,6 +348,17 @@ struct ChatBubble: View {
                 if !message.attachments.isEmpty {
                     FlowChips(items: message.attachments.map { a in (a.id.uuidString, AttachmentIcon.name(a.kind), a.name) }) { id in
                         if let a = message.attachments.first(where: { $0.id.uuidString == id }) { state.openFile("upload:" + a.stored) }
+                    }
+                    ForEach(message.attachments.filter { $0.kind == .image }) { a in
+                        if let data = UploadStore.data(of: a), let img = UIImage(data: data) {
+                            Button { state.openFile("upload:" + a.stored) } label: {
+                                Image(uiImage: img).resizable().scaledToFit()
+                                    .frame(maxWidth: 420, maxHeight: 300)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(M3.outlineVariant, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
                 if !message.thinking.isEmpty || (message.streaming && message.text.isEmpty) {
@@ -345,17 +387,17 @@ struct ChatBubble: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(message.steps) { s in
                             Button {
-                                if let p = s.path { state.openFile(p, line: s.line) }
+                                if let p = s.path { state.openFile(p, line: s.line) } else if let t = s.tab { state.tab = t }
                             } label: {
                                 HStack(spacing: 8) {
                                     if s.done { Image(systemName: s.icon).font(.system(size: 12)).foregroundColor(M3.primary).frame(width: 16) }
                                     else { ProgressView().scaleEffect(0.6).tint(M3.primary).frame(width: 16, height: 16) }
-                                    Text(s.title).font(.system(size: 13, design: .monospaced)).foregroundColor(s.path == nil ? M3.onSurfaceVariant : M3.primary).lineLimit(2)
-                                    if s.path != nil { Image(systemName: "arrow.up.right.square").font(.system(size: 11)).foregroundColor(M3.outline) }
+                                    Text(s.title).font(.system(size: 13, design: .monospaced)).foregroundColor(s.path == nil && s.tab == nil ? M3.onSurfaceVariant : M3.primary).lineLimit(2)
+                                    if s.path != nil || s.tab != nil { Image(systemName: "arrow.up.right.square").font(.system(size: 11)).foregroundColor(M3.outline) }
                                 }
                             }
                             .buttonStyle(.plain)
-                            .disabled(s.path == nil)
+                            .disabled(s.path == nil && s.tab == nil)
                         }
                     }
                     .padding(10)
@@ -373,6 +415,10 @@ struct ChatBubble: View {
                     HStack(spacing: 6) { ProgressView().scaleEffect(0.6).tint(M3.primary); Text("writing…").font(.system(size: 11)).foregroundColor(M3.onSurfaceVariant) }
                 }
                 if let m = message.model, message.role == .assistant, !message.streaming {
+                    if let u = message.usage {
+                        Text("\(Fmt.count(u.input + u.cacheRead + u.cacheWrite)) in · \(Fmt.count(u.output)) out · \(Pricing.dollars(u.cost))")
+                            .font(.system(size: 11)).foregroundColor(M3.onSurfaceVariant)
+                    }
                     Text(KnownModels.name(for: m)).font(.system(size: 10, weight: .semibold)).foregroundColor(M3.outline)
                 }
             }

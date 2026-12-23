@@ -28,7 +28,11 @@ final class AppState: ObservableObject {
     @Published var webError: String?
 
     // Chat
-    @Published var chat: [ChatMessage] = []
+    @Published var chat: [ChatMessage] = []                // messages of the open chat
+    @Published var conversations: [Conversation] = []      // every chat ever, newest first
+    @Published var currentChatID: UUID?
+    @Published var usageDays: [UsageDay] = []              // tokens and cost per day and model
+    weak var win12WebView: WKWebView?                      // the Windows 12 tab's web view, for the page tools
     @Published var chatBusy = false
     @Published var pendingAttachments: [Attachment] = []   // files picked for the next question
     @Published var memory: String?                         // Claude's notes from the repo (MEMORY.md)
@@ -60,8 +64,85 @@ final class AppState: ObservableObject {
     init(settings: AppSettings) {
         self.settings = settings
         bugs = BugStore.load()
-        chat = ChatStore.load()
+        conversations = ChatStore.load()
+        usageDays = UsageStore.load()
+        if let first = conversations.first { currentChatID = first.id; chat = first.messages }
+        ClaudeAPI.onUsage = { [weak self] u, model in
+            Task { @MainActor in self?.record(usage: u, model: model) }
+        }
     }
+
+    // MARK: - Chats
+
+    /// Writes the open chat back into the list and saves everything.
+    func persistChat() {
+        if let id = currentChatID, let i = conversations.firstIndex(where: { $0.id == id }) {
+            conversations[i].messages = Array(chat.suffix(600))
+            conversations[i].updated = chat.last?.date ?? conversations[i].updated
+            if conversations[i].title == "New chat" { conversations[i].title = Conversation.title(from: chat) }
+        } else if !chat.isEmpty {
+            let c = Conversation(title: Conversation.title(from: chat), created: chat.first?.date ?? Date(), updated: Date(), messages: chat)
+            conversations.insert(c, at: 0)
+            currentChatID = c.id
+        }
+        conversations.sort { $0.updated > $1.updated }
+        ChatStore.save(conversations)
+    }
+
+    func newChat() {
+        stopChat()
+        persistChat()
+        work.files = [:]
+        chat = []
+        currentChatID = nil
+        index = nil
+    }
+
+    func openChat(_ id: UUID) {
+        guard id != currentChatID, let c = conversations.first(where: { $0.id == id }) else { tab = 1; return }
+        stopChat()
+        persistChat()
+        work.files = [:]
+        chat = c.messages
+        currentChatID = id
+        tab = 1
+    }
+
+    func deleteChat(_ id: UUID) {
+        if id == currentChatID { stopChat(); chat = []; currentChatID = nil }
+        conversations.removeAll { $0.id == id }
+        ChatStore.save(conversations)
+    }
+
+    func renameChat(_ id: UUID, to title: String) {
+        guard let i = conversations.firstIndex(where: { $0.id == id }) else { return }
+        let t = title.trimmingCharacters(in: .whitespaces)
+        conversations[i].title = t.isEmpty ? Conversation.title(from: conversations[i].messages) : t
+        ChatStore.save(conversations)
+    }
+
+    // MARK: - Usage
+
+    func record(usage raw: Usage, model: String) {
+        let u = raw.priced(for: model)
+        let day = UsageStore.dayKey
+        if let i = usageDays.firstIndex(where: { $0.day == day && $0.model == model }) {
+            usageDays[i].usage = usageDays[i].usage + u
+            usageDays[i].requests += 1
+        } else {
+            usageDays.append(UsageDay(day: day, model: model, usage: u, requests: 1))
+        }
+        UsageStore.save(usageDays)
+    }
+
+    func usage(since days: Int?) -> Usage {
+        guard let days = days else { return usageDays.reduce(Usage.zero) { $0 + $1.usage } }
+        let cutoff = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        let from = f.string(from: cutoff)
+        return usageDays.filter { $0.day >= from }.reduce(Usage.zero) { $0 + $1.usage }
+    }
+    var todayCost: Double { usage(since: 1).cost }
 
     /// Every attachment that was ever sent (for the Files tab) plus the ones waiting to be sent.
     var allAttachments: [Attachment] {
@@ -167,13 +248,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func clearChat() {
-        work.files = [:]
-        stopChat()
-        chat = []
-        index = nil
-        ChatStore.save(chat)
-    }
+    func clearChat() { newChat() }
 
     func stopChat() {
         chatTask?.cancel()
@@ -183,7 +258,7 @@ final class AppState: ObservableObject {
             if chat[i].text.isEmpty && chat[i].steps.isEmpty && chat[i].thinking.isEmpty { chat.remove(at: i) } else { chat[i].text += "\n\n(stopped)" }
         }
         chatBusy = false
-        ChatStore.save(chat)
+        persistChat()
     }
 
     func addAttachment(_ a: Attachment) { pendingAttachments.append(a) }
@@ -202,10 +277,12 @@ final class AppState: ObservableObject {
             tab = 1
             return
         }
-        var q = "Fix this bug and save it to GitHub: "
+        let open = bugs.filter { !$0.fixed }
+        let number = (open.firstIndex(where: { $0.id == bug.id }) ?? 0) + 1
+        var q = "Fix bug \(number) from the bug list and save it to GitHub: "
         if !bug.file.isEmpty { q += bug.file + (bug.line > 0 ? " line \(bug.line)" : "") + ": " }
         q += bug.what
-        q += "\n\nRead the code around it first, make the smallest change that fixes it, run check_js on every JavaScript file you changed, then save_to_github with a short message. Tell me what you changed in one or two sentences."
+        q += "\n\nRead the code around it first, make the smallest change that fixes it, run check_js on every JavaScript file you changed, then save_to_github with a short message. It gets checked off when the save works; if you find it was already fine, use mark_bug_fixed. Tell me what you changed in one or two sentences."
         tab = 1
         if sendChat(q) { activeBug = bug.id }
     }
@@ -253,12 +330,12 @@ final class AppState: ObservableObject {
                 self.chatBusy = false
                 self.chatTask = nil
             }
-            ChatStore.save(self.chat)
+            self.persistChat()
         }
         return true
     }
 
-    private func update(_ id: UUID, _ change: (inout ChatMessage) -> Void) {
+    func update(_ id: UUID, _ change: (inout ChatMessage) -> Void) {
         guard let i = chat.firstIndex(where: { $0.id == id }) else { return }
         change(&chat[i])
     }
@@ -271,7 +348,7 @@ final class AppState: ObservableObject {
         if memory == nil { await loadMemory() }
         let system = systemBlocks(files: files, commit: commit)
         var messages = historyMessages(excluding: replyID)
-        let tools = Self.tools
+        let tools = Self.tools + Self.pageTools + [Self.drawTool]
         // Edits already saved in an earlier run belong to an older head; forget that overlay when the head moved.
         if work.head != latest?.sha { work.committed = [:]; work.head = latest?.sha }
         var rounds = 0
@@ -279,13 +356,17 @@ final class AppState: ObservableObject {
             try Task.checkCancellation()
             var finished: (stop: String, content: [[String: Any]])?
             var calls: [(id: String, name: String, input: [String: Any])] = []
-            for try await ev in claude.stream(system: system, messages: messages, tools: tools, maxTokens: 16_000, effort: "medium") {
+            for try await ev in claude.stream(system: system, messages: messages, tools: tools, maxTokens: 16_000, effort: settings.effort) {
                 try Task.checkCancellation()
                 switch ev {
                 case .thinking(let t): update(replyID) { $0.thinking += t }
                 case .text(let t): update(replyID) { $0.text += t }
                 case .toolUse(let id, let name, let input): calls.append((id, name, input))
                 case .finished(let stop, let content): finished = (stop, content)
+                case .usage(let u, let served):
+                    let priced = u.priced(for: served ?? settings.model)
+                    update(replyID) { $0.usage = ($0.usage ?? .zero) + priced; if let s = served, s != $0.model { $0.model = s } }
+                    record(usage: u, model: served ?? settings.model)
                 }
             }
             guard let fin = finished else { throw ClaudeError.badOutput }
@@ -297,9 +378,12 @@ final class AppState: ObservableObject {
                 var results: [[String: Any]] = []
                 for c in calls {
                     try Task.checkCancellation()
-                    var step = Self.step(for: c.name, input: c.input)
+                    var step = Self.pageStep(for: c.name, input: c.input) ?? Self.step(for: c.name, input: c.input)
                     update(replyID) { $0.steps.append(step) }
-                    let out = await runTool(name: c.name, input: c.input, idx: idx, files: files, work: work)
+                    let out: Any
+                    if Self.pageToolNames.contains(c.name) { out = await runPageTool(name: c.name, input: c.input) }
+                    else if c.name == "draw_picture" { out = await runDrawTool(input: c.input, replyID: replyID) }
+                    else { out = await runTool(name: c.name, input: c.input, idx: idx, files: files, work: work) }
                     step.done = true
                     update(replyID) { m in if let j = m.steps.firstIndex(where: { $0.id == step.id }) { m.steps[j].done = true } }
                     results.append(["type": "tool_result", "tool_use_id": c.id, "content": out])
@@ -400,6 +484,12 @@ final class AppState: ObservableObject {
                    input: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
         ClaudeTool(name: "open_page", description: "Open a web page by URL and read its text (scripts, styles and tags removed, up to 40,000 characters). Use it to look at links from pages the user sent you, documentation, or a search like https://duckduckgo.com/html/?q=words.",
                    input: ["type": "object", "properties": ["url": ["type": "string"]], "required": ["url"]]),
+        ClaudeTool(name: "list_bugs", description: "The bug list from the app: numbered open bugs (file, line, what is wrong) and the fixed ones.",
+                   input: ["type": "object", "properties": [:], "required": []]),
+        ClaudeTool(name: "mark_bug_fixed", description: "Check off a bug in the app's bug list after you fixed and saved it. Use the number from list_bugs or the Fix request.",
+                   input: ["type": "object", "properties": ["number": ["type": "integer"]], "required": ["number"]]),
+        ClaudeTool(name: "add_bug", description: "Add a bug you noticed to the app's bug list.",
+                   input: ["type": "object", "properties": ["file": ["type": "string"], "line": ["type": "integer"], "what": ["type": "string"]], "required": ["what"]]),
         ClaudeTool(name: "save_to_github", description: "Commit every changed file in the workspace to the branch on GitHub in one commit. The cache version in index.html is bumped for you. The app then reloads Windows 12 with the new version and the website updates in about two minutes. Write a short, friendly commit message that says what changed.",
                    input: ["type": "object", "properties": ["message": ["type": "string"]], "required": ["message"]]),
     ]
@@ -425,6 +515,9 @@ final class AppState: ObservableObject {
             let path = input["path"] as? String ?? "?"
             return ChatStep(icon: "checkmark.shield", title: "Checking \(path) for errors", path: path)
         case "save_to_github": return ChatStep(icon: "icloud.and.arrow.up", title: "Saving to GitHub: \(input["message"] as? String ?? "")")
+        case "list_bugs": return ChatStep(icon: "ladybug", title: "Looking at the bug list")
+        case "mark_bug_fixed": return ChatStep(icon: "checkmark.circle", title: "Checking off bug \(input["number"] as? Int ?? 0)")
+        case "add_bug": return ChatStep(icon: "ladybug", title: "Adding a bug: \((input["what"] as? String ?? "").prefix(50))")
         case "open_page": return ChatStep(icon: "safari", title: "Opening \((input["url"] as? String ?? "").prefix(80))")
         default: return ChatStep(icon: "wrench", title: name)
         }
@@ -524,6 +617,28 @@ final class AppState: ObservableObject {
                 guard let path = input["path"] as? String else { return "Error: path is required." }
                 let text = try await current(path)
                 return Workspace.checkJS(text, name: path)
+            case "list_bugs":
+                if bugs.isEmpty { return "The bug list is empty." }
+                var out = "Open bugs:\n"
+                var n = 0
+                for b in bugs where !b.fixed { n += 1; out += "\(n). \(b.file.isEmpty ? "(no file)" : b.file)\(b.line > 0 ? " line \(b.line)" : ""): \(b.what)\n" }
+                if n == 0 { out += "(none)\n" }
+                let fixed = bugs.filter { $0.fixed }
+                if !fixed.isEmpty { out += "\nFixed: " + fixed.prefix(20).map { $0.what }.joined(separator: "; ") }
+                return out
+            case "mark_bug_fixed":
+                guard let n = input["number"] as? Int else { return "Error: number is required." }
+                let open = bugs.filter { !$0.fixed }
+                guard n >= 1, n <= open.count else { return "Error: there is no open bug \(n). Call list_bugs." }
+                if let i = bugs.firstIndex(where: { $0.id == open[n - 1].id }) { bugs[i].fixed = true }
+                if activeBug == open[n - 1].id { activeBug = nil }
+                return "Checked off: \(open[n - 1].what)"
+            case "add_bug":
+                guard let what = input["what"] as? String, !what.isEmpty else { return "Error: what is required." }
+                var b = Bug(file: input["file"] as? String ?? "", line: input["line"] as? Int ?? 0, what: what, commit: current?.shortSha)
+                b.foundBy = "claude"
+                bugs.insert(b, at: 0)
+                return "Added to the bug list."
             case "open_page":
                 guard let raw = input["url"] as? String, let u = URL(string: raw.trimmingCharacters(in: .whitespaces)), let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http", u.host != nil else { return "Error: a full http(s) URL is required." }
                 var r = URLRequest(url: u, timeoutInterval: 30)

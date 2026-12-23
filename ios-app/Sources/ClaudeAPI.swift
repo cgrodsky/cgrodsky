@@ -110,6 +110,7 @@ struct ClaudeAPI {
             throw ClaudeError.http(status, msg)
         }
         guard let json = parsed, let content = json["content"] as? [[String: Any]] else { throw ClaudeError.badOutput }
+        if let u = json["usage"] as? [String: Any] { Self.onUsage?(Self.usage(from: u, output: u["output_tokens"] as? Int ?? 0), json["model"] as? String ?? model) }
         let stop = json["stop_reason"] as? String ?? ""
         if stop == "refusal" {
             let details = json["stop_details"] as? [String: Any]
@@ -136,6 +137,7 @@ enum ClaudeEvent {
     case text(String)                           // a piece of the answer
     case toolUse(id: String, name: String, input: [String: Any])
     case finished(stopReason: String, content: [[String: Any]])
+    case usage(Usage, model: String?)           // tokens of this request, and the model that really answered
 }
 
 /// A tool Claude may call. `input` is a JSON Schema object.
@@ -220,6 +222,8 @@ extension ClaudeAPI {
 
     /// Reads server-sent events and rebuilds the content blocks.
     private func parseSSE(_ bytes: URLSession.AsyncBytes, emit: @escaping (ClaudeEvent) -> Void) async throws {
+        var usage = Usage()
+        var servedModel: String?
         var blocks: [[String: Any]] = []        // finished and in-progress blocks, by index
         var partialJSON: [Int: String] = [:]    // tool input being streamed
         var stopReason = ""
@@ -263,8 +267,19 @@ extension ClaudeAPI {
                     blocks[i]["input"] = input
                     emit(.toolUse(id: blocks[i]["id"] as? String ?? "", name: blocks[i]["name"] as? String ?? "", input: input))
                 }
+            case "message_start":
+                if let m = json["message"] as? [String: Any] {
+                    servedModel = m["model"] as? String
+                    if let u = m["usage"] as? [String: Any] { usage = Self.usage(from: u, output: 0) }
+                }
             case "message_delta":
                 if let d = json["delta"] as? [String: Any], let s = d["stop_reason"] as? String { stopReason = s }
+                if let u = json["usage"] as? [String: Any] {
+                    usage.output = u["output_tokens"] as? Int ?? usage.output
+                    if let i = u["input_tokens"] as? Int { usage.input = i }
+                    if let c = u["cache_read_input_tokens"] as? Int { usage.cacheRead = c }
+                    if let c = u["cache_creation_input_tokens"] as? Int { usage.cacheWrite = c }
+                }
             case "error":
                 let e = json["error"] as? [String: Any]
                 blocks.append(["type": "_error", "text": (e?["message"] as? String) ?? "stream error"])
@@ -300,7 +315,19 @@ extension ClaudeAPI {
                 i >= last || ["text", "fallback"].contains(b["type"] as? String ?? "")
             }.map { $0.element }
         }
+        emit(.usage(usage, model: servedModel))
         if stopReason == "refusal" { throw ClaudeError.refused("") }
         emit(.finished(stopReason: stopReason, content: content))
+    }
+}
+
+
+extension ClaudeAPI {
+    /// Called with the usage of every non-streaming request (Find bugs, file picking), so it is counted too.
+    static var onUsage: ((Usage, String) -> Void)?
+
+    static func usage(from u: [String: Any], output: Int) -> Usage {
+        Usage(input: u["input_tokens"] as? Int ?? 0, output: output,
+              cacheRead: u["cache_read_input_tokens"] as? Int ?? 0, cacheWrite: u["cache_creation_input_tokens"] as? Int ?? 0)
     }
 }
