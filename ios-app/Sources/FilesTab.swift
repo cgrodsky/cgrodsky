@@ -66,6 +66,12 @@ struct FilesTab: View {
                             FileRow(name: e.path, icon: FileKind.icon(for: e.path), size: e.size, depth: 0, selected: target?.path == e.path) { target = FileTarget(path: e.path, line: nil) }
                         }
                     }
+                    if !state.memoryFiles.isEmpty {
+                        Text("MEMORY").font(.system(size: 11, weight: .bold)).foregroundColor(M3.onSurfaceVariant).padding(.top, 12).padding(.bottom, 4)
+                        ForEach(state.memoryFiles) { f in
+                            FileRow(name: f.name, icon: "brain", size: f.bytes, depth: 0, selected: target?.path == "memory:" + f.name) { target = FileTarget(path: "memory:" + f.name, line: nil) }
+                        }
+                    }
                     let uploads = state.allAttachments
                     if !uploads.isEmpty {
                         Text("YOUR UPLOADS").font(.system(size: 11, weight: .bold)).foregroundColor(M3.onSurfaceVariant).padding(.top, 12).padding(.bottom, 4)
@@ -231,9 +237,11 @@ struct FileViewer: View {
     @State private var bytes = 0
 
     private var isUpload: Bool { target?.path.hasPrefix("upload:") ?? false }
+    private var isMemory: Bool { target?.path.hasPrefix("memory:") ?? false }
     private var title: String {
         guard let t = target else { return "" }
         if isUpload { return state.allAttachments.first { "upload:" + $0.stored == t.path }?.name ?? "upload" }
+        if isMemory { return String(t.path.dropFirst(7)) }
         return t.path
     }
 
@@ -297,6 +305,19 @@ struct FileViewer: View {
             guard let a = state.allAttachments.first(where: { "upload:" + $0.stored == t.path }), let data = UploadStore.data(of: a) else { note = "This upload is gone."; return }
             bytes = data.count
             show(data: data, name: a.name)
+            loadedKey = key
+            return
+        }
+        if isMemory {
+            let name = String(t.path.dropFirst(7))
+            guard let (ttl, entries) = MemoryStore.entries(of: name) else { note = "This memory file is gone."; return }
+            var s = "\(ttl)\n\(entries.count) messages\n"
+            for (i, e) in entries.enumerated() {
+                s += "\n── [\(i)] \(e.role)\(e.time.map { " · " + String($0.prefix(16)) } ?? "") ──\n\(e.text)\n"
+                if s.count > 2_500_000 { s += "\n(stopped here, the file is very long)"; break }
+            }
+            bytes = s.utf8.count
+            text = s
             loadedKey = key
             return
         }

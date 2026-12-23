@@ -38,6 +38,9 @@ A SwiftUI iPad app for the Windows 12 project.
 * **Eye / pencil switch** on the Windows 12 tab: eye uses Windows 12 normally; pencil makes a tap on any
   text or picture open a sheet to edit it (Claude changes the code and saves), ask Claude about it, report a
   bug or have Claude fix one right there.
+* **Memory folder** (Settings › Memory, and `Win12 Manager › memory` in the Files app): chat history JSON files
+  Claude searches with `memory_list` / `memory_search` / `memory_read`. Long chats are compacted: the older part
+  is archived there and replaced by a recap. Attach a chat JSON in the chat, or import it in Settings.
 * **Side panel** on the Windows 12 tab (handle at the left edge): skip back and forward through versions,
   jump to the newest, open chat / bugs / files / settings, reset the saved Windows 12 data, lock the app.
 * **Lock code** – asked every time the app opens (starts as a code the owner chose; change it in Settings).

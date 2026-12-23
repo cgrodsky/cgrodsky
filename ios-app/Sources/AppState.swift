@@ -42,6 +42,7 @@ final class AppState: ObservableObject {
     @Published var lastSave: String?                       // "Saved 1a2b3c4: fixed the dog menu"
     @Published var inspectMode = false { didSet { applyInspectMode() } }   // pencil: tap things in Windows 12
     @Published var inspectHit: InspectHit?                 // what was tapped in pencil mode
+    @Published var memoryFiles: [MemoryFile] = MemoryStore.list()   // the memory folder (Documents/memory)
     private var activeBug: UUID?                           // bug being fixed by the current chat run
     private var chatRun = 0                                // identity of the current chat task
     private var treeCache: [String: [TreeEntry]] = [:]     // full repo tree per commit sha
@@ -263,7 +264,48 @@ final class AppState: ObservableObject {
         persistChat()
     }
 
-    func addAttachment(_ a: Attachment) { pendingAttachments.append(a) }
+    func addAttachment(_ a: Attachment) {
+        // A chat history JSON goes into the memory folder as well, so Claude can search it later.
+        if a.name.lowercased().hasSuffix(".json"), let data = UploadStore.data(of: a), MemoryStore.looksLikeChat(data) {
+            switch MemoryStore.importJSON(data: data, suggestedName: a.name) {
+            case .success(let f):
+                refreshMemory()
+                chat.append(ChatMessage(role: .note, text: "Saved to memory: \(f.name) (\(f.count) messages). Claude can search it with memory_search."))
+                persistChat()
+                return
+            case .failure: break
+            }
+        }
+        pendingAttachments.append(a)
+    }
+
+    func refreshMemory() { memoryFiles = MemoryStore.list() }
+
+    /// When a chat gets long, the older part is moved to a memory file and replaced by a short recap,
+    /// so each request stays small and nothing is lost.
+    func compactIfNeeded() async {
+        let turns = chat.filter { $0.role == .user || $0.role == .assistant }
+        let chars = turns.reduce(0) { $0 + $1.text.count + $1.thinking.count / 4 }
+        guard turns.count > 44 || chars > 240_000 else { return }
+        let keepFrom = max(0, chat.count - 12)
+        let older = Array(chat[..<keepFrom])
+        guard older.filter({ $0.role == .user || $0.role == .assistant }).count >= 6 else { return }
+        let title = conversations.first(where: { $0.id == currentChatID })?.title ?? Conversation.title(from: chat)
+        guard let file = MemoryStore.archive(title: title, messages: older) else { return }
+        refreshMemory()
+        var recap = "Older part of this chat (\(file.count) messages) was moved to memory file \(file.name)."
+        if settings.hasKey {
+            let api = ClaudeAPI(apiKey: settings.apiKey, model: "claude-sonnet-5-6")
+            let text = older.filter { $0.role == .user || $0.role == .assistant }.map { "\($0.role.rawValue): \($0.text.prefix(3_000))" }.joined(separator: "\n\n")
+            let prompt = "Write a recap of this chat for Claude to keep working from. Keep every decision, every thing that was built or changed (with file names), what the user likes and dislikes, open problems, and the user's way of talking. Under 700 words, plain text.\n\n" + String(text.suffix(150_000))
+            if let s = try? await api.send(system: [], messages: [["role": "user", "content": prompt]], maxTokens: 2_000, effort: "low") {
+                recap += "\n\n" + s.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        let keep = Array(chat[keepFrom...])
+        chat = [ChatMessage(role: .note, text: "Memory recap: " + recap)] + keep
+        persistChat()
+    }
     func removeAttachment(_ a: Attachment) { pendingAttachments.removeAll { $0.id == a.id } }
 
     /// Tells the Windows 12 page whether taps should pick elements (pencil) or work normally (eye).
@@ -326,6 +368,7 @@ final class AppState: ObservableObject {
         chatTask = Task { [weak self] in
             guard let self = self else { return }
             do {
+                await self.compactIfNeeded()
                 try await self.runAgent(replyID: replyID, commit: commit)
             } catch is CancellationError {
             } catch {
@@ -452,6 +495,10 @@ final class AppState: ObservableObject {
         if let m = memory, !m.isEmpty {
             blocks.append(SystemBlock(text: "===== Your notes from earlier sessions (MEMORY.md) =====\n" + m, cached: true))
         }
+        let mem = MemoryStore.summaryForPrompt()
+        if !mem.isEmpty { blocks.append(SystemBlock(text: mem)) }
+        let recaps = chat.filter { $0.role == .note && $0.text.hasPrefix("Memory recap:") }.map { $0.text }
+        if !recaps.isEmpty { blocks.append(SystemBlock(text: "Earlier part of this chat, compacted (the full messages are in the memory file named below):\n" + recaps.joined(separator: "\n\n"))) }
         blocks.append(SystemBlock(text: "Code files in this version (use the tools to read them; paths are relative to the Windows 12 folder):\n" + ContextBuilder.fileList(files), cached: true))
         if !work.files.isEmpty {
             blocks.append(SystemBlock(text: "Unsaved edits are waiting in the workspace from earlier: " + work.files.keys.sorted().joined(separator: ", ") + ". read_file shows them. Save them with save_to_github when they are ready, or tell the user if they should be dropped."))
@@ -534,6 +581,12 @@ final class AppState: ObservableObject {
                    input: ["type": "object", "properties": ["number": ["type": "integer"]], "required": ["number"]]),
         ClaudeTool(name: "add_bug", description: "Add a bug you noticed to the app's bug list.",
                    input: ["type": "object", "properties": ["file": ["type": "string"], "line": ["type": "integer"], "what": ["type": "string"]], "required": ["what"]]),
+        ClaudeTool(name: "memory_list", description: "The memory folder: JSON files of earlier chats (older parts of long chats, and chat histories the user imported, including the whole project chat from Claude Code). Each line: file name, title, message count, date.",
+                   input: ["type": "object", "properties": [:], "required": []]),
+        ClaudeTool(name: "memory_search", description: "Search every message in the memory folder. All words of the query must appear in a message. Returns file, message index, role and a snippet; read around a hit with memory_read. Use it whenever the user mentions something from before, asks what was decided, or says 'remember'.",
+                   input: ["type": "object", "properties": ["query": ["type": "string"], "limit": ["type": "integer", "description": "max hits, default 20"], "file": ["type": "string", "description": "only this file (optional)"]], "required": ["query"]]),
+        ClaudeTool(name: "memory_read", description: "Read messages of a memory file by index: start and count (up to 80). Oldest first.",
+                   input: ["type": "object", "properties": ["file": ["type": "string"], "start": ["type": "integer"], "count": ["type": "integer"]], "required": ["file"]]),
         ClaudeTool(name: "save_to_github", description: "Commit every changed file in the workspace to the branch on GitHub in one commit. The cache version in index.html is bumped for you. The app then reloads Windows 12 with the new version and the website updates in about two minutes. Write a short, friendly commit message that says what changed.",
                    input: ["type": "object", "properties": ["message": ["type": "string"]], "required": ["message"]]),
     ]
@@ -562,6 +615,9 @@ final class AppState: ObservableObject {
         case "list_bugs": return ChatStep(icon: "ladybug", title: "Looking at the bug list")
         case "mark_bug_fixed": return ChatStep(icon: "checkmark.circle", title: "Checking off bug \(input["number"] as? Int ?? 0)")
         case "add_bug": return ChatStep(icon: "ladybug", title: "Adding a bug: \((input["what"] as? String ?? "").prefix(50))")
+        case "memory_list": return ChatStep(icon: "brain", title: "Looking at the memory folder")
+        case "memory_search": return ChatStep(icon: "brain", title: "Remembering: \((input["query"] as? String ?? "").prefix(60))")
+        case "memory_read": return ChatStep(icon: "brain", title: "Reading memory \((input["file"] as? String ?? "").prefix(50)) from \(input["start"] as? Int ?? 0)")
         case "open_page": return ChatStep(icon: "safari", title: "Opening \((input["url"] as? String ?? "").prefix(80))")
         default: return ChatStep(icon: "wrench", title: name)
         }
@@ -677,6 +733,18 @@ final class AppState: ObservableObject {
                 if let i = bugs.firstIndex(where: { $0.id == open[n - 1].id }) { bugs[i].fixed = true }
                 if activeBug == open[n - 1].id { activeBug = nil }
                 return "Checked off: \(open[n - 1].what)"
+            case "memory_list":
+                let files = MemoryStore.list()
+                if files.isEmpty { return "The memory folder is empty. Chats are archived here when they get long, and the user can import chat history JSON files." }
+                return files.map { "\($0.name): \u{201C}\($0.title)\u{201D}, \($0.count) messages, \(Fmt.absolute.string(from: $0.date)), from \($0.source)" }.joined(separator: "\n")
+            case "memory_search":
+                guard let q = input["query"] as? String, !q.trimmingCharacters(in: .whitespaces).isEmpty else { return "Error: query is required." }
+                let hits = MemoryStore.search(q, limit: max(1, min(input["limit"] as? Int ?? 20, 60)), file: input["file"] as? String)
+                if hits.isEmpty { return "No message in memory contains all of: \(q). Try fewer or different words." }
+                return hits.map { "\($0.file) [\($0.index)] \($0.role)\($0.time.map { " " + String($0.prefix(10)) } ?? ""): \($0.snippet)" }.joined(separator: "\n")
+            case "memory_read":
+                guard let f = input["file"] as? String, !f.isEmpty else { return "Error: file is required." }
+                return MemoryStore.read(f, start: input["start"] as? Int ?? 0, count: input["count"] as? Int ?? 30)
             case "add_bug":
                 guard let what = input["what"] as? String, !what.isEmpty else { return "Error: what is required." }
                 var b = Bug(file: input["file"] as? String ?? "", line: input["line"] as? Int ?? 0, what: what, commit: self.current?.shortSha)

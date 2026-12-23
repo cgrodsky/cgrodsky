@@ -62,6 +62,8 @@ struct SettingsView: View {
                 }
                 .m3Card()
 
+                MemoryCard()
+
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Lock code").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
                     Text("The app asks for this code every time it opens, so nobody else can change Windows 12 from your iPad.")
@@ -148,5 +150,67 @@ struct SettingsView: View {
         branch = AppSettings.defaultBranch
         folder = AppSettings.defaultFolder
         model = AppSettings.defaultModel
+    }
+}
+
+
+/// The memory folder: imported chat histories and archived chats. Also reachable in the Files app.
+struct MemoryCard: View {
+    @EnvironmentObject var state: AppState
+    @State private var importing = false
+    @State private var note: String?
+    @State private var deleting: MemoryFile?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Memory").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
+                Spacer()
+                Button { importing = true } label: { Label("Import chat JSON", systemImage: "square.and.arrow.down") }.buttonStyle(M3TonalButton())
+            }
+            Text("Chat history files Claude can search and read with memory_search and memory_read. When a chat gets long, its older part is moved here and replaced by a recap, so nothing is lost. The folder is Win12 Manager › memory in the Files app: you can drop JSON files there too.")
+                .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+            if state.memoryFiles.isEmpty {
+                Text("Nothing here yet.").font(.system(size: 13)).foregroundColor(M3.outline)
+            }
+            ForEach(state.memoryFiles) { f in
+                HStack(spacing: 10) {
+                    Image(systemName: "brain").foregroundColor(M3.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(f.title).font(.system(size: 14, weight: .semibold)).foregroundColor(M3.onSurface).lineLimit(1)
+                        Text("\(f.name) · \(f.count) messages · \(Fmt.bytes(f.bytes)) · \(Fmt.absolute.string(from: f.date))").font(.system(size: 11)).foregroundColor(M3.onSurfaceVariant).lineLimit(1)
+                    }
+                    Spacer()
+                    Button { state.openFile("memory:" + f.name) } label: { Image(systemName: "doc.text.magnifyingglass") }.buttonStyle(M3IconButton())
+                    Button { deleting = f } label: { Image(systemName: "trash") }.buttonStyle(M3IconButton())
+                }
+                .padding(.vertical, 4)
+            }
+            if let n = note { Text(n).font(.system(size: 13)).foregroundColor(M3.error) }
+        }
+        .m3Card()
+        .onAppear { state.refreshMemory() }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText, .item], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                var ok = 0
+                for u in urls {
+                    let scoped = u.startAccessingSecurityScopedResource()
+                    defer { if scoped { u.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? Data(contentsOf: u) else { note = "Could not read \(u.lastPathComponent)."; continue }
+                    switch MemoryStore.importJSON(data: data, suggestedName: u.lastPathComponent) {
+                    case .success: ok += 1
+                    case .failure(let why): note = "\(u.lastPathComponent): \(why)"
+                    }
+                }
+                if ok > 0 { note = "Imported \(ok) file\(ok == 1 ? "" : "s")." }
+                state.refreshMemory()
+            case .failure(let e): note = e.localizedDescription
+            }
+        }
+        .alert("Delete this memory file?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Delete", role: .destructive) { if let f = deleting { MemoryStore.delete(f.name); state.refreshMemory() }; deleting = nil }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: { Text(deleting?.name ?? "") }
     }
 }

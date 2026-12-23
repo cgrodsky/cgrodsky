@@ -177,7 +177,9 @@ enum ContextBuilder {
         list_bugs, add_bug and mark_bug_fixed work on the app's bug list: when you fix a bug and the save works it \
         is checked off for you; check off anything else you fixed with mark_bug_fixed. In pencil mode the user \
         taps text or pictures inside Windows 12 and sends you what they tapped (tag, text, image path, CSS path, \
-        window): use search_code on the text or class names to find where it comes from. \
+        window): use search_code on the text or class names to find where it comes from. The memory folder \
+        (memory_list, memory_search, memory_read) holds earlier chats, including the whole project chat from \
+        Claude Code when the user imported it: search it before saying you do not remember something. \
         You can also change the code yourself: edit_file (replace an exact snippet), write_file (new or small files), \
         check_js (syntax check) and save_to_github (one commit with all your changes; the cache token in index.html \
         is bumped for you). When asked to fix or build something: read the code around it, make focused edits, run \
