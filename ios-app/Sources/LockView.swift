@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Asks for the lock code when the app opens. The code is checked against a hash in the Keychain.
+/// The lock screen, in the style of an Android PIN screen: a big clock, dots for the digits typed and a round
+/// number pad. The code is checked against a hash in the Keychain.
 struct LockView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var settings: AppSettings
@@ -9,61 +10,84 @@ struct LockView: View {
     @State private var wrong = false
     @State private var lockedUntil: Date = UserDefaults.standard.object(forKey: "lockUntil") as? Date ?? .distantPast
     @State private var now = Date()
-    @FocusState private var focused: Bool
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var waitSeconds: Int { max(0, Int(lockedUntil.timeIntervalSince(now).rounded(.up))) }
+
+    private static let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "h:mm"; return f }()
+    private static let day: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE, MMM d"; return f }()
+    private let keys: [[String]] = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["del", "0", "ok"]]
 
     var body: some View {
         ZStack {
             M3.background.ignoresSafeArea()
-            VStack(spacing: 22) {
-                Image(systemName: "lock.fill").font(.system(size: 44)).foregroundColor(M3.primary)
-                Text("Win12 Manager").font(.system(size: 26, weight: .bold)).foregroundColor(M3.onSurface)
-                Text("Type the lock code to open the app.").font(.system(size: 15)).foregroundColor(M3.onSurfaceVariant)
+            VStack(spacing: 18) {
+                Text(Self.clock.string(from: now))
+                    .font(.system(size: 76, weight: .regular))
+                    .foregroundColor(M3.primary)
+                Text(Self.day.string(from: now))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundColor(M3.onSurfaceVariant)
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill").font(.system(size: 13, weight: .semibold))
+                    Text("Enter your PIN").font(.system(size: 15, weight: .medium))
+                }
+                .foregroundColor(M3.onSurface)
+                .padding(.top, 10)
                 HStack(spacing: 14) {
                     ForEach(0..<max(4, code.count), id: \.self) { i in
                         Circle()
-                            .fill(i < code.count ? M3.primary : M3.surfaceContainerHighest)
-                            .frame(width: 16, height: 16)
-                            .overlay(Circle().stroke(M3.outlineVariant, lineWidth: 1))
+                            .fill(i < code.count ? M3.primary : Color.clear)
+                            .frame(width: 14, height: 14)
+                            .overlay(Circle().stroke(i < code.count ? M3.primary : M3.outline, lineWidth: 1.5))
                     }
                 }
+                .frame(height: 20)
                 .modifier(Shake(times: CGFloat(shake)))
-                if waitSeconds > 0 {
-                    Text("Too many tries. Wait \(waitSeconds) s.").font(.system(size: 14, weight: .semibold)).foregroundColor(M3.error)
-                } else if wrong {
-                    Text("That is not it. Try again.").font(.system(size: 14, weight: .semibold)).foregroundColor(M3.error)
+                Group {
+                    if waitSeconds > 0 {
+                        Text("Too many tries. Wait \(waitSeconds) s.").foregroundColor(M3.error)
+                    } else if wrong {
+                        Text("Wrong PIN. Try again.").foregroundColor(M3.error)
+                    } else {
+                        Text(" ")
+                    }
                 }
-                // A hidden field drives the number pad; the dots above show progress.
-                TextField("", text: $code)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
-                    .focused($focused)
-                    .frame(width: 1, height: 1)
-                    .opacity(0.02)
-                    .onChange(of: code) { v in
-                        wrong = false
-                        guard waitSeconds == 0 else { if !v.isEmpty { code = "" }; return }
-                        if v.count >= 4 && settings.checkPasscode(v) {
-                            succeed()
-                        } else if v.count >= 8 {
-                            fail()
+                .font(.system(size: 14, weight: .semibold))
+                VStack(spacing: 14) {
+                    ForEach(keys, id: \.self) { row in
+                        HStack(spacing: 22) {
+                            ForEach(row, id: \.self) { k in
+                                Button { tap(k) } label: { keyLabel(k) }
+                                    .buttonStyle(PinKeyStyle(accent: k == "ok", plain: k == "del"))
+                                    .disabled(waitSeconds > 0 || (k == "ok" && code.count < 4))
+                            }
                         }
                     }
-                Button("Open") {
-                    if settings.checkPasscode(code) { succeed() } else { fail() }
                 }
-                .buttonStyle(M3FilledButton())
-                .disabled(code.count < 4 || waitSeconds > 0)
-                Button("Keyboard") { focused = true }.buttonStyle(M3TextButton())
             }
-            .padding(40)
-            .frame(maxWidth: 420)
-            .m3Card(color: M3.surfaceContainer)
-            .padding()
+            .padding(32)
         }
-        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { focused = true } }
         .onReceive(tick) { t in now = t }
+    }
+
+    @ViewBuilder private func keyLabel(_ k: String) -> some View {
+        if k == "del" { Image(systemName: "delete.left").font(.system(size: 24, weight: .regular)) }
+        else if k == "ok" { Image(systemName: "arrow.right").font(.system(size: 24, weight: .semibold)) }
+        else { Text(k).font(.system(size: 30, weight: .regular)) }
+    }
+
+    private func tap(_ k: String) {
+        guard waitSeconds == 0 else { return }
+        wrong = false
+        switch k {
+        case "del": if !code.isEmpty { code.removeLast() }
+        case "ok": if settings.checkPasscode(code) { succeed() } else { fail() }
+        default:
+            guard code.count < 8 else { return }
+            code += k
+            if code.count >= 4 && settings.checkPasscode(code) { succeed() }
+            else if code.count >= 8 { fail() }
+        }
     }
 
     private func succeed() {
@@ -85,6 +109,28 @@ struct LockView: View {
             lockedUntil = Date().addingTimeInterval(wait)
             UserDefaults.standard.set(lockedUntil, forKey: "lockUntil")
         }
+    }
+}
+
+/// A round PIN pad key. Pressing it squares the circle off a little, the way Android's keys do.
+struct PinKeyStyle: ButtonStyle {
+    var accent = false
+    var plain = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundColor(accent ? M3.onPrimary : M3.onSurface)
+            .frame(width: 84, height: 84)
+            .background(
+                RoundedRectangle(cornerRadius: configuration.isPressed ? 26 : 42, style: .continuous)
+                    .fill(accent ? M3.primary : (plain ? Color.clear : M3.surfaceContainerHigh))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: configuration.isPressed ? 26 : 42, style: .continuous)
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
+            )
+            .opacity(enabled ? 1 : 0.4)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 

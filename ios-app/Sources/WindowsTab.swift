@@ -16,9 +16,10 @@ struct WindowsTab: View {
             }
             if state.current != nil {
                 VersionChip(hidden: $chipHidden)
+                    .id(settings.palette)
                     .padding(.top, 6)
             }
-            Win12Sidebar()
+            Win12Sidebar().id(settings.palette)
             if state.inspectMode {
                 VStack {
                     Spacer()

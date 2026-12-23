@@ -26,6 +26,21 @@ struct SettingsView: View {
                 SectionTitle(text: "Settings")
 
                 VStack(alignment: .leading, spacing: 14) {
+                    Text("Material You colours").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
+                    Text("Pick a colour set, like choosing wallpaper colours on Android. The whole app changes with it.")
+                        .font(.system(size: 13)).foregroundColor(M3.onSurfaceVariant)
+                    HStack(spacing: 14) {
+                        ForEach(M3Palette.all) { p in
+                            Button { settings.palette = p.id } label: { PaletteSwatch(palette: p, selected: settings.palette == p.id) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(p.name)
+                        }
+                    }
+                    Text(M3Palette.named(settings.palette).name).font(.system(size: 13, weight: .semibold)).foregroundColor(M3.onSurface)
+                }
+                .m3Card()
+
+                VStack(alignment: .leading, spacing: 14) {
                     Text("Claude").font(.system(size: 16, weight: .semibold)).foregroundColor(M3.primary)
                     HStack(alignment: .bottom, spacing: 10) {
                         M3TextField(label: "API key", text: $key, placeholder: "sk-ant-…", secure: !showKey, code: true)
@@ -110,6 +125,7 @@ struct SettingsView: View {
             .padding(20)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .id(settings.palette)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(M3.background)
@@ -170,6 +186,33 @@ struct SettingsView: View {
     }
 }
 
+
+/// One colour set shown the way Android's theme picker shows it: a circle with the main tone on top and two tones below.
+struct PaletteSwatch: View {
+    let palette: M3Palette
+    let selected: Bool
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(hex: palette.high)).frame(width: 64, height: 64)
+            VStack(spacing: 0) {
+                Rectangle().fill(Color(hex: palette.primary)).frame(height: 24)
+                HStack(spacing: 0) {
+                    Rectangle().fill(Color(hex: palette.secondaryContainer))
+                    Rectangle().fill(Color(hex: palette.tertiary))
+                }
+                .frame(height: 24)
+            }
+            .frame(width: 48, height: 48)
+            .clipShape(Circle())
+            if selected {
+                Circle().fill(Color(hex: palette.onPrimary)).frame(width: 24, height: 24)
+                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundColor(Color(hex: palette.primary))
+            }
+        }
+        .overlay(Circle().stroke(selected ? Color(hex: palette.primary) : Color.clear, lineWidth: 3).frame(width: 70, height: 70))
+        .frame(width: 72, height: 72)
+    }
+}
 
 /// The memory folder: imported chat histories and archived chats. Also reachable in the Files app.
 struct MemoryCard: View {

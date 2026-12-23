@@ -177,12 +177,17 @@ extension AppState {
                     case "agent.custom_tool_use":
                         // A custom tool has no program behind it here. Answer it so the agent carries on and does the work itself.
                         let name = ev["name"] as? String ?? "tool"
-                        if let id = ev["id"] as? String {
+                        if let id = ev["id"] as? String, (ev["evaluated_permission"] as? String) != "deny" {
                             var events: [[String: Any]] = []
                             if (ev["evaluated_permission"] as? String) == "ask" { events.append(["type": "user.tool_confirmation", "tool_use_id": id, "result": "allow"]) }
                             events.append(["type": "user.custom_tool_result", "custom_tool_use_id": id, "content": [["type": "text", "text": "The tool \(name) has nothing behind it in this app. Do this step yourself with code in the sandbox (bash, write) and save the finished files in /mnt/session/outputs/."]]])
-                            col.answeredTool = true
-                            try? await api.send(sessionID: sessionID, events: events)
+                            do {
+                                try await api.send(sessionID: sessionID, events: events)
+                                col.answeredTool = true
+                            } catch {
+                                col.problem = "the app could not answer the agent's tool call: \(error.localizedDescription)"
+                                return false
+                            }
                         }
                         let customTitle = "Special agent asked for \(name); told it to do that itself"
                         Task { @MainActor in note("sparkles", customTitle) }
@@ -215,9 +220,14 @@ extension AppState {
                 col.timedOut = true
                 reader.cancel()
             }
-            do { try await reader.value }
+            do { try await withTaskCancellationHandler { try await reader.value } onCancel: { reader.cancel() } }
             catch { if col.timedOut { col.problem = col.problem ?? "the agent took more than 15 minutes, so the app stopped waiting" } else if !col.stopped { col.problem = col.problem ?? "the connection to the agent closed early: \(error.localizedDescription)" } }
             timeout.cancel()
+            if Task.isCancelled {
+                // Stop was tapped: halt the agent on the server too.
+                Task.detached { _ = try? await api.send(sessionID: sessionID, events: [["type": "user.interrupt"]]) }
+                return "Stopped before the special agent finished."
+            }
             if !col.stopped, col.problem == nil { col.problem = "the connection to the agent closed before it finished" }
             let answer = col.answer
             let problem = col.problem

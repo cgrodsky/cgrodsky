@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject var state: AppState
+    @EnvironmentObject var settings: AppSettings
 
     private let items = [
         NavItem(label: "Windows 12", icon: "desktopcomputer", activeIcon: "desktopcomputer"),
@@ -36,6 +37,7 @@ struct RootView: View {
                     .allowsHitTesting(state.tab == 0)
                 // The browser stays alive too, so the page is still there when you come back.
                 BrowserTab(model: state.browser)
+                    .id(settings.palette)
                     .opacity(state.tab == 3 ? 1 : 0)
                     .allowsHitTesting(state.tab == 3)
                 if state.tab == 1 {
@@ -51,6 +53,7 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             MaterialNavBar(selected: $state.tab, items: items, badges: [1: state.openBugCount])
+                .id(settings.palette)
         }
         .background(M3.background.ignoresSafeArea())
         .task {

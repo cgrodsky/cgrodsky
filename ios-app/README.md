@@ -48,6 +48,18 @@ A SwiftUI iPad app for the Windows 12 project.
 * **Settings** – Claude API key and GitHub token (Keychain only), model name, GitHub owner/repo/branch/folder,
   lock code.
 
+## Special agents
+
+Claude in the chat has a `run_agent` tool. It starts one of your Claude Managed Agents, shows what the agent is
+doing, and attaches the files it makes (pictures, sounds, 3D models) to the reply. Settings has a "Special agent"
+card for the default agent ID and environment ID. To use another agent, ask for it by name, for example
+"use the 3D agent to make a chair". Custom tools on an agent are answered by the app, which tells the agent to
+do that step itself with code.
+
+## Look
+
+The app uses Material You. Settings has six colour sets to pick from, and the lock screen is a PIN pad.
+
 ## Building
 
 There is no Xcode project checked in; `project.yml` is an [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec.

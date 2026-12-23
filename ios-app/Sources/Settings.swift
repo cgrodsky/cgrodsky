@@ -20,6 +20,7 @@ final class AppSettings: ObservableObject {
     @Published var folder: String { didSet { store("folder", folder) } }
     @Published var model: String { didSet { store("model", model) } }
     @Published var effort: String { didSet { store("effort", effort) } }
+    @Published var palette: String { didSet { store("palette", palette); M3.palette = M3Palette.named(palette) } }
     @Published var agentID: String { didSet { store("agentID", agentID) } }
     @Published var agentEnvironmentID: String { didSet { store("agentEnvironmentID", agentEnvironmentID) } }
     @Published var apiKey: String { didSet { Keychain.set(apiKey, account: Keychain.apiKeyAccount) } }
@@ -36,6 +37,7 @@ final class AppSettings: ObservableObject {
         folder = d.string(forKey: "folder") ?? Self.defaultFolder
         model = d.string(forKey: "model") ?? Self.defaultModel
         effort = UserDefaults.standard.string(forKey: "effort") ?? "medium"
+        palette = d.string(forKey: "palette") ?? "purple"
         agentID = d.string(forKey: "agentID") ?? Self.defaultAgentID
         agentEnvironmentID = d.string(forKey: "agentEnvironmentID") ?? Self.defaultAgentEnvironmentID
         apiKey = Keychain.get(Keychain.apiKeyAccount) ?? ""
