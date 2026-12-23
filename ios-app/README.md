@@ -24,6 +24,8 @@ A SwiftUI iPad app for the Windows 12 project.
     list has a **Fix it** button that sends Claude to fix it and save.
 * **Files tab** – every file of the shown version in a sidebar tree, plus your uploads, with a code viewer
   (line numbers, jump to line). **Ask Claude** starts a question about the file; **Bug** adds a bug for it.
+* **Browser tab** – search the web (DuckDuckGo) or type an address; **Send to Claude** attaches the page's
+  text and a screenshot to the chat. Claude also has an `open_page` tool to read links itself.
 * **Side panel** on the Windows 12 tab (handle at the left edge): skip back and forward through versions,
   jump to the newest, open chat / bugs / files / settings, reset the saved Windows 12 data, lock the app.
 * **Lock code** – asked every time the app opens (starts as a code the owner chose; change it in Settings).

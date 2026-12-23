@@ -87,7 +87,8 @@ struct Win12Sidebar: View {
                 SideAction(icon: "ladybug.fill", title: "Bugs", detail: state.openBugCount == 0 ? "None open" : "\(state.openBugCount) open", badge: state.openBugCount) { go(1) }
                 SideAction(icon: "folder.fill", title: "Files and code", detail: "Browse the shown version") { go(2) }
                 SideAction(icon: "clock.arrow.circlepath", title: "Timeline", detail: "\(state.commits.count) versions") { go(1) }
-                SideAction(icon: "gearshape.fill", title: "Settings", detail: "Keys, model, lock code") { go(3) }
+                SideAction(icon: "safari.fill", title: "Browser", detail: "Search the web, send pages to Claude") { go(3) }
+                SideAction(icon: "gearshape.fill", title: "Settings", detail: "Keys, model, lock code") { go(4) }
             }
 
             // Recent versions

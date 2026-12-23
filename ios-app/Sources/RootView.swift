@@ -7,6 +7,7 @@ struct RootView: View {
         NavItem(label: "Windows 12", icon: "desktopcomputer", activeIcon: "desktopcomputer"),
         NavItem(label: "Timeline", icon: "clock.arrow.circlepath", activeIcon: "clock.arrow.circlepath"),
         NavItem(label: "Files", icon: "folder", activeIcon: "folder.fill"),
+        NavItem(label: "Browser", icon: "safari", activeIcon: "safari.fill"),
         NavItem(label: "Settings", icon: "gearshape", activeIcon: "gearshape.fill"),
     ]
 
@@ -33,13 +34,17 @@ struct RootView: View {
                 WindowsTab()
                     .opacity(state.tab == 0 ? 1 : 0)
                     .allowsHitTesting(state.tab == 0)
+                // The browser stays alive too, so the page is still there when you come back.
+                BrowserTab(model: state.browser)
+                    .opacity(state.tab == 3 ? 1 : 0)
+                    .allowsHitTesting(state.tab == 3)
                 if state.tab == 1 {
                     TimelineTab()
                         .transition(.opacity)
                 } else if state.tab == 2 {
                     FilesTab()
                         .transition(.opacity)
-                } else if state.tab == 3 {
+                } else if state.tab == 4 {
                     SettingsView()
                         .transition(.opacity)
                 }

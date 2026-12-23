@@ -9,7 +9,8 @@ final class AppState: ObservableObject {
     let settings: AppSettings
 
     // Navigation
-    @Published var tab = 0                       // 0 Windows 12, 1 Timeline, 2 Files, 3 Settings
+    @Published var tab = 0                       // 0 Windows 12, 1 Timeline, 2 Files, 3 Browser, 4 Settings
+    let browser = BrowserModel()                 // the Browser tab's web view
     @Published var fileToOpen: FileTarget?       // set by chat steps / bugs: the Files tab opens it
     @Published var draftPrefill: String?         // text the chat box should start with ("About js/gta.js: ")
 
@@ -380,6 +381,8 @@ final class AppState: ObservableObject {
                    input: ["type": "object", "properties": ["path": ["type": "string"], "content": ["type": "string"]], "required": ["path", "content"]]),
         ClaudeTool(name: "check_js", description: "Check a JavaScript file in the workspace for syntax errors (it is parsed, not run). Always run this on every .js file you changed before saving.",
                    input: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
+        ClaudeTool(name: "open_page", description: "Open a web page by URL and read its text (scripts, styles and tags removed, up to 40,000 characters). Use it to look at links from pages the user sent you, documentation, or a search like https://duckduckgo.com/html/?q=words.",
+                   input: ["type": "object", "properties": ["url": ["type": "string"]], "required": ["url"]]),
         ClaudeTool(name: "save_to_github", description: "Commit every changed file in the workspace to the branch on GitHub in one commit. The cache version in index.html is bumped for you. The app then reloads Windows 12 with the new version and the website updates in about two minutes. Write a short, friendly commit message that says what changed.",
                    input: ["type": "object", "properties": ["message": ["type": "string"]], "required": ["message"]]),
     ]
@@ -405,6 +408,7 @@ final class AppState: ObservableObject {
             let path = input["path"] as? String ?? "?"
             return ChatStep(icon: "checkmark.shield", title: "Checking \(path) for errors", path: path)
         case "save_to_github": return ChatStep(icon: "icloud.and.arrow.up", title: "Saving to GitHub: \(input["message"] as? String ?? "")")
+        case "open_page": return ChatStep(icon: "safari", title: "Opening \((input["url"] as? String ?? "").prefix(80))")
         default: return ChatStep(icon: "wrench", title: name)
         }
     }
@@ -502,6 +506,22 @@ final class AppState: ObservableObject {
                 guard let path = input["path"] as? String else { return "Error: path is required." }
                 let text = try await current(path)
                 return Workspace.checkJS(text, name: path)
+            case "open_page":
+                guard let raw = input["url"] as? String, let u = URL(string: raw.trimmingCharacters(in: .whitespaces)), let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http", u.host != nil else { return "Error: a full http(s) URL is required." }
+                var r = URLRequest(url: u, timeoutInterval: 30)
+                r.setValue("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+                r.setValue("text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5", forHTTPHeaderField: "Accept")
+                let (data, resp) = try await URLSession.shared.data(for: r)
+                let http = resp as? HTTPURLResponse
+                guard let code = http?.statusCode, (200..<400).contains(code) else { return "Error: the page answered with status \(http?.statusCode ?? 0)." }
+                let mime = http?.mimeType ?? ""
+                if mime.contains("image") || mime.contains("pdf") || mime.contains("octet") { return "That is a \(mime) file, not a web page (\(Fmt.bytes(data.count)))." }
+                let raw2 = String(data: data.prefix(3_000_000), encoding: .utf8) ?? String(data: data.prefix(3_000_000), encoding: .isoLatin1) ?? ""
+                let text = Workspace.htmlToText(raw2)
+                let title = raw2.range(of: #"<title[^>]*>([\s\S]*?)</title>"#, options: [.regularExpression, .caseInsensitive]).map { String(raw2[$0]).replacingOccurrences(of: #"</?title[^>]*>"#, with: "", options: [.regularExpression, .caseInsensitive]) } ?? ""
+                var out = "Page: \(u.absoluteString)\nTitle: \(title.trimmingCharacters(in: .whitespacesAndNewlines))\n\n" + text
+                if out.count > 40_000 { out = String(out.prefix(40_000)) + "\n…(cut at 40,000 characters)" }
+                return out
             case "save_to_github":
                 guard settings.hasGitHubToken else { return "Error: there is no GitHub token in Settings, so nothing can be saved. Ask the user to add one." }
                 guard !work.files.isEmpty else { return "Error: nothing has been changed yet. Use edit_file or write_file first." }
@@ -750,6 +770,22 @@ final class Workspace {
             new = old + "a"
         }
         return (html.replacingOccurrences(of: "?v=" + old, with: "?v=" + new), old, new)
+    }
+
+    /// Turns HTML into readable text: scripts and styles dropped, tags removed, entities decoded, blank lines squeezed.
+    static func htmlToText(_ html: String) -> String {
+        var s = html
+        for pat in [#"<script[\s\S]*?</script>"#, #"<style[\s\S]*?</style>"#, #"<noscript[\s\S]*?</noscript>"#, #"<!--[\s\S]*?-->"#] {
+            s = s.replacingOccurrences(of: pat, with: " ", options: [.regularExpression, .caseInsensitive])
+        }
+        s = s.replacingOccurrences(of: #"<br\s*/?>|</p>|</div>|</li>|</tr>|</h[1-6]>|</section>|</article>|</header>|</footer>"#, with: "\n", options: [.regularExpression, .caseInsensitive])
+        s = s.replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+        let entities: [(String, String)] = [("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&mdash;", "-"), ("&ndash;", "-"), ("&hellip;", "…"), ("&copy;", "©")]
+        for (a, b) in entities { s = s.replacingOccurrences(of: a, with: b) }
+        s = s.replacingOccurrences(of: #"&#(\d+);"#, with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"[ \t\r\f\v]+"#, with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"\n\s*\n(\s*\n)+"#, with: "\n\n", options: .regularExpression)
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// A rough check that a file does not carry an API key or token.

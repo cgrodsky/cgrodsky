@@ -248,7 +248,7 @@ struct ChatSection: View {
                     Button { } label: { Label(settings.model, systemImage: "checkmark") }
                 }
                 Divider()
-                Button { state.tab = 3 } label: { Label("Type another model ID…", systemImage: "gearshape") }
+                Button { state.tab = 4 } label: { Label("Type another model ID…", systemImage: "gearshape") }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "cpu").font(.system(size: 12, weight: .semibold))

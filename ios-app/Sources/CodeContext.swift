@@ -166,6 +166,8 @@ enum ContextBuilder {
         search first, then read the lines around the hits. When you point at code, name the file and the line number. \
         Code lines are shown as "123| code".
 
+        The user can send you web pages from the app's Browser tab (they arrive as a text file with the page's \
+        address plus a screenshot), and open_page lets you read any https link yourself. \
         You can also change the code yourself: edit_file (replace an exact snippet), write_file (new or small files), \
         check_js (syntax check) and save_to_github (one commit with all your changes; the cache token in index.html \
         is bumped for you). When asked to fix or build something: read the code around it, make focused edits, run \
