@@ -221,7 +221,7 @@ extension ClaudeAPI {
                 var data = Data()
                 for try await b in bytes { data.append(b); if data.count > 2_000 { break } }
                 let snippet = String(decoding: data.prefix(160), as: UTF8.self).replacingOccurrences(of: "\n", with: " ")
-                throw ClaudeError.network("the reply did not come from Claude (it was \(ctype.isEmpty ? "unknown" : ctype)). A Wi-Fi filter or sign-in page may be in the way. Try another network. Start of the reply: \(snippet)")
+                throw ClaudeError.network("something on this network answered instead of Claude (the reply was \(ctype.isEmpty ? "unknown" : ctype), not an event stream). Try another Wi-Fi or a phone hotspot. Start of the reply: \(snippet)")
             }
             try await parseSSE(bytes, emit: emit)
             return
@@ -309,7 +309,7 @@ extension ClaudeAPI {
             }
         }
         if let err = blocks.first(where: { ($0["type"] as? String) == "_error" }) { throw ClaudeError.network(err["text"] as? String ?? "stream error") }
-        if !sawStart { throw ClaudeError.network("the connection was cut before Claude started answering (nothing came back). Check the Wi-Fi; a school or work filter may block api.anthropic.com.") }
+        if !sawStart { throw ClaudeError.network("the connection was cut before Claude started answering (nothing came back). Try another Wi-Fi or a phone hotspot.") }
         if stopReason.isEmpty { throw ClaudeError.network("the connection was cut while Claude was answering.") }
         // Only complete, sendable blocks go back to the API.
         var content = blocks.filter { b in

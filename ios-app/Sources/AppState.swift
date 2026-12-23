@@ -426,6 +426,7 @@ final class AppState: ObservableObject {
         if work.head != latest?.sha { work.committed = [:]; work.head = latest?.sha }
         var rounds = 0
         var emptyRetries = 0
+        var lastDrop: String? = nil
         while rounds < 40 {
             try Task.checkCancellation()
             var finished: (stop: String, content: [[String: Any]])?
@@ -451,13 +452,15 @@ final class AppState: ObservableObject {
             catch ClaudeError.network(let m) { dropped = ClaudeError.network(m) }
             // The network cut the reply off: try the same round again (nothing was added to the conversation).
             if let e = dropped {
-                guard emptyRetries < 2 else { throw e }
-                emptyRetries += 1
                 let why = (e as? ClaudeError).map { $0.localizedDescription } ?? e.localizedDescription
-                var step = ChatStep(icon: "arrow.clockwise", title: "\(why.prefix(140)) — trying again in \(3 * emptyRetries) s")
+                lastDrop = why
+                guard emptyRetries < 4 else { throw e }
+                emptyRetries += 1
+                let wait = [3, 6, 12, 20][min(emptyRetries - 1, 3)]
+                var step = ChatStep(icon: "arrow.clockwise", title: "\(why.prefix(160)) — trying again in \(wait) s (\(emptyRetries) of 4)")
                 step.done = true
                 update(replyID) { $0.steps.append(step); if !roundText.isEmpty { $0.text = String($0.text.dropLast(roundText.count)) } }
-                try await Task.sleep(nanoseconds: UInt64(3 * emptyRetries) * 1_000_000_000)
+                try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
                 continue
             }
             guard let fin = finished else { throw ClaudeError.badOutput }
@@ -504,7 +507,7 @@ final class AppState: ObservableObject {
             break
         }
         if rounds >= 0 { update(replyID) { $0.text += "\n\n(Stopped after \(rounds) rounds of tool steps. Ask me to continue if there is more to do.)" } }
-        update(replyID) { if $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { $0.text = "(Claude finished without writing an answer, even after a retry. This usually means the network cut the reply off. Try again, or pick a lower effort.)" } }
+        update(replyID) { if $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { $0.text = lastDrop.map { "(No answer arrived, even after retrying. Last problem: \($0))" } ?? "(Claude finished without writing an answer, even after a retry. Try again, or pick a lower effort.)" } }
     }
 
     /// Instructions, Claude's notes and the file list. The notes and the file list get cache breakpoints.
