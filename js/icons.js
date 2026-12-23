@@ -75,6 +75,10 @@
     solitaire: "solitaire_w11", stickynotes: "stickynotes_w11", moviestv: "moviestv_w11",
     recorder: "voicerec_w11", soundrec: "voicerec_w11", weather: "weather_w11",
     whiteboard: "whiteboard_w11", terminal: "terminal_w11",
+    // Windows 12 tints these purple. The Windows 11 theme shows them in their usual colours.
+    word: "word_w11", excel: "excel_w11", powerpoint: "powerpoint_w11", forms: "forms_w11",
+    copilot: "copilot_w11", powershell: "powershell_w11", taskmanager: "taskmanager_w11",
+    xbox: "xbox_w11", gamebar: "xbox_w11", winver: "win11flag",
   };
 
   function xpOn() { try { return !!(window.State && State.data.desktop && State.data.desktop.xpTheme); } catch (e) { return false; } }

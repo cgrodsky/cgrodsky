@@ -2233,8 +2233,13 @@
 
   function refreshTaskbarIcons() {
     if (!taskbar) return;
-    const btn = taskbar.querySelector('.tb-btn[data-open="duolingo"]');
-    if (btn) btn.innerHTML = Icon.mini(duoIconKey(false), "Duolingo");
+    // Pinned apps and Copilot: redraw each icon, so a theme pack's own artwork shows without a reload.
+    taskbar.querySelectorAll(".tb-apps .tb-btn[data-open], .tb-copilot[data-open]").forEach((btn) => {
+      const id = btn.dataset.open;
+      const html = Icon.mini(id === "duolingo" ? duoIconKey(false) : id, pinTitle(id));
+      const old = btn.querySelector(".ico-wrap");
+      if (old) old.outerHTML = html; else btn.innerHTML = html;
+    });
   }
   // Swap a window's icon in both its titlebar and its taskbar button.
   function setWindowIcon(win, iconHtml) {
