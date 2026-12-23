@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tab 1: Windows 12 full screen, with a small chip that says which version is loaded.
+/// Tab 1: Windows 12 filling the screen under the status bar, with a small chip that says which version is loaded.
 struct WindowsTab: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var settings: AppSettings
@@ -9,8 +9,9 @@ struct WindowsTab: View {
     var body: some View {
         ZStack(alignment: .top) {
             if let commit = state.current {
+                // Windows 12 starts below the iPad status bar, so the clock and battery never sit on top of it.
                 Win12WebView(sha: commit.sha, reloadToken: state.reloadToken)
-                    .ignoresSafeArea(edges: [.horizontal, .top])
+                    .ignoresSafeArea(edges: .horizontal)
             } else {
                 waiting
             }
