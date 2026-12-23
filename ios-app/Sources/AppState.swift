@@ -635,7 +635,7 @@ final class AppState: ObservableObject {
                 return "Checked off: \(open[n - 1].what)"
             case "add_bug":
                 guard let what = input["what"] as? String, !what.isEmpty else { return "Error: what is required." }
-                var b = Bug(file: input["file"] as? String ?? "", line: input["line"] as? Int ?? 0, what: what, commit: current?.shortSha)
+                var b = Bug(file: input["file"] as? String ?? "", line: input["line"] as? Int ?? 0, what: what, commit: self.current?.shortSha)
                 b.foundBy = "claude"
                 bugs.insert(b, at: 0)
                 return "Added to the bug list."
