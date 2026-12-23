@@ -273,7 +273,6 @@ struct ChatSection: View {
             .popover(isPresented: $showMemoryInfo) {
                 Text(state.memory == nil ? (state.memoryNote ?? "Claude's notes have not loaded yet.") : "Claude's notes from earlier sessions are loaded, so this Claude knows the project.")
                     .font(.system(size: 14)).foregroundColor(M3.onSurface).padding(16).frame(maxWidth: 320)
-                    .presentationCompactAdaptation(.popover)
             }
             Spacer()
             if !state.chat.isEmpty {
