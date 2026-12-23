@@ -13,3 +13,6 @@ ios-app/build.log
 ios-app/*.xcodeproj/
 ios-app/Sources/Info.plist
 out/
+
+# chat exports for the iPad memory folder: never committed
+ios-app/exports/
