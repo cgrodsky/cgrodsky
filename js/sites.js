@@ -338,7 +338,7 @@
   }
   const YT_COLORS = ["#ff0000", "#1da1f2", "#7289da", "#43b581", "#faa61a", "#9b59b6", "#e67e22", "#16a085"];
   function ytLoad() {
-    if (!ytReal) ytReal = fetch("assets/yt/channels.json?v=3").then((r) => r.json()).then((list) => {
+    if (!ytReal) ytReal = fetch("assets/yt/channels.json?v=2").then((r) => r.json()).then((list) => {
       list.forEach((c, i) => {
         let ch = Catalog.channels.find((x) => x.name.toLowerCase() === c.n.toLowerCase());
         if (!ch) { ch = { id: "yt_" + c.h.toLowerCase(), name: c.n, subs: "", color: YT_COLORS[i % YT_COLORS.length] }; Catalog.channels.push(ch); }
@@ -496,8 +496,7 @@
     const wrap = el(`<div class="yt"></div>`);
     wrap.appendChild(ytHeader(ctx));
     const realShorts = allVideos().filter((v) => v.yt && v.short);
-    // Newest Shorts first, so one that was just added shows up right away.
-    const pool = realShorts.length ? realShorts.sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0)) : allVideos();
+    const pool = realShorts.length ? realShorts.sort(() => Math.random() - 0.5) : allVideos();
     let idx = 0;
     const stage = el(`<div class="yt-shorts"></div>`);
     function paint() {
