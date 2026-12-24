@@ -51,6 +51,8 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:mute <player> <true\|false>` | Stops/allows a player's chat. |
 | `/a:kick <player> [minutes]` | Sends a player to **prison**. Breaking blocks there costs a heart (10 total); run out and they're moved to a **solitary light box** to read a 100-page reflection magazine (30s/page) before release. Optional timed sentence. |
 | `/a:free <player>` | Releases a player from prison/solitary back to spawn. |
+| `/a:jailtp` | Teleports you to the prison to watch inmates. |
+| `/a:phase <true\|false>` | Phase through any wall (spectator noclip). |
 | `/a:hearts <player> <amount>` | Adds bonus hearts (+, via absorption) or removes hearts (−, as damage). *Bedrock can't change a permanent max.* |
 | `/a:stop [names]` | Kicks everyone except you and any names you list (server only). |
 | `/a:bring <player>` | Teleports a player to you. |
@@ -64,9 +66,20 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:clearreports` | Clears the report log. |
 
 > **Banning on a Realm:** `/kick` doesn't exist on Realms, so a banned player is
-> instead **frozen, muted, and shown a "BANNED" screen** every time they join — the
-> game is unplayable for them. To fully remove them, open your Realm settings →
-> member list → remove. On a dedicated server, `/a:ban` and `/a:kick` kick for real.
+> instead **frozen, muted, and shown a "BANNED" screen** every time they join. To fully
+> remove them, open your Realm settings → member list → remove.
+
+## Prison system
+- `/a:kick` builds a detailed stone-brick prison (guard towers, razor fencing, courtyard,
+  lanterns) far out in the world. Non-staff can **see** it but a simulated border pushes
+  them back, and lingering within ~10 blocks for 5+ seconds gets them **struck by lightning**.
+- Breaking blocks inside costs a heart (10); at 0 they're moved to a **solitary light box**
+  to read a 100-page reflection magazine (30s/page) before release.
+- Inmates wear an **unremovable leather "Prison Uniform"** (Bedrock can't dye it orange
+  from a script, so it's default leather color).
+- **Bail** — `/prison:bail`: 1st cell = **$10,000 or 1,000 diamonds**; solitary box =
+  **$100,000 or 10,000 diamonds**.
+- Staff: `/a:jailtp` to visit, `/a:phase true` to walk through the walls, `/a:free` to release.
 
 ## Daily reward wheel
 - On login (once per 24h) a **Daily Reward Wheel** form pops up — tap **SPIN!** for a
