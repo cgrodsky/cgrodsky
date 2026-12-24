@@ -42,6 +42,22 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 
 > World Edit uses `/fill`, so a selection is capped at **32,768 blocks** per command.
 
+## Staff / moderation (operators)
+| Command | What it does |
+|---|---|
+| `/a:freeze <player> <true\|false>` | Locks/unlocks a player's movement and camera. |
+| `/a:spectate <player> <true\|false>` | Puts a player in spectator mode and back. |
+| `/a:fly <player> <speed>` | Scripted survival fly — jump = up, sneak = down, speed 0 = off (you still take damage). |
+| `/a:mute <player> <true\|false>` | Stops/allows a player's chat. |
+| `/a:kick <player>` | Kicks a player. **Dedicated servers only** — `/kick` doesn't exist on Realms. |
+| `/a:stop [names]` | Kicks everyone except you and any names you list (server only). |
+| `/a:bring <player>` | Teleports a player to you. |
+| `/a:goto <player>` | Teleports you to a player. |
+| `/a:gamemode <player> <mode>` | Sets a player's game mode. |
+| `/report <player> <reason>` | **Everyone** — files a report for staff. |
+| `/a:reports` | Shows the report log. |
+| `/a:clearreports` | Clears the report log. |
+
 ## Daily reward wheel
 - On login (once per 24h) a **Daily Reward Wheel** form pops up — tap **SPIN!** for a
   random prize (money or items).
