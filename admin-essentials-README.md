@@ -53,6 +53,8 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:free <player>` | Releases a player from prison/solitary back to spawn. |
 | `/a:jailtp` | Teleports you to the prison to watch inmates. |
 | `/a:phase <true\|false>` | Phase through any wall (spectator noclip). |
+| `/a:becomenpc` | View through the NPC you're looking at (camera). You can't walk it — Bedrock has no body control. |
+| `/a:bodymine` | Return to your own body from an NPC. |
 | `/a:hearts <player> <amount>` | Adds bonus hearts (+, via absorption) or removes hearts (−, as damage). *Bedrock can't change a permanent max.* |
 | `/a:stop [names]` | Kicks everyone except you and any names you list (server only). |
 | `/a:bring <player>` | Teleports a player to you. |
@@ -75,8 +77,8 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
   them back, and lingering within ~10 blocks for 5+ seconds gets them **struck by lightning**.
 - Breaking blocks inside costs a heart (10); at 0 they're moved to a **solitary light box**
   to read a 100-page reflection magazine (30s/page) before release.
-- Inmates wear an **unremovable leather "Prison Uniform"** (Bedrock can't dye it orange
-  from a script, so it's default leather color).
+- Inmates wear an **unremovable orange leather "Prison Uniform"** (dyed via the script's
+  dyeable component).
 - **Bail** — `/prison:bail`: 1st cell = **$10,000 or 1,000 diamonds**; solitary box =
   **$100,000 or 10,000 diamonds**.
 - Staff: `/a:jailtp` to visit, `/a:phase true` to walk through the walls, `/a:free` to release.
