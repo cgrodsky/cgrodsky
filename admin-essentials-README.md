@@ -27,7 +27,26 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:insee <player>` | Opens a menu of that player's inventory — take items, or put your held item in. |
 | `/a:bypassclaim` | Toggle: lets you ignore land-claim protection. |
 | `/a:claimlimit <amount>` | Sets how many chunks each player may claim (default 10). |
+| `/a:npc <name> [skin]` | Spawns a standing NPC named `<name>`; target it with `@e[type=npc,name="<name>"]`. Skin can't be set to player skins by script. |
+| `/a:up <#>` | Launches you up that many blocks and puts a glass block under you. |
+| `/a:reload` | Broadcasts a "Reloading…" notice (cosmetic — true script reload needs rejoining the world). |
 | `/a:debug` | Prints money, position, chunk, claim owner, PvP/break state, etc. |
+
+## World Edit (operators)
+| Command | What it does |
+|---|---|
+| `/we:pos1` / `/we:pos2` | Set the two corners of your selection (at your feet). |
+| `/we:set <block>` | Fills the selection with a block. |
+| `/we:walls <block>` | Builds the selection as a hollow shell. |
+| `/we:replace <from> <to>` | Replaces one block with another in the selection. |
+
+> World Edit uses `/fill`, so a selection is capped at **32,768 blocks** per command.
+
+## Daily reward wheel
+- On login (once per 24h) a **Daily Reward Wheel** form pops up — tap **SPIN!** for a
+  random prize (money or items).
+- You can also place a **Lodestone** as a reward pedestal: right-click it to spin.
+  The Lodestone **can't be broken** (it's the reward block).
 
 ## Land claims (everyone can use)
 | Command | What it does |
