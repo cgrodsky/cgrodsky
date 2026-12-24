@@ -54,9 +54,17 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:bring <player>` | Teleports a player to you. |
 | `/a:goto <player>` | Teleports you to a player. |
 | `/a:gamemode <player> <mode>` | Sets a player's game mode. |
+| `/a:ban <name> [reason]` | Bans a player by name (works even if they're offline). |
+| `/a:unban <name>` | Removes a ban. |
+| `/a:banlist` | Lists banned players. |
 | `/report <player> <reason>` | **Everyone** — files a report for staff. |
 | `/a:reports` | Shows the report log. |
 | `/a:clearreports` | Clears the report log. |
+
+> **Banning on a Realm:** `/kick` doesn't exist on Realms, so a banned player is
+> instead **frozen, muted, and shown a "BANNED" screen** every time they join — the
+> game is unplayable for them. To fully remove them, open your Realm settings →
+> member list → remove. On a dedicated server, `/a:ban` and `/a:kick` kick for real.
 
 ## Daily reward wheel
 - On login (once per 24h) a **Daily Reward Wheel** form pops up — tap **SPIN!** for a
