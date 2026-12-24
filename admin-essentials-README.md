@@ -49,7 +49,8 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:spectate <player> <true\|false>` | Puts a player in spectator mode and back. |
 | `/a:fly <player> <speed>` | Scripted survival fly — jump = up, sneak = down, speed 0 = off (you still take damage). |
 | `/a:mute <player> <true\|false>` | Stops/allows a player's chat. |
-| `/a:kick <player>` | Kicks a player. **Dedicated servers only** — `/kick` doesn't exist on Realms. |
+| `/a:kick <player>` | Sends a player to **prison** (a bedrock cell with a tree, flowers, iron bars, and a bread button). |
+| `/a:free <player>` | Releases a player from prison back to spawn. |
 | `/a:stop [names]` | Kicks everyone except you and any names you list (server only). |
 | `/a:bring <player>` | Teleports a player to you. |
 | `/a:goto <player>` | Teleports you to a player. |
