@@ -28,6 +28,8 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/a:bypassclaim` | Toggle: lets you ignore land-claim protection. |
 | `/a:claimlimit <amount>` | Sets how many chunks each player may claim (default 10). |
 | `/a:npc <name> [skin]` | Spawns a standing NPC named `<name>`; target it with `@e[type=npc,name="<name>"]`. Skin can't be set to player skins by script. |
+| `/a:xray <true\|false>` | Ore-vision — ores sparkle through walls around you (particles; a pack can't make blocks see-through). |
+| `/a:prefix <symbol>` | Set your command prefix: `/` (normal), or `;` / `$` to type commands in chat (e.g. `;npc Bob`). |
 | `/a:up <#>` | Launches you up that many blocks and puts a glass block under you. |
 | `/a:reload` | Broadcasts a "Reloading…" notice (cosmetic — true script reload needs rejoining the world). |
 | `/a:debug` | Prints money, position, chunk, claim owner, PvP/break state, etc. |
@@ -38,7 +40,15 @@ Admin commands + a land-claim system for **Minecraft Bedrock** (iPad, phone, Win
 | `/we:pos1` / `/we:pos2` | Set the two corners of your selection (at your feet). |
 | `/we:set <block>` | Fills the selection with a block. |
 | `/we:walls <block>` | Builds the selection as a hollow shell. |
+| `/we:hollow <block>` | Fills as a hollow box. |
 | `/we:replace <from> <to>` | Replaces one block with another in the selection. |
+| `/we:sphere <block> <radius>` / `/we:hsphere ...` | Filled / hollow sphere at you. |
+| `/we:cyl <block> <radius> <height>` | Cylinder at you. |
+| `/we:pyramid <block> <size>` | Pyramid at you. |
+| `/we:copy` / `/we:paste` | Copy the selection and paste it at you. |
+| `/we:stack <count>` / `/we:move <count>` | Repeat / move the selection the way you face. |
+| `/we:expand <n>` / `/we:contract <n>` | Grow / shrink the selection. |
+| `/we:count` | Show selection dimensions and block total. |
 
 > World Edit uses `/fill`, so a selection is capped at **32,768 blocks** per command.
 
