@@ -22,9 +22,14 @@ The pack is a zip. Its real source is **`scripts/main.js` inside `admin-essentia
 
 Typical build loop (run from repo root, use the scratchpad for temp files):
 1. Extract `scripts/main.js` from the mcpack to the scratchpad and edit it there.
-2. `node --check main.js` — must pass.
-3. Static sanity: count commands (`name: "a:xxx"`), check for dup names, and verify
-   `{}`/`()`/`[]`/backticks are balanced.
+2. `node --input-type=module --check < main.js` — must pass. **Use THIS (ESM) form, not
+   plain `node --check main.js`.** The file is an ES module (`import ...`). Plain
+   `node --check` parses in lenient/sloppy mode and SILENTLY MISSES duplicate top-level
+   declarations (e.g. two `function countItem`), which Bedrock rejects as a parse-time
+   `SyntaxError: Identifier '...' already declared` — stopping the ENTIRE pack from loading
+   so NO commands register. The ESM check catches it.
+3. Static sanity: count commands (`name: "a:xxx"`), check for dup command names AND dup
+   top-level `function`/`const` names, and verify `{}`/`()`/`[]`/backticks are balanced.
 4. Repack: replace `scripts/main.js` in the zip, bump `manifest.json`
    `header.version` and `header.name` ("Admin Essentials vX.YZ").
 5. Commit + push to the dev branch, then deliver the `.mcpack` to the user.
