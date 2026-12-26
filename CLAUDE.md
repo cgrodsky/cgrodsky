@@ -8,11 +8,20 @@ file is committed to GitHub).
 
 - **`admin-essentials.mcpack`** — THE main project. A Minecraft **Bedrock** behavior-pack
   add-on ("Admin Essentials"), delivered as an importable `.mcpack`. This is the thing
-  we actively build. **Current version: v1.39** (see manifest `header.version`).
+  we actively build. **Current version: v1.40** (see manifest `header.version`).
   As of **v1.39** it ALSO ships as **`admin-essentials.mcaddon`** (behavior pack + a new
   resource pack + the bundled True Hit Particles RP) because the player-shop feature adds
   **custom blocks** (`ae:cash_register`, `ae:package`) whose geometry/textures need a
   resource pack — a single `.mcpack` can't carry both, so prefer delivering the `.mcaddon`.
+  **v1.40** added: enchanted/named/damaged items are sellable (data preserved via
+  `serializeStack`/`deserializeStack`/`giveLine`; shop entries carry an `eid` + optional
+  `data`), multi-frame "sliding" block animation (integer `ae:anim` state `[0..4]` +
+  one geometry frame per permutation, stepped by a `system.runTimeout` chain in
+  `animateShop`), and a second `afterEvents.playerInteractWithBlock` tap handler as a
+  fallback (deduped by a per-block `tapOk` key). Items whose NBT we can't round-trip
+  (shulkers/potions/books/tipped arrows/fireworks/filled maps/entity buckets) are refused
+  via `sellableItem()`. Build scripts: `build_blocks_v140.py` (geometry+block JSON) then
+  `build_v140.py` (bundles the `.mcaddon`).
 - `admin-essentials-README.md` — human-facing command list / docs for the add-on.
 - `windows12/` — a separate "Windows 12" web project (static site: `index.html`,
   `css/style.css`, `js/*.js` — window manager, apps, a Copilot clone, games). Not related
@@ -52,6 +61,18 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   run but does nothing. (This bit us on xray/prefix toggles.)
 - **afterEvents** (`playerBreakBlock`, `entityHurt`, `entityDie`, ...) ARE read-write —
   direct mutation is fine there, no `system.run` needed.
+- **Custom BLOCKS can only "snap" between permutations — no smooth bone/keyframe tweening**
+  (that's entity-only). Fake motion with several geometry frames swapped via an integer
+  block state (`ae:anim [0..4]`) stepped by a `system.runTimeout` chain (re-fetch the block
+  by coords each step, guard `typeId`). See `animateShop` + `build_blocks_v140.py`.
+- **Do NOT add a custom block COMPONENT (Custom Components V2) at block `format_version`
+  1.21.80** — the flattened form is experiment-gated / mid-transition there, and a bad/
+  unregistered component reference makes the block **fail to load (vanish)**. For block
+  interaction use the global `playerInteractWithBlock` event (before for claimed-land safety
+  + an after fallback), not a component. A block's `format_version` must be ≤ the client's
+  game version; keep custom blocks at 1.21.80 unless we confirm the player's version.
+- **Custom BLOCK ids may use their own namespace** (`ae:cash_register`, `ae:package`) — the
+  one-namespace rule is only for custom COMMAND enums, not blocks.
 - **`/execute in <dimension>` needs the bare name** (`overworld`, `nether`, `the_end`) —
   NOT namespaced (`minecraft:overworld`). But `world.getDimension()` accepts both.
   Always strip: `dimId.replace("minecraft:", "")` before `execute in`.
