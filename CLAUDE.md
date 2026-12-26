@@ -8,7 +8,11 @@ file is committed to GitHub).
 
 - **`admin-essentials.mcpack`** — THE main project. A Minecraft **Bedrock** behavior-pack
   add-on ("Admin Essentials"), delivered as an importable `.mcpack`. This is the thing
-  we actively build. **Current version: v1.33** (see manifest `header.version`).
+  we actively build. **Current version: v1.39** (see manifest `header.version`).
+  As of **v1.39** it ALSO ships as **`admin-essentials.mcaddon`** (behavior pack + a new
+  resource pack + the bundled True Hit Particles RP) because the player-shop feature adds
+  **custom blocks** (`ae:cash_register`, `ae:package`) whose geometry/textures need a
+  resource pack — a single `.mcpack` can't carry both, so prefer delivering the `.mcaddon`.
 - `admin-essentials-README.md` — human-facing command list / docs for the add-on.
 - `windows12/` — a separate "Windows 12" web project (static site: `index.html`,
   `css/style.css`, `js/*.js` — window manager, apps, a Copilot clone, games). Not related
