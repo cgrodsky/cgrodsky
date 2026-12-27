@@ -13,7 +13,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,1,0]; ENG=[1,21,80]
+VER=[0,2,0]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -110,6 +110,27 @@ def simple_cube(ident, tex, cat="items", secs=0.8):
         "minecraft:destructible_by_mining":{"seconds_to_destroy":secs}}}}
 json.dump(simple_cube("cp:cutting_board","cp_cutting_board"), open(os.path.join(OUT_BP,"blocks","cp_cutting_board.json"),"w"), indent=1)
 
+# ---- fruit basket: holds ONE fruit type at an amount (cp:bfruit index x cp:bamt 0-3) ----
+# This is how Bedrock does "different fruits and amounts": block states + one permutation each
+# (a single item can't change picture). Top face shows the fruit pile; sides are wicker.
+BFRUITS=["apple","lemon","orange","cherries","banana","strawberry","grapes","pineapple","watermelon",
+         "pear"]
+def basket_mi(up): return {"up":{"texture":up},"*":{"texture":"cp_basket_wicker"}}
+basket_perms=[]
+for fi,fn in enumerate(BFRUITS):
+    for amt in (1,2,3):
+        basket_perms.append({"condition":f"query.block_state('cp:bfruit') == {fi} && query.block_state('cp:bamt') == {amt}",
+                             "components":{"minecraft:material_instances":basket_mi(f"cp_bask_{fn}_{amt}")}})
+basket={"format_version":"1.21.80","minecraft:block":{
+  "description":{"identifier":"cp:fruit_basket","menu_category":{"category":"items"},
+    "states":{"cp:bfruit":list(range(len(BFRUITS))),"cp:bamt":[0,1,2,3]}},
+  "permutations":basket_perms,
+  "components":{
+    "minecraft:geometry":"minecraft:geometry.full_block",
+    "minecraft:material_instances":basket_mi("cp_basket_wicker"),
+    "minecraft:destructible_by_mining":{"seconds_to_destroy":0.5}}}}
+json.dump(basket, open(os.path.join(OUT_BP,"blocks","cp_fruit_basket.json"),"w"), indent=1)
+
 # ---- coffee + water filter: simple cube blocks (no custom model) so their GUIs are reachable ----
 def simple_block(ident, tex):
     return {"format_version":"1.21.80","minecraft:block":{
@@ -163,6 +184,14 @@ terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","tex
   "cp_vending":{"textures":"textures/blocks/cp_vending"}}}
 for key,_ in PLANTS:
     terrain["texture_data"][f"cp_{key}_r"]={"textures":f"textures/blocks/cp_{key}_r"}
+# fruit basket: wicker + every (fruit, amount) top texture
+shutil.copy(os.path.join(HERE,"cp_basket_wicker.png"), os.path.join(OUT_RP,"textures","blocks","cp_basket_wicker.png"))
+terrain["texture_data"]["cp_basket_wicker"]={"textures":"textures/blocks/cp_basket_wicker"}
+for fn in BFRUITS:
+    for amt in (1,2,3):
+        t=f"cp_bask_{fn}_{amt}"
+        shutil.copy(os.path.join(HERE,t+".png"), os.path.join(OUT_RP,"textures","blocks",t+".png"))
+        terrain["texture_data"][t]={"textures":f"textures/blocks/{t}"}
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
 
 # ---- custom UI: Cam's GUI images as real menu backgrounds (JSON-UI server_form override) ----
@@ -203,29 +232,43 @@ NICE={"bbq_sauce":"BBQ Sauce","fries":"French Fries","mayo_jar":"Mayonnaise","fr
       "teapot_ceramic":"Ceramic Teapot","hot_sauce":"Hot Sauce","black_tea":"Black Tea Bag","green_tea":"Green Tea Bag",
       "matcha_tea":"Matcha Tea Bag","chamomile_tea":"Chamomile Tea Bag","berry_tea":"Berry Tea Bag",
       "lavender_tea":"Lavender Tea Bag","mint_tea":"Mint Tea Bag","chai_tea":"Chai Tea Bag","citrus_tea":"Citrus Tea Bag",
-      "chocolate_milk":"Chocolate Milk","knife":"Chef Knife","spoon":"Spoon","fork":"Fork",
-      "soda_cola":"Cola","soda_cherry":"Cherry Cola","soda_vanilla":"Vanilla Cola","soda_zero":"Zero Cola",
-      "soda_lemonlime":"Lemon-Lime Soda","soda_orange":"Orange Soda","soda_grape":"Grape Soda",
-      "soda_rootbeer":"Root Beer","soda_cream":"Cream Soda","soda_ginger":"Ginger Ale"}
+      "knife":"Chef Knife","pear":"Pear",
+      "stardust_shake":"Glowing Stardust Shake","volcanic_curry":"Volcanic Curry Bowl","rainbow_sushi":"Rainbow Sushi Roll",
+      "dragon_jerky":"Dragon Scale Jerky","moon_cheese":"Moon Cheese Wheel","obsidian_cake":"Obsidian Cake Slice",
+      "neptunes_taco":"Neptune's Taco","aether_pie":"Aether Fruit Pie","nether_stew":"Nether Wart Stew",
+      "slime_jello":"Slime Jello","tome_sandwich":"Tomed Sandwich","voidberry_jam":"Void-Berry Jam",
+      "honeycomb_cracker":"Honeycomb Cracker","spider_kebab":"Spider Eye Kebab","mycelium_muffin":"Mycelium Muffin",
+      "ender_doughnut":"Ender Doughnut","magma_tart":"Magma Cream Tart","lapis_lollipop":"Lapis Lollipop",
+      "candy_cane":"Candy Cane","mushroom_bread":"Mushroom Bread","pumpkin_shake":"Pumpkin Spice Shake",
+      "bone_broth":"Bone Broth","sea_pickle_pasta":"Sea Pickle Pasta","turtle_omelet":"Turtle Egg Omelet",
+      "axolotl_gummy":"Axolotl Gummies","crimson_pastry":"Crimson Fungus Pastry","warped_tart":"Warped Fungus Tart",
+      "prismarine_pretzel":"Prismarine Pretzel","coral_snack":"Coral Fruit Snack","squid_noodles":"Glow Squid Ink Noodles",
+      "amethyst_truffle":"Amethyst Truffle","bamboo_ramen":"Bamboo Shoot Ramen","cactus_tea":"Cactus Flower Tea"}
 # Edible foods: name -> (nutrition, saturation_modifier FLOAT[, can_always_eat])
 # saturation floats: low 0.3, normal 0.6, good 0.8, supernatural 1.2 (verified for 1.21.80 custom items)
 FOOD={
  "apple":(4,0.6),"golden_apple":(4,1.2,True),"banana":(3,0.6),"peeled_banana":(3,0.6),
  "strawberry":(2,0.6),"grapes":(2,0.6),"watermelon":(2,0.3),"orange":(3,0.6),
  "cherries":(2,0.6),"pineapple":(3,0.6),"lemon":(1,0.3),
+ "pear":(3,0.6),
  "pizza_whole":(8,0.8),"pizza_half":(5,0.8),"pizza_bite":(6,0.8),"pizza_slice":(2,0.6),
  "fried_egg":(3,0.6),"pancakes":(5,0.8),"fries":(3,0.6),"deviled_eggs":(3,0.6),
  "seafood_boil":(6,0.8),"salmon":(5,0.8),"scallops":(4,0.6),"salad":(4,0.8),
  "fruit_punch":(2,0.3),"cola":(2,0.3),"limeade":(2,0.3),"hot_chocolate":(3,0.6),
- "chocolate_milk":(4,0.6),
- "soda_cola":(2,0.3),"soda_cherry":(2,0.3),"soda_vanilla":(2,0.3),"soda_zero":(1,0.3),
- "soda_lemonlime":(2,0.3),"soda_orange":(2,0.3),"soda_grape":(2,0.3),"soda_rootbeer":(2,0.3),
- "soda_cream":(2,0.3),"soda_ginger":(2,0.3),
+ # foods cut from Cam's own food sheet (his pixels, not redrawn)
+ "stardust_shake":(4,0.6),"volcanic_curry":(6,0.8),"rainbow_sushi":(5,0.6),"dragon_jerky":(6,0.8),
+ "moon_cheese":(5,0.6),"obsidian_cake":(5,0.8),"neptunes_taco":(6,0.8),"aether_pie":(6,0.8),
+ "nether_stew":(6,0.8),"slime_jello":(3,0.3),"tome_sandwich":(6,0.8),"voidberry_jam":(3,0.6),
+ "honeycomb_cracker":(3,0.6),"spider_kebab":(4,0.6),"mycelium_muffin":(4,0.6),"ender_doughnut":(4,0.6),
+ "magma_tart":(4,0.6),"lapis_lollipop":(2,0.3),"candy_cane":(2,0.3),"mushroom_bread":(5,0.6),
+ "pumpkin_shake":(4,0.6),"bone_broth":(6,0.8),"sea_pickle_pasta":(6,0.8),"turtle_omelet":(5,0.8),
+ "axolotl_gummy":(2,0.3),"crimson_pastry":(4,0.6),"warped_tart":(4,0.6),"prismarine_pretzel":(4,0.6),
+ "coral_snack":(2,0.3),"squid_noodles":(6,0.8),"amethyst_truffle":(2,0.3),"bamboo_ramen":(6,0.8),
+ "cactus_tea":(3,0.6),
 }
 # drinks use the drinking animation instead of eating
-DRINKS={"cola","limeade","fruit_punch","hot_chocolate","chocolate_milk",
- "soda_cola","soda_cherry","soda_vanilla","soda_zero","soda_lemonlime",
- "soda_orange","soda_grape","soda_rootbeer","soda_cream","soda_ginger"}
+DRINKS={"cola","limeade","fruit_punch","hot_chocolate",
+ "stardust_shake","pumpkin_shake","cactus_tea"}
 item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple
@@ -255,7 +298,7 @@ print("custom items:",len(item_tex))
 tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\n"
            "tile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
            "tile.cp:coffee.name=Coffee Machine\ntile.cp:water_filter.name=Water Filter\n"
-           "tile.cp:cutting_board.name=Cutting Board\n")
+           "tile.cp:cutting_board.name=Cutting Board\ntile.cp:fruit_basket.name=Fruit Basket\n")
 tile_lang += "".join(f"tile.cp:{k}.name={d}\n" for k,d in PLANTS)
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
   tile_lang + "\n".join(item_lang) + "\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")

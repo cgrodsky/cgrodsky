@@ -103,3 +103,41 @@ Everything else verified clean (imports, registration, no vanish, APIs correct, 
 
 > Blockbench is a desktop app I can't click in from the cloud, so I built the models **as**
 > Blockbench files (`models/*.bbmodel`) — open them in Blockbench to tweak.
+
+---
+
+## 🍔 v0.2 — Cam's food sheet (Dec 27)
+
+Cam sent a big food sprite sheet (`IMG_1834` / upload `6eebf40d`) and said: **"JUST PHOTOSHOP THE
+IMAGES I SENT — use these, don't redraw, only use ones that make sense."** So this wave is his pixels,
+cut out, not my art.
+
+**Added — 34 foods cut from his sheet** (flood-fill background removal → transparent 32px icons, in
+`items/`): aether_pie, amethyst_truffle, axolotl_gummy, bamboo_ramen, bone_broth, cactus_tea,
+candy_cane, coral_snack, crimson_pastry, dragon_jerky, ender_doughnut, honeycomb_cracker,
+lapis_lollipop, magma_tart, moon_cheese, mushroom_bread, mycelium_muffin, neptunes_taco,
+nether_stew, obsidian_cake, prismarine_pretzel, pumpkin_shake, rainbow_sushi, sea_pickle_pasta,
+slime_jello, spider_kebab, squid_noodles, stardust_shake, tome_sandwich, turtle_omelet,
+voidberry_jam, volcanic_curry, warped_tart — plus his **pear** (replaced the one I'd drawn).
+Skipped duplicates + garbled-name cells ("Crimson Furry", "Orgma Cream Tarry", "Spider Creeze") and
+the two vanilla-dupe steaks, per "only ones that make sense".
+
+**Removed — the 18 icons I'd made up myself**: 10 fake sodas, spoon, fork, chocolate milk, and the
+5 invented fruits (peach/lime/grapefruit/blueberry/mango). His 3 real drinks (cola/fruit_punch/
+limeade) stay. Fruit basket trimmed from 15 → his 10 real fruits (30 permutations).
+
+**Recipes rewired** so the new foods are actually craftable (all outputs/inputs verified to resolve):
+Oven bakes pies/cakes/breads/pastries; Microwave does stews/ramen/broth/omelet/pasta/noodles;
+Blender does shakes + jam; Toaster does sandwich + cracker; Teapot adds cactus tea; Vending sells
+10 treats for an emerald each; Cutting Board (needs knife) adds kebab + doughnut. Each food is edible
+with a themed effect (dragon jerky → fire res, turtle omelet → water breathing, slime jello → jump).
+
+**Two bugs caught by adversarial review + fixed:**
+- **Eat-guard** — right-clicking a machine/tree/basket while holding food used to *eat* the food
+  (interact is an afterEvent, can't cancel item use). Added a `beforeEvents.itemUse` cancel, gated so
+  it only blocks **food** (never ender pearls / potions / bows) and only within interaction reach.
+- **Basket break-drop** — breaking a stocked basket now drops its fruit instead of voiding it; basket
+  index is clamped; `craft()` validates its output before consuming inputs (no silent loss).
+
+Pack: **v0.2.0**, 79 items (61 edible), 20 blocks, 273 entries. Build: `build/build_cp_pack.py`
+(after `build/cp_main.js`). Still my art (needs his images later): 2D tree, chef knife, basket wicker.
