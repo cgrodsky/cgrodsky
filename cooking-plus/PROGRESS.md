@@ -2,6 +2,28 @@
 
 Morning summary, Cam. Here's everything that got built tonight. 🌙→☀️
 
+## 🆕 Latest update — using YOUR art (per your direction)
+You asked me to stop recreating things and use the images you actually sent. Done:
+- **44 real items** cut straight out of your sheets (your pixels, backgrounds removed) — fruit,
+  food, sauces, drinks, tea bags, 3 teapots, hot chocolate, lemon. They're real holdable items
+  in the creative **Items** tab. Extraction pipeline in `build/extract/`.
+- **Edible food + effects** — 27 foods now restore hunger when eaten, with status effects from
+  your design doc (golden apple → absorption+regen, salmon/seafood → water breathing, pancakes/
+  sodas → speed, hot chocolate → regen+fire resist, salad/orange → regen). Effects applied via
+  script (`itemCompleteUse`), nutrition via the `minecraft:food` component.
+- **Your 4 GUIs are the real in-game menus** — Teapot, Fridge, Water Filter, Coffee Machine.
+  Your exact GUI image fills the menu background (JSON-UI `server_form` override, title-gated);
+  the buttons dispense your real items. Coffee + Water Filter got simple cube blocks (textured
+  from your art) so their menus are reachable — no 3D models invented.
+- **Apple + lemon trees** (`cp:apple_tree`, `cp:lemon_tree`) — your real apples/lemons show on
+  the leaves when ripe; right-click to pick (1–2 fruit), they regrow after ~45–75s. Block-states
+  + permutations (not the banned custom components).
+
+> Honest note on the GUIs: Bedrock can't do drag-and-drop slots on a custom menu, and this
+> JSON-UI method (while standard) is being phased out by Mojang someday. Your image shows exactly
+> as drawn; the slots work by clicking. I couldn't launch Minecraft here to test, so try it and
+> tell me anything that's off.
+
 ## ✅ Done & delivered
 1. **Admin Essentials v1.41 shipped** — out of beta (name + de-badged icon),
    `/a:insee` overhauled (item-loss bug fixed, armor + offhand view/take, self-insee
@@ -55,12 +77,14 @@ Everything else verified clean (imports, registration, no vanish, APIs correct, 
 - `previews/` — render previews + GUI contact sheets.
 
 ## 🔜 Next (not done yet)
-- **Item icons** (16×16) from your sheets — fruit, food, condiments, pizza, drinks, tea bags,
-  the 3 teapot variants (~40+). This is the big next batch.
-- **3D models + animations for the remaining machines** (coffee, grill, trash, water filter) —
-  7 of 9 modeled so far (blender, toaster, microwave, oven, teapot, fridge animated; vending static).
-- **Wire GUIs → real in-game menus** (currently each machine opens a simple stub menu).
-- **Recipes & effects** actually implemented in script (currently design-only in the list).
+- **More GUIs as in-game menus** — only the 4 you drew (teapot/fridge/water filter/coffee) use
+  the image-background method so far; the other machines still open plain menus.
+- **Real recipes** (ingredient-in → output) — right now the menus just dispense items; they don't
+  consume inputs yet. Needs per-machine input slots (a real container or tracked script state).
+- **Brewed-drink items** (coffee, latte, brewed tea) — a few menu buttons say "coming soon"
+  because those output items don't exist yet.
+- **More fruit trees** / making trees generate naturally in the world (right now you place them).
+- **Clean water item** for the Water Filter output (currently gives a vanilla water bottle).
 
 ## 🧪 How to test the pack
 1. Import `cooking-plus.mcaddon` (double-click / Open with Minecraft).

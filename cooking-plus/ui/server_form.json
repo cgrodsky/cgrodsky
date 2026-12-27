@@ -1,0 +1,145 @@
+{
+ "namespace": "server_form",
+ "main_screen_content": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "controls": [
+   {
+    "cpui_bg_factory": {
+     "type": "panel",
+     "factory": {
+      "name": "server_form_factory",
+      "control_ids": {
+       "long_form": "@server_form.cpui_long_form_bg",
+       "custom_form": "@server_form.cpui_custom_form_bg"
+      }
+     }
+    }
+   },
+   {
+    "server_form_factory": {
+     "type": "factory",
+     "control_ids": {
+      "long_form": "@server_form.long_form",
+      "custom_form": "@server_form.custom_form"
+     }
+    }
+   }
+  ]
+ },
+ "cpui_long_form_bg": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "layer": 0,
+  "bindings": [
+   {
+    "binding_name": "#title_text"
+   }
+  ],
+  "controls": [
+   {
+    "cpui_bg_teapot": {
+     "type": "image",
+     "texture": "textures/ui/cpui/teapot_bg",
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "anchor_from": "center",
+     "anchor_to": "center",
+     "layer": 0,
+     "$marker": "Teapot",
+     "bindings": [
+      {
+       "binding_type": "view",
+       "source_control_name": "cpui_long_form_bg",
+       "source_property_name": "(not ((#title_text - $marker) = #title_text))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "cpui_bg_fridge": {
+     "type": "image",
+     "texture": "textures/ui/cpui/fridge_bg",
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "anchor_from": "center",
+     "anchor_to": "center",
+     "layer": 0,
+     "$marker": "Fridge",
+     "bindings": [
+      {
+       "binding_type": "view",
+       "source_control_name": "cpui_long_form_bg",
+       "source_property_name": "(not ((#title_text - $marker) = #title_text))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "cpui_bg_water_filter": {
+     "type": "image",
+     "texture": "textures/ui/cpui/water_filter_bg",
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "anchor_from": "center",
+     "anchor_to": "center",
+     "layer": 0,
+     "$marker": "Water Filter",
+     "bindings": [
+      {
+       "binding_type": "view",
+       "source_control_name": "cpui_long_form_bg",
+       "source_property_name": "(not ((#title_text - $marker) = #title_text))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "cpui_bg_coffee": {
+     "type": "image",
+     "texture": "textures/ui/cpui/coffee_bg",
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "anchor_from": "center",
+     "anchor_to": "center",
+     "layer": 0,
+     "$marker": "Coffee Machine",
+     "bindings": [
+      {
+       "binding_type": "view",
+       "source_control_name": "cpui_long_form_bg",
+       "source_property_name": "(not ((#title_text - $marker) = #title_text))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "cpui_custom_form_bg": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "layer": 0,
+  "controls": []
+ }
+}

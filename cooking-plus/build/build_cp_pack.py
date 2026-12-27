@@ -79,6 +79,32 @@ vend={"format_version":"1.21.80","minecraft:block":{
     "minecraft:destructible_by_mining":{"seconds_to_destroy":0.9}}}}
 json.dump(vend, open(os.path.join(OUT_BP,"blocks","cp_vending.json"),"w"), indent=1)
 
+# ---- fruit trees (cp:ripe state: fruited<->bare; picked via script, regrows) ----
+def fruit_tree(ident, ripe_tex, bare_tex):
+    mi=lambda t:{"*":{"texture":t,"render_method":"alpha_test"}}
+    return {"format_version":"1.21.80","minecraft:block":{
+      "description":{"identifier":ident,"menu_category":{"category":"nature"},"states":{"cp:ripe":[1,0]}},
+      "permutations":[
+        {"condition":"query.block_state('cp:ripe') == 1","components":{"minecraft:material_instances":mi(ripe_tex)}},
+        {"condition":"query.block_state('cp:ripe') == 0","components":{"minecraft:material_instances":mi(bare_tex)}}],
+      "components":{
+        "minecraft:geometry":"minecraft:geometry.full_block",
+        "minecraft:material_instances":mi(bare_tex),
+        "minecraft:destructible_by_mining":{"seconds_to_destroy":0.6}}}}
+json.dump(fruit_tree("cp:apple_tree","cp_apple_tree","cp_apple_tree_bare"), open(os.path.join(OUT_BP,"blocks","cp_apple_tree.json"),"w"), indent=1)
+json.dump(fruit_tree("cp:lemon_tree","cp_lemon_tree","cp_lemon_tree_bare"), open(os.path.join(OUT_BP,"blocks","cp_lemon_tree.json"),"w"), indent=1)
+
+# ---- coffee + water filter: simple cube blocks (no custom model) so their GUIs are reachable ----
+def simple_block(ident, tex):
+    return {"format_version":"1.21.80","minecraft:block":{
+      "description":{"identifier":ident,"menu_category":{"category":"items"}},
+      "components":{
+        "minecraft:geometry":"minecraft:geometry.full_block",
+        "minecraft:material_instances":{"*":{"texture":tex}},
+        "minecraft:destructible_by_mining":{"seconds_to_destroy":0.8}}}}
+json.dump(simple_block("cp:coffee","cp_coffee_block"), open(os.path.join(OUT_BP,"blocks","cp_coffee.json"),"w"), indent=1)
+json.dump(simple_block("cp:water_filter","cp_water_filter_block"), open(os.path.join(OUT_BP,"blocks","cp_water_filter.json"),"w"), indent=1)
+
 # ---- RP models ----
 for i in range(5):
     shutil.copy(os.path.join(HERE,f"cp_blender_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_blender_{i}.geo.json"))
@@ -102,7 +128,16 @@ shutil.copy(os.path.join(HERE,"cp_oven.png"), os.path.join(OUT_RP,"textures","bl
 shutil.copy(os.path.join(HERE,"cp_teapot.png"), os.path.join(OUT_RP,"textures","blocks","cp_teapot.png"))
 shutil.copy(os.path.join(HERE,"cp_fridge.png"), os.path.join(OUT_RP,"textures","blocks","cp_fridge.png"))
 shutil.copy(os.path.join(HERE,"cp_vending.png"), os.path.join(OUT_RP,"textures","blocks","cp_vending.png"))
+# tree + simple-block textures
+for t in ("cp_apple_tree","cp_apple_tree_bare","cp_lemon_tree","cp_lemon_tree_bare","cp_coffee_block","cp_water_filter_block"):
+    shutil.copy(os.path.join(HERE,t+".png"), os.path.join(OUT_RP,"textures","blocks",t+".png"))
 terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","texture_data":{
+  "cp_apple_tree":{"textures":"textures/blocks/cp_apple_tree"},
+  "cp_apple_tree_bare":{"textures":"textures/blocks/cp_apple_tree_bare"},
+  "cp_lemon_tree":{"textures":"textures/blocks/cp_lemon_tree"},
+  "cp_lemon_tree_bare":{"textures":"textures/blocks/cp_lemon_tree_bare"},
+  "cp_coffee_block":{"textures":"textures/blocks/cp_coffee_block"},
+  "cp_water_filter_block":{"textures":"textures/blocks/cp_water_filter_block"},
   "cp_blender":{"textures":"textures/blocks/cp_blender"},
   "cp_toaster":{"textures":"textures/blocks/cp_toaster"},
   "cp_microwave":{"textures":"textures/blocks/cp_microwave"},
@@ -111,6 +146,33 @@ terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","tex
   "cp_fridge":{"textures":"textures/blocks/cp_fridge"},
   "cp_vending":{"textures":"textures/blocks/cp_vending"}}}
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
+
+# ---- custom UI: Cam's GUI images as real menu backgrounds (JSON-UI server_form override) ----
+os.makedirs(os.path.join(OUT_RP,"ui"),exist_ok=True)
+os.makedirs(os.path.join(OUT_RP,"textures","ui","cpui"),exist_ok=True)
+GUIS=[("teapot","Teapot"),("fridge","Fridge"),("water_filter","Water Filter"),("coffee","Coffee Machine")]
+for key,_ in GUIS:
+    shutil.copy(os.path.join(HERE,f"cp_gui_{key}.png"), os.path.join(OUT_RP,"textures","ui","cpui",f"{key}_bg.png"))
+bg_controls=[]
+for key,marker in GUIS:
+    bg_controls.append({f"cpui_bg_{key}":{
+        "type":"image","texture":f"textures/ui/cpui/{key}_bg","size":["100%","100%"],
+        "anchor_from":"center","anchor_to":"center","layer":0,"$marker":marker,
+        "bindings":[{"binding_type":"view","source_control_name":"cpui_long_form_bg",
+                     "source_property_name":"(not ((#title_text - $marker) = #title_text))",
+                     "target_property_name":"#visible"}]}})
+server_form={
+  "namespace":"server_form",
+  "main_screen_content":{"type":"panel","size":["100%","100%"],"controls":[
+     {"cpui_bg_factory":{"type":"panel","factory":{"name":"server_form_factory",
+        "control_ids":{"long_form":"@server_form.cpui_long_form_bg","custom_form":"@server_form.cpui_custom_form_bg"}}}},
+     {"server_form_factory":{"type":"factory",
+        "control_ids":{"long_form":"@server_form.long_form","custom_form":"@server_form.custom_form"}}}]},
+  "cpui_long_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,
+     "bindings":[{"binding_name":"#title_text"}],"controls":bg_controls},
+  "cpui_custom_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,"controls":[]}}
+json.dump(server_form, open(os.path.join(OUT_RP,"ui","server_form.json"),"w"), indent=1)
+print("GUI backgrounds:",len(GUIS))
 
 # ---- custom ITEMS (extracted from Cam's own sheets) ----
 import glob
@@ -123,24 +185,47 @@ NICE={"bbq_sauce":"BBQ Sauce","fries":"French Fries","mayo_jar":"Mayonnaise","fr
       "teapot_ceramic":"Ceramic Teapot","hot_sauce":"Hot Sauce","black_tea":"Black Tea Bag","green_tea":"Green Tea Bag",
       "matcha_tea":"Matcha Tea Bag","chamomile_tea":"Chamomile Tea Bag","berry_tea":"Berry Tea Bag",
       "lavender_tea":"Lavender Tea Bag","mint_tea":"Mint Tea Bag","chai_tea":"Chai Tea Bag","citrus_tea":"Citrus Tea Bag"}
-item_tex={}; item_lang=[]
+# Edible foods: name -> (nutrition, saturation_modifier FLOAT[, can_always_eat])
+# saturation floats: low 0.3, normal 0.6, good 0.8, supernatural 1.2 (verified for 1.21.80 custom items)
+FOOD={
+ "apple":(4,0.6),"golden_apple":(4,1.2,True),"banana":(3,0.6),"peeled_banana":(3,0.6),
+ "strawberry":(2,0.6),"grapes":(2,0.6),"watermelon":(2,0.3),"orange":(3,0.6),
+ "cherries":(2,0.6),"pineapple":(3,0.6),"lemon":(1,0.3),
+ "pizza_whole":(8,0.8),"pizza_half":(5,0.8),"pizza_bite":(6,0.8),"pizza_slice":(2,0.6),
+ "fried_egg":(3,0.6),"pancakes":(5,0.8),"fries":(3,0.6),"deviled_eggs":(3,0.6),
+ "seafood_boil":(6,0.8),"salmon":(5,0.8),"scallops":(4,0.6),"salad":(4,0.8),
+ "fruit_punch":(2,0.3),"cola":(2,0.3),"limeade":(2,0.3),"hot_chocolate":(3,0.6),
+}
+item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple
     name=key[3:]                                             # apple
     shutil.copy(png, os.path.join(OUT_RP,"textures","items",key+".png"))
     item_tex[key]={"textures":f"textures/items/{key}"}
     disp=NICE.get(name, name.replace("_"," ").title())
+    comps={"minecraft:icon":{"texture":key},"minecraft:max_stack_size":64}
+    if name in FOOD:
+        nut,sat,*rest=FOOD[name]; always=bool(rest and rest[0])
+        comps["minecraft:food"]={"nutrition":nut,"saturation_modifier":sat,"can_always_eat":always}
+        comps["minecraft:use_animation"]="eat"
+        comps["minecraft:use_modifiers"]={"use_duration":1.6,"movement_modifier":0.35}
+        comps["minecraft:tags"]={"tags":["minecraft:is_food"]}
+        food_count+=1
     item={"format_version":"1.21.80","minecraft:item":{
         "description":{"identifier":f"cp:{name}","menu_category":{"category":"items"}},
-        "components":{"minecraft:icon":{"texture":key},"minecraft:max_stack_size":64}}}
+        "components":comps}}
     json.dump(item, open(os.path.join(OUT_BP,"items",f"{key}.json"),"w"), indent=1)
     item_lang.append(f"item.cp:{name}.name={disp}")
+print("edible foods:",food_count)
 json.dump({"resource_pack_name":"cooking_plus","texture_name":"atlas.items","texture_data":item_tex},
           open(os.path.join(OUT_RP,"textures","item_texture.json"),"w"), indent=1)
 print("custom items:",len(item_tex))
 
 # ---- RP lang ----
-tile_lang="tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\ntile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
+tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\n"
+           "tile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
+           "tile.cp:coffee.name=Coffee Machine\ntile.cp:water_filter.name=Water Filter\n"
+           "tile.cp:apple_tree.name=Apple Tree\ntile.cp:lemon_tree.name=Lemon Tree\n")
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
   tile_lang + "\n".join(item_lang) + "\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")
 json.dump(["en_US"], open(os.path.join(OUT_RP,"texts","languages.json"),"w"))
