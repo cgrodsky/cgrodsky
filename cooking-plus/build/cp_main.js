@@ -57,6 +57,9 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
     } else if (block.typeId === "cp:microwave") {
         animate(block, 3);
         menu(player, "§eMicrowave", "§7What are we heating up?", ["Leftovers", "Popcorn", "Hot Cocoa", "Frozen Dinner", "Close"]);
+    } else if (block.typeId === "cp:oven") {
+        animate(block, 4);
+        menu(player, "§cOven", "§7What are we cooking?", ["Bake Pizza", "Roast Chicken", "Bake Cake", "Cookies", "Close"]);
     } else if (block.typeId === "cp:vending") {
         menu(player, "§bVending Machine", "§7Grab a snack!", ["Chips", "Cola", "Candy Bar", "Energy Drink", "Close"]);
     }

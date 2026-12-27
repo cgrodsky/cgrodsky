@@ -12,14 +12,20 @@ Morning summary, Cam. Here's everything that got built tonight. 🌙→☀️
 4. **All 9 machine GUIs** (pixel-art, vanilla-Bedrock style) in `assets/`:
    grill, toaster, microwave, coffee, oven, blender, vending, trash can, water filter.
    Contact sheet: `previews/all9_guis.png`.
-5. **Four real 3D machine blocks** in the testable pack:
+5. **Five real 3D machine blocks** in the testable pack:
    - **Blender** (`cp:blender`) — glass jar, color-swirling liquid, spinning blades. Animated.
    - **Toaster** (`cp:toaster`) — toast pops up out of the slots, lever + glowing coils. Animated.
    - **Microwave** (`cp:microwave`) — interior light pulses while it "cooks" + turntable spins. Animated.
+   - **Oven / Stove** (`cp:oven`) — burner grate on top + oven door, both light off→low→high
+     (clean 16×16 textures recreated from your stove atlas). Animated.
    - **Vending Machine** (`cp:vending`) — built from your GLB, see-through glass window.
-6. **Testable pack: `cooking-plus.mcaddon`** — place any of the 4 from the creative Items
-   tab; right-click the Blender / Toaster / Microwave to play its animation. Built the proper
+6. **Testable pack: `cooking-plus.mcaddon`** — place any of the 5 from the creative Items
+   tab; right-click the Blender / Toaster / Microwave / Oven to play its animation. Built the proper
    Bedrock way (runTimeout-chain like Admin Essentials; deps stay `"beta"`).
+7. **Your asset drop saved** — the stove atlas, teapot machine (GUI + 3 item variants + steam
+   animation), fridge GUI, and the food/fruit/tea-bag icon sheets are in `assets/references/`
+   (they're AI concept art at 1024px+, so each needs converting to clean 16×16 to go in-game —
+   the oven is the first one I did that for).
 
 ## 🔬 Adversarial review (ran a 4-agent review workflow on the pack)
 It caught a **real critical bug before you ever saw it**: the vending machine was **32px tall,
@@ -44,17 +50,18 @@ Everything else verified clean (imports, registration, no vanish, APIs correct, 
 - `previews/` — render previews + GUI contact sheets.
 
 ## 🔜 Next (not done yet)
-- **3D models + animations for the other 5 machines** (oven, coffee, grill, trash, water filter) —
-  4 of 9 are modeled so far (blender, toaster, microwave animated; vending static).
-- **Item icons** (16×16) for the ~115 items — I can make these in the GUI style.
+- **Teapot machine** (NEW, from your assets) — block + GUI + 3 teapot item variants + steam animation + tea-bag items.
+- **Fridge** (NEW, from your assets) — block + GUI (with the temperature readout).
+- **3D models + animations for the remaining machines** (coffee, grill, trash, water filter) —
+  5 of 9 modeled so far (blender, toaster, microwave, oven animated; vending static).
+- **Item icons** (16×16) from your sheets — fruit, food, condiments, pizza, drinks, tea bags (~40+).
 - **Wire GUIs → real in-game menus** (currently each machine opens a simple stub menu).
 - **Recipes & effects** actually implemented in script (currently design-only in the list).
-- **Vending dispense animation** (currently static).
 
 ## 🧪 How to test the pack
 1. Import `cooking-plus.mcaddon` (double-click / Open with Minecraft).
 2. New or existing world → **Behavior Pack + Resource Pack** both on → **Beta APIs** experiment ON.
-3. Creative → Items tab → search **Blender / Toaster / Microwave / Vending** → place.
+3. Creative → Items tab → search **Blender / Toaster / Microwave / Oven / Vending** → place.
 4. Right-click a machine (aim at the **lower half**) → it animates + a stub menu opens.
 
 > Blockbench is a desktop app I can't click in from the cloud, so I built the models **as**
