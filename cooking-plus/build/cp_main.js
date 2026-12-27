@@ -63,6 +63,9 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
     } else if (block.typeId === "cp:teapot") {
         animate(block, 5);
         menu(player, "§3Teapot", "§7Brew a cup of tea!", ["Green Tea", "Black Tea", "Herbal Tea", "Hot Water", "Close"]);
+    } else if (block.typeId === "cp:fridge") {
+        animate(block, 5);
+        menu(player, "§bFridge", "§7Cold storage — keeps food fresh!", ["Grab a Snack", "Store Food", "Close"]);
     } else if (block.typeId === "cp:vending") {
         menu(player, "§bVending Machine", "§7Grab a snack!", ["Chips", "Cola", "Candy Bar", "Energy Drink", "Close"]);
     }

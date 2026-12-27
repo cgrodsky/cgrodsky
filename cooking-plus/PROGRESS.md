@@ -9,11 +9,11 @@ Morning summary, Cam. Here's everything that got built tonight. 🌙→☀️
 2. **Cooking Plus master list** — `ITEMS-AND-MACHINES.md`: 9 machines, 4 tools,
    ~115 items with recipes + food effects.
 3. **Cooking Plus description** — `DESCRIPTION.md`.
-4. **10 machine GUIs** (pixel-art, vanilla-Bedrock style) in `assets/`:
-   grill, toaster, microwave, coffee, oven, blender, vending, trash can, water filter, **teapot**.
-   Teapot GUI (`gui_teapot.png`) matches your v2 design: water gauge, BASE/FLAVOR/SWEET/EXTRA
-   slots, mug→tea brew, LOW/MED/HOT heat.
-5. **Six real 3D machine blocks** in the testable pack:
+4. **11 machine GUIs** (pixel-art, vanilla-Bedrock style) in `assets/`:
+   grill, toaster, microwave, coffee, oven, blender, vending, trash can, water filter, **teapot**, **fridge**.
+   Teapot GUI matches your v2 design (water gauge, BASE/FLAVOR/SWEET/EXTRA, mug→tea, LOW/MED/HOT);
+   fridge GUI has the 3°C/38°F temp readout + a stocked cold-storage grid.
+5. **Seven real 3D machine blocks** in the testable pack:
    - **Blender** (`cp:blender`) — glass jar, color-swirling liquid, spinning blades. Animated.
    - **Toaster** (`cp:toaster`) — toast pops up out of the slots, lever + glowing coils. Animated.
    - **Microwave** (`cp:microwave`) — interior light pulses while it "cooks" + turntable spins. Animated.
@@ -21,10 +21,12 @@ Morning summary, Cam. Here's everything that got built tonight. 🌙→☀️
      (clean 16×16 textures recreated from your stove atlas). Animated.
    - **Teapot** (`cp:teapot`) — cast-iron kettle with a bail handle; steam puffs rise from the
      spout off→brewing (recreated from your teapot icon + steam frames). Animated.
+   - **Fridge** (`cp:fridge`) — the door actually swings open (hinged, 5 angles) to reveal a lit
+     interior with shelves + a blue temp display on the door. Animated.
    - **Vending Machine** (`cp:vending`) — built from your GLB, see-through glass window.
-6. **Testable pack: `cooking-plus.mcaddon`** — place any of the 6 from the creative Items
-   tab; right-click the Blender / Toaster / Microwave / Oven / Teapot to play its animation. Built the
-   proper Bedrock way (runTimeout-chain like Admin Essentials; deps stay `"beta"`).
+6. **Testable pack: `cooking-plus.mcaddon`** — place any of the 7 from the creative Items
+   tab; right-click the Blender / Toaster / Microwave / Oven / Teapot / Fridge to play its animation.
+   Built the proper Bedrock way (runTimeout-chain like Admin Essentials; deps stay `"beta"`).
 7. **Your asset drop saved** — the stove atlas, teapot machine (GUI + 3 item variants + steam
    animation), fridge GUI, and the food/fruit/tea-bag icon sheets are in `assets/references/`
    (they're AI concept art at 1024px+, so each needs converting to clean 16×16 to go in-game —
@@ -53,18 +55,17 @@ Everything else verified clean (imports, registration, no vanish, APIs correct, 
 - `previews/` — render previews + GUI contact sheets.
 
 ## 🔜 Next (not done yet)
-- **Teapot item variants + tea-bag items** — the 3 teapots (cast iron / copper / ceramic) + colored tea bags as 16×16 item icons.
-- **Fridge** (NEW, from your assets) — block + GUI (with the temperature readout).
+- **Item icons** (16×16) from your sheets — fruit, food, condiments, pizza, drinks, tea bags,
+  the 3 teapot variants (~40+). This is the big next batch.
 - **3D models + animations for the remaining machines** (coffee, grill, trash, water filter) —
-  6 of 9 modeled so far (blender, toaster, microwave, oven, teapot animated; vending static).
-- **Item icons** (16×16) from your sheets — fruit, food, condiments, pizza, drinks, tea bags (~40+).
+  7 of 9 modeled so far (blender, toaster, microwave, oven, teapot, fridge animated; vending static).
 - **Wire GUIs → real in-game menus** (currently each machine opens a simple stub menu).
 - **Recipes & effects** actually implemented in script (currently design-only in the list).
 
 ## 🧪 How to test the pack
 1. Import `cooking-plus.mcaddon` (double-click / Open with Minecraft).
 2. New or existing world → **Behavior Pack + Resource Pack** both on → **Beta APIs** experiment ON.
-3. Creative → Items tab → search **Blender / Toaster / Microwave / Oven / Teapot / Vending** → place.
+3. Creative → Items tab → search **Blender / Toaster / Microwave / Oven / Teapot / Fridge / Vending** → place.
 4. Right-click a machine (aim at the **lower half**) → it animates + a stub menu opens.
 
 > Blockbench is a desktop app I can't click in from the cloud, so I built the models **as**
