@@ -1,0 +1,90 @@
+{
+ "format_version": "1.21.80",
+ "minecraft:block": {
+  "description": {
+   "identifier": "cp:blender",
+   "states": {
+    "cp:anim": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "menu_category": {
+    "category": "items",
+    "group": "itemGroup.name.anvil"
+   }
+  },
+  "components": {
+   "minecraft:geometry": "geometry.cp_blender_0",
+   "minecraft:material_instances": {
+    "*": {
+     "texture": "cp_blender",
+     "render_method": "blend",
+     "face_dimming": true,
+     "ambient_occlusion": true
+    }
+   },
+   "minecraft:collision_box": {
+    "origin": [
+     -6,
+     0,
+     -6
+    ],
+    "size": [
+     12,
+     16,
+     12
+    ]
+   },
+   "minecraft:selection_box": {
+    "origin": [
+     -6,
+     0,
+     -6
+    ],
+    "size": [
+     12,
+     16,
+     12
+    ]
+   },
+   "minecraft:destructible_by_mining": {
+    "seconds_to_destroy": 0.6
+   },
+   "minecraft:placement_direction": {
+    "enabled_states": [
+     "minecraft:cardinal_direction"
+    ]
+   }
+  },
+  "permutations": [
+   {
+    "condition": "q.block_state('cp:anim')==1",
+    "components": {
+     "minecraft:geometry": "geometry.cp_blender_1"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==2",
+    "components": {
+     "minecraft:geometry": "geometry.cp_blender_2"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==3",
+    "components": {
+     "minecraft:geometry": "geometry.cp_blender_3"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==4",
+    "components": {
+     "minecraft:geometry": "geometry.cp_blender_4"
+    }
+   }
+  ]
+ }
+}
