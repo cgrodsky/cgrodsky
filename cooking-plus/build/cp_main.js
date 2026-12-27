@@ -27,26 +27,110 @@ function animate(block, cycles) {
     tick();
 }
 
+function invOf(player) {
+    const c = player.getComponent("minecraft:inventory");
+    return c ? c.container : undefined;
+}
+
 // Give an item to a player, spawning any overflow so nothing is lost.
 function giveItem(player, typeId, count) {
     try {
-        const inv = player.getComponent("minecraft:inventory").container;
+        const inv = invOf(player);
         const left = inv.addItem(new mc.ItemStack(typeId, count || 1));
         if (left) player.dimension.spawnItem(left, player.location);
     } catch (e) {}
 }
 
-// Regrow a fruit tree: re-fetch by coords after a delay and flip cp:ripe back to 1.
-function scheduleRegrow(block, delayTicks) {
-    const dim = block.dimension, loc = { x: block.location.x, y: block.location.y, z: block.location.z };
-    system.runTimeout(() => {
-        try {
-            const b = dim.getBlock(loc);
-            if (b && (b.typeId === "cp:apple_tree" || b.typeId === "cp:lemon_tree"))
-                b.setPermutation(b.permutation.withState("cp:ripe", 1));
-        } catch (e) {}
-    }, delayTicks || (900 + Math.floor(Math.random() * 600)));   // ~45-75s
+// Count how many of an item a container holds (across all stacks).
+function countItem(container, typeId) {
+    let n = 0;
+    for (let i = 0; i < container.size; i++) {
+        const it = container.getItem(i);
+        if (it && it.typeId === typeId) n += it.amount;
+    }
+    return n;
 }
+
+// Remove `need` of an item from a container, across stacks. Returns leftover not removed.
+function removeItem(container, typeId, need) {
+    for (let i = 0; i < container.size && need > 0; i++) {
+        const it = container.getItem(i);
+        if (!it || it.typeId !== typeId) continue;
+        const take = Math.min(it.amount, need);
+        need -= take;
+        if (it.amount === take) container.setItem(i);          // clear slot
+        else { it.amount -= take; container.setItem(i, it); }
+    }
+    return need;
+}
+
+// Pretty item name for chat ("cp:hot_chocolate" -> "Hot Chocolate").
+function pretty(id) {
+    return id.replace(/^[^:]*:/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// Run a recipe: check inputs, consume them, give the output. Returns true on success.
+function craft(player, recipe) {
+    const c = invOf(player);
+    if (!c) return false;
+    if (recipe.tool && countItem(c, recipe.tool) < 1) {       // tool required but NOT consumed
+        player.sendMessage(`§cYou need a §f${pretty(recipe.tool)}§c for that.`);
+        return false;
+    }
+    const missing = recipe.inputs.filter(([id, n]) => countItem(c, id) < n);
+    if (missing.length) {
+        player.sendMessage("§cYou need: §f" + missing.map(([id, n]) => `${n}x ${pretty(id)}`).join(", "));
+        return false;
+    }
+    for (const [id, n] of recipe.inputs) removeItem(c, id, n);
+    giveItem(player, recipe.out, recipe.n || 1);
+    player.sendMessage(`§aMade §f${recipe.n && recipe.n > 1 ? recipe.n + "x " : ""}${pretty(recipe.out)}§a!`);
+    return true;
+}
+
+// Fruit trees & bushes: block id -> the fruit it drops. Picking gives a bunch (3-6).
+const TREES = {
+    // tall fruit trees
+    "cp:apple_tree": "cp:apple",
+    "cp:lemon_tree": "cp:lemon",
+    "cp:orange_tree": "cp:orange",
+    "cp:cherry_tree": "cp:cherries",
+    "cp:banana_tree": "cp:banana",
+    // bushes / plants
+    "cp:berry_bush": "cp:strawberry",
+    "cp:grape_vine": "cp:grapes",
+    "cp:pineapple_plant": "cp:pineapple",
+    "cp:watermelon_plant": "cp:watermelon",
+};
+
+// Growth: cp:stage 0=baby, 1=unripe, 2=ripe. A chain steps the stage up over time,
+// re-fetching by coords. `growing` makes re-arming idempotent: the timers live only in
+// memory, so a chunk unload / world reload stops a chain — we RE-ARM on interact so a
+// stalled tree never stays stuck. Each step re-reads the live stage (clamped +1), so
+// overlapping re-arms can't skip or corrupt a stage.
+const growing = new Set();
+function scheduleGrow(block) {
+    const dim = block.dimension, loc = { x: block.location.x, y: block.location.y, z: block.location.z };
+    const k = `${loc.x},${loc.y},${loc.z}`;
+    if (growing.has(k)) return;                                 // a chain is already running here
+    growing.add(k);
+    function step() {
+        let b; try { b = dim.getBlock(loc); } catch (e) { growing.delete(k); return; }
+        if (!b || !TREES[b.typeId]) { growing.delete(k); return; }
+        let s = 0; try { s = b.permutation.getState("cp:stage"); } catch (e) {}
+        if (s >= 2) { growing.delete(k); return; }              // already ripe
+        try { b.setPermutation(b.permutation.withState("cp:stage", s + 1)); } catch (e) {}
+        if (s + 1 < 2) system.runTimeout(step, 500 + Math.floor(Math.random() * 400));
+        else growing.delete(k);
+    }
+    system.runTimeout(step, 500 + Math.floor(Math.random() * 400));   // ~25-45s per stage
+}
+
+// When a plant is placed it starts as a baby (stage 0) and grows on its own.
+world.afterEvents.playerPlaceBlock.subscribe((ev) => {
+    const b = ev.block;
+    if (b && TREES[b.typeId]) scheduleGrow(b);
+});
 
 // title MUST be the plain machine name ("Teapot", "Fridge", "Water Filter",
 // "Coffee Machine") — the JSON-UI server_form override matches that exact string
@@ -59,12 +143,9 @@ function menu(player, title, body, options) {
             if (r.canceled || r.selection === undefined) return;
             const o = options[r.selection];
             if (!o || o.t === "Close") return;
-            if (o.give) {
-                giveItem(player, o.give, o.n || 1);
-                player.sendMessage(`§aCooking Plus: §fhere's your ${o.t}!`);
-            } else {
-                player.sendMessage(`§aCooking Plus: §f${o.t} §7— coming soon!`);
-            }
+            if (o.recipe) craft(player, o.recipe);                 // real recipe: consume inputs -> output
+            else if (o.give) { giveItem(player, o.give, o.n || 1); player.sendMessage(`§aHere's your ${pretty(o.give)}!`); }
+            else player.sendMessage(`§aCooking Plus: §f${o.t} §7— coming soon!`);
         }).catch(() => {});
     });
 }
@@ -80,52 +161,86 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
     lastTap.set(dk, now);
     if (block.typeId === "cp:blender") {
         animate(block, 5);
-        menu(player, "Blender", "§7Blend a drink:", [
-            { t: "Fruit Punch", give: "cp:fruit_punch" }, { t: "Limeade", give: "cp:limeade" },
-            { t: "Berry Smoothie", give: "cp:fruit_punch" }, { t: "Close" }]);
+        menu(player, "Blender", "§7Blend a drink (needs the ingredients):", [
+            { t: "Fruit Punch §8(apple+orange+pineapple)", recipe: { out: "cp:fruit_punch", inputs: [["cp:apple", 1], ["cp:orange", 1], ["cp:pineapple", 1]] } },
+            { t: "Limeade §8(lemon + sugar)", recipe: { out: "cp:limeade", inputs: [["cp:lemon", 1], ["minecraft:sugar", 1]] } },
+            { t: "Cola §8(2 sugar + cherries)", recipe: { out: "cp:cola", inputs: [["minecraft:sugar", 2], ["cp:cherries", 1]] } },
+            { t: "Chocolate Milk §8(cocoa + sugar)", recipe: { out: "cp:chocolate_milk", inputs: [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]] } },
+            { t: "Close" }]);
     } else if (block.typeId === "cp:toaster") {
         animate(block, 3);
-        menu(player, "Toaster", "§7Pop something in:", [
-            { t: "French Fries", give: "cp:fries" }, { t: "Toast" }, { t: "Bagel" }, { t: "Close" }]);
+        menu(player, "Toaster", "§7Toast something:", [
+            { t: "French Fries §8(potato)", recipe: { out: "cp:fries", inputs: [["minecraft:potato", 1]] } },
+            { t: "Close" }]);
     } else if (block.typeId === "cp:microwave") {
         animate(block, 3);
         menu(player, "Microwave", "§7Heat something up:", [
-            { t: "Hot Chocolate", give: "cp:hot_chocolate" }, { t: "Leftovers" }, { t: "Popcorn" }, { t: "Close" }]);
+            { t: "Hot Chocolate §8(cocoa + sugar)", recipe: { out: "cp:hot_chocolate", inputs: [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]] } },
+            { t: "Close" }]);
     } else if (block.typeId === "cp:oven") {
         animate(block, 4);
         menu(player, "Oven", "§7Bake something:", [
-            { t: "Whole Pizza", give: "cp:pizza_whole" }, { t: "Pizza Slice", give: "cp:pizza_slice" },
-            { t: "Fried Egg", give: "cp:fried_egg" }, { t: "Close" }]);
+            { t: "Whole Pizza §8(2 wheat + egg)", recipe: { out: "cp:pizza_whole", inputs: [["minecraft:wheat", 2], ["minecraft:egg", 1]] } },
+            { t: "Cut into 4 Slices §8(1 whole pizza)", recipe: { out: "cp:pizza_slice", n: 4, inputs: [["cp:pizza_whole", 1]] } },
+            { t: "Fried Egg §8(egg)", recipe: { out: "cp:fried_egg", inputs: [["minecraft:egg", 1]] } },
+            { t: "Pancakes §8(egg+wheat+sugar)", recipe: { out: "cp:pancakes", inputs: [["minecraft:egg", 1], ["minecraft:wheat", 1], ["minecraft:sugar", 1]] } },
+            { t: "Close" }]);
     } else if (block.typeId === "cp:teapot") {
         animate(block, 5);
         menu(player, "Teapot", "§7Brew a cup:", [
-            { t: "Green Tea", give: "cp:green_tea" }, { t: "Black Tea", give: "cp:black_tea" },
-            { t: "Chai Tea", give: "cp:chai_tea" }, { t: "Hot Chocolate", give: "cp:hot_chocolate" }, { t: "Close" }]);
+            { t: "Citrus Tea §8(lemon + orange)", recipe: { out: "cp:citrus_tea", inputs: [["cp:lemon", 1], ["cp:orange", 1]] } },
+            { t: "Berry Tea §8(strawberry + cherries)", recipe: { out: "cp:berry_tea", inputs: [["cp:strawberry", 1], ["cp:cherries", 1]] } },
+            { t: "Green Tea §8(sugar)", recipe: { out: "cp:green_tea", inputs: [["minecraft:sugar", 1]] } },
+            { t: "Hot Chocolate §8(cocoa + sugar)", recipe: { out: "cp:hot_chocolate", inputs: [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]] } },
+            { t: "Close" }]);
     } else if (block.typeId === "cp:fridge") {
         animate(block, 5);
-        menu(player, "Fridge", "§7Grab a cold snack:", [
+        menu(player, "Fridge", "§7Grab a cold snack (free):", [
             { t: "Apple", give: "cp:apple" }, { t: "Watermelon", give: "cp:watermelon" },
-            { t: "Cola", give: "cp:cola" }, { t: "Limeade", give: "cp:limeade" }, { t: "Close" }]);
+            { t: "Chocolate Milk", give: "cp:chocolate_milk" }, { t: "Cola", give: "cp:soda_cola" },
+            { t: "Limeade", give: "cp:limeade" }, { t: "Close" }]);
     } else if (block.typeId === "cp:coffee") {
         menu(player, "Coffee Machine", "§7Brew a drink:", [
-            { t: "Hot Chocolate", give: "cp:hot_chocolate" }, { t: "Coffee" }, { t: "Latte" }, { t: "Close" }]);
+            { t: "Hot Chocolate §8(cocoa + sugar)", recipe: { out: "cp:hot_chocolate", inputs: [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]] } },
+            { t: "Coffee" }, { t: "Latte" }, { t: "Close" }]);
     } else if (block.typeId === "cp:water_filter") {
-        menu(player, "Water Filter", "§7Filter your water:", [
-            { t: "Clean Water", give: "minecraft:potion" }, { t: "Close" }]);
+        menu(player, "Water Filter", "§7Filter water:", [
+            { t: "Clean Water §8(charcoal)", recipe: { out: "minecraft:potion", inputs: [["minecraft:charcoal", 1]] } },
+            { t: "Close" }]);
     } else if (block.typeId === "cp:vending") {
-        menu(player, "Vending Machine", "§7Grab a snack:", [
-            { t: "Cola", give: "cp:cola" }, { t: "Fruit Punch", give: "cp:fruit_punch" },
-            { t: "Chips" }, { t: "Close" }]);
-    } else if (block.typeId === "cp:apple_tree" || block.typeId === "cp:lemon_tree") {
-        const fruit = block.typeId === "cp:apple_tree" ? "cp:apple" : "cp:lemon";
-        let ripe = 0; try { ripe = block.permutation.getState("cp:ripe"); } catch (e) {}
-        if (ripe) {
-            giveItem(player, fruit, 1 + Math.floor(Math.random() * 2));   // 1-2 fruit
-            try { block.setPermutation(block.permutation.withState("cp:ripe", 0)); } catch (e) {}
-            scheduleRegrow(block);
-            player.dimension.playSound("block.sweet_berry_bush.pick", block.location);
-        } else {
-            player.onScreenDisplay.setActionBar("§7No fruit yet — give it a little time…");
+        menu(player, "Vending Machine", "§7Buy a soda (1 emerald each):", [
+            { t: "Cola §8(1 emerald)", recipe: { out: "cp:soda_cola", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Cherry Cola §8(1 emerald)", recipe: { out: "cp:soda_cherry", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Vanilla Cola §8(1 emerald)", recipe: { out: "cp:soda_vanilla", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Zero Cola §8(1 emerald)", recipe: { out: "cp:soda_zero", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Lemon-Lime §8(1 emerald)", recipe: { out: "cp:soda_lemonlime", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Orange Soda §8(1 emerald)", recipe: { out: "cp:soda_orange", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Grape Soda §8(1 emerald)", recipe: { out: "cp:soda_grape", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Root Beer §8(1 emerald)", recipe: { out: "cp:soda_rootbeer", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Cream Soda §8(1 emerald)", recipe: { out: "cp:soda_cream", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Ginger Ale §8(1 emerald)", recipe: { out: "cp:soda_ginger", inputs: [["minecraft:emerald", 1]] } },
+            { t: "Close" }]);
+    } else if (block.typeId === "cp:cutting_board") {
+        menu(player, "Cutting Board", "§7Prep food (needs a knife):", [
+            { t: "Fruit Salad §8(apple+orange+grapes +knife)", recipe: { out: "cp:salad", tool: "cp:knife", inputs: [["cp:apple", 1], ["cp:orange", 1], ["cp:grapes", 1]] } },
+            { t: "Slice Pizza §8(1 whole pizza +knife)", recipe: { out: "cp:pizza_slice", n: 4, tool: "cp:knife", inputs: [["cp:pizza_whole", 1]] } },
+            { t: "Close" }]);
+    } else if (TREES[block.typeId]) {
+        const fruit = TREES[block.typeId];
+        let s = 0; try { s = block.permutation.getState("cp:stage"); } catch (e) {}
+        if (s >= 2) {                                                     // ripe — full harvest
+            try { block.setPermutation(block.permutation.withState("cp:stage", 0)); } catch (e) { return; }  // reset FIRST (no dupe)
+            giveItem(player, fruit, 3 + Math.floor(Math.random() * 4));   // a bunch: 3-6
+            scheduleGrow(block);
+            try { player.dimension.playSound("block.sweet_berry_bush.pick", block.location); } catch (e) {}
+        } else if (s === 1) {                                            // unripe — pick early, only 1
+            try { block.setPermutation(block.permutation.withState("cp:stage", 0)); } catch (e) { return; }
+            giveItem(player, fruit, 1);
+            scheduleGrow(block);
+            try { player.onScreenDisplay.setActionBar("§eYou picked it early — only got 1! Let it ripen next time."); } catch (e) {}
+        } else {                                                         // baby — too young; re-arm growth in case it stalled
+            scheduleGrow(block);
+            try { player.onScreenDisplay.setActionBar("§7Too young to pick — let it grow!"); } catch (e) {}
         }
     }
 });
@@ -143,6 +258,17 @@ const FOOD_FX = {
     "cp:cola":          [["speed", 300, 0]],
     "cp:limeade":       [["speed", 200, 0]],
     "cp:hot_chocolate": [["regeneration", 140, 0], ["fire_resistance", 300, 0]],
+    "cp:chocolate_milk":[["regeneration", 120, 0]],
+    "cp:soda_cola":     [["speed", 300, 0]],
+    "cp:soda_cherry":   [["speed", 300, 0]],
+    "cp:soda_vanilla":  [["speed", 300, 0]],
+    "cp:soda_zero":     [["speed", 200, 0]],
+    "cp:soda_lemonlime":[["speed", 300, 0]],
+    "cp:soda_orange":   [["speed", 300, 0]],
+    "cp:soda_grape":    [["speed", 300, 0]],
+    "cp:soda_rootbeer": [["speed", 300, 0]],
+    "cp:soda_cream":    [["speed", 300, 0]],
+    "cp:soda_ginger":   [["regeneration", 100, 0]],
 };
 world.afterEvents.itemCompleteUse.subscribe((ev) => {
     const stack = ev.itemStack, player = ev.source;

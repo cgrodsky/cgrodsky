@@ -2,27 +2,36 @@
 
 Morning summary, Cam. Here's everything that got built tonight. 🌙→☀️
 
-## 🆕 Latest update — using YOUR art (per your direction)
-You asked me to stop recreating things and use the images you actually sent. Done:
-- **44 real items** cut straight out of your sheets (your pixels, backgrounds removed) — fruit,
-  food, sauces, drinks, tea bags, 3 teapots, hot chocolate, lemon. They're real holdable items
-  in the creative **Items** tab. Extraction pipeline in `build/extract/`.
-- **Edible food + effects** — 27 foods now restore hunger when eaten, with status effects from
-  your design doc (golden apple → absorption+regen, salmon/seafood → water breathing, pancakes/
-  sodas → speed, hot chocolate → regen+fire resist, salad/orange → regen). Effects applied via
-  script (`itemCompleteUse`), nutrition via the `minecraft:food` component.
-- **Your 4 GUIs are the real in-game menus** — Teapot, Fridge, Water Filter, Coffee Machine.
-  Your exact GUI image fills the menu background (JSON-UI `server_form` override, title-gated);
-  the buttons dispense your real items. Coffee + Water Filter got simple cube blocks (textured
-  from your art) so their menus are reachable — no 3D models invented.
-- **Apple + lemon trees** (`cp:apple_tree`, `cp:lemon_tree`) — your real apples/lemons show on
-  the leaves when ripe; right-click to pick (1–2 fruit), they regrow after ~45–75s. Block-states
-  + permutations (not the banned custom components).
+## 🆕 Wave 1 — recipes, growing trees, drinks & kitchen tools
+- **Recipes actually work now.** Each machine menu lists real recipes: it checks your inventory for
+  the ingredients, removes them, and gives the output (adversarially reviewed — no item loss or
+  duping). If you're short it tells you exactly what you need. Blender, Oven, Toaster, Microwave,
+  Teapot, Coffee all craft; Vending is a soda machine (1 emerald each); Fridge gives free snacks.
+- **9 fruit trees & bushes, now 2D with growth stages.** Apple/Lemon/Orange/Cherry/Banana trees +
+  Strawberry/Grape/Pineapple/Watermelon bushes. They're 2D cross-plane plants (`geometry.cp_plant2d`).
+  Plant one → it grows **baby → unripe → ripe** on its own (~25–45s per stage). Pick when **ripe**
+  for a bunch (3–6); pick **early** and you only get 1; **too young** gives nothing. Ripe trees show
+  your real fruit, **spaced out** on the leaves. Baby/unripe use a plain 2D tree placeholder —
+  **Cam is drawing the baby/unripe/ripe sprites**, so those are swap-ready.
+- **Drinks:** 10 generic (copyright-free) soda flavors — Cola, Cherry, Vanilla, Zero, Lemon-Lime,
+  Orange, Grape, Root Beer, Cream Soda, Ginger Ale — plus **Chocolate Milk**. All drinkable (drink
+  animation) with effects (sodas → speed, choc milk/ginger → regen).
+- **Kitchen tools:** **Chef Knife**, **Spoon**, **Fork** items, and a **Cutting Board** block —
+  right-click it (with a knife in your bag) to make Fruit Salad or slice a pizza. The knife isn't
+  used up.
 
-> Honest note on the GUIs: Bedrock can't do drag-and-drop slots on a custom menu, and this
-> JSON-UI method (while standard) is being phased out by Mojang someday. Your image shows exactly
-> as drawn; the slots work by clicking. I couldn't launch Minecraft here to test, so try it and
-> tell me anything that's off.
+> Honest notes: (1) I still can't launch Minecraft here, so the **2D cross-plane tree** render is
+> my best-verified guess — if a tree looks flat-wrong in-game, tell me and I'll adjust the geometry.
+> (2) The fruit-basket "300 pictures" idea isn't literally possible (one custom item = one picture),
+> so Wave 2 builds a **fruit-basket BLOCK with fruit-type + amount states** — same idea, done the way
+> Bedrock allows. (3) Custom menus are click-not-drag, and JSON-UI may change someday.
+
+## 🗂️ Earlier — using YOUR art (per your direction)
+- **44 real items** cut from your sheets (your pixels, backgrounds removed). Extraction in `build/extract/`.
+- **Edible food + effects** via `itemCompleteUse` + `minecraft:food`.
+- **Your 4 GUIs are the real in-game menus** — Teapot, Fridge, Water Filter, Coffee Machine
+  (JSON-UI `server_form` override, title-gated). Coffee + Water Filter are simple cube blocks so
+  their menus are reachable.
 
 ## ✅ Done & delivered
 1. **Admin Essentials v1.41 shipped** — out of beta (name + de-badged icon),
