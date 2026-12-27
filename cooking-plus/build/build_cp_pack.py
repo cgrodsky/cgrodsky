@@ -112,9 +112,37 @@ terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","tex
   "cp_vending":{"textures":"textures/blocks/cp_vending"}}}
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
 
+# ---- custom ITEMS (extracted from Cam's own sheets) ----
+import glob
+os.makedirs(os.path.join(OUT_RP,"textures","items"),exist_ok=True)
+os.makedirs(os.path.join(OUT_BP,"items"),exist_ok=True)
+NICE={"bbq_sauce":"BBQ Sauce","fries":"French Fries","mayo_jar":"Mayonnaise","fruit_punch":"Fruit Punch",
+      "golden_apple":"Golden Apple","fried_egg":"Fried Egg","deviled_eggs":"Deviled Eggs","seafood_boil":"Seafood Boil",
+      "pizza_whole":"Whole Pizza","pizza_bite":"Pizza (Slice Gone)","pizza_half":"Half Pizza","pizza_slice":"Pizza Slice",
+      "peeled_banana":"Peeled Banana","teapot_cast_iron":"Cast Iron Teapot","teapot_copper":"Copper Teapot",
+      "teapot_ceramic":"Ceramic Teapot","hot_sauce":"Hot Sauce","black_tea":"Black Tea Bag","green_tea":"Green Tea Bag",
+      "matcha_tea":"Matcha Tea Bag","chamomile_tea":"Chamomile Tea Bag","berry_tea":"Berry Tea Bag",
+      "lavender_tea":"Lavender Tea Bag","mint_tea":"Mint Tea Bag","chai_tea":"Chai Tea Bag","citrus_tea":"Citrus Tea Bag"}
+item_tex={}; item_lang=[]
+for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
+    key=os.path.splitext(os.path.basename(png))[0]          # cp_apple
+    name=key[3:]                                             # apple
+    shutil.copy(png, os.path.join(OUT_RP,"textures","items",key+".png"))
+    item_tex[key]={"textures":f"textures/items/{key}"}
+    disp=NICE.get(name, name.replace("_"," ").title())
+    item={"format_version":"1.21.80","minecraft:item":{
+        "description":{"identifier":f"cp:{name}","menu_category":{"category":"items"}},
+        "components":{"minecraft:icon":{"texture":key},"minecraft:max_stack_size":64}}}
+    json.dump(item, open(os.path.join(OUT_BP,"items",f"{key}.json"),"w"), indent=1)
+    item_lang.append(f"item.cp:{name}.name={disp}")
+json.dump({"resource_pack_name":"cooking_plus","texture_name":"atlas.items","texture_data":item_tex},
+          open(os.path.join(OUT_RP,"textures","item_texture.json"),"w"), indent=1)
+print("custom items:",len(item_tex))
+
 # ---- RP lang ----
+tile_lang="tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\ntile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
-  "tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\ntile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")
+  tile_lang + "\n".join(item_lang) + "\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")
 json.dump(["en_US"], open(os.path.join(OUT_RP,"texts","languages.json"),"w"))
 
 # ---- zip to mcaddon ----
