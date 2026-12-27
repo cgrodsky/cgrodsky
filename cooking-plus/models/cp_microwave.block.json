@@ -1,0 +1,84 @@
+{
+ "format_version": "1.21.80",
+ "minecraft:block": {
+  "description": {
+   "identifier": "cp:microwave",
+   "states": {
+    "cp:anim": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:geometry": "geometry.cp_microwave_0",
+   "minecraft:material_instances": {
+    "*": {
+     "texture": "cp_microwave",
+     "render_method": "blend",
+     "face_dimming": true,
+     "ambient_occlusion": true
+    }
+   },
+   "minecraft:collision_box": {
+    "origin": [
+     -7,
+     0,
+     -5
+    ],
+    "size": [
+     14,
+     12,
+     10
+    ]
+   },
+   "minecraft:selection_box": {
+    "origin": [
+     -7,
+     0,
+     -5
+    ],
+    "size": [
+     14,
+     12,
+     10
+    ]
+   },
+   "minecraft:destructible_by_mining": {
+    "seconds_to_destroy": 0.7
+   }
+  },
+  "permutations": [
+   {
+    "condition": "q.block_state('cp:anim')==1",
+    "components": {
+     "minecraft:geometry": "geometry.cp_microwave_1"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==2",
+    "components": {
+     "minecraft:geometry": "geometry.cp_microwave_2"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==3",
+    "components": {
+     "minecraft:geometry": "geometry.cp_microwave_3"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==4",
+    "components": {
+     "minecraft:geometry": "geometry.cp_microwave_4"
+    }
+   }
+  ]
+ }
+}
