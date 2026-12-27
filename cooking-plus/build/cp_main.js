@@ -51,6 +51,9 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
     if (block.typeId === "cp:blender") {
         animate(block, 5);
         menu(player, "§dBlender", "§7Pick a drink to blend!", ["Berry Smoothie", "Choco Milkshake", "Lemonade", "Tomato Soup", "Close"]);
+    } else if (block.typeId === "cp:toaster") {
+        animate(block, 3);
+        menu(player, "§6Toaster", "§7What are we toasting?", ["Toast", "Bagel", "Garlic Bread", "Pop-Tart", "Close"]);
     } else if (block.typeId === "cp:vending") {
         menu(player, "§bVending Machine", "§7Grab a snack!", ["Chips", "Cola", "Candy Bar", "Energy Drink", "Close"]);
     }

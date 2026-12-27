@@ -6,12 +6,15 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 D=json.load(open(os.path.join(HERE,"vending_cubes.json")))
 cubes=D["cubes"]; (amin,amax)=D["bbox"]
 cx=(amin[0]+amax[0])/2.0; cz=(amin[2]+amax[2])/2.0; my=amin[1]
-SC=16.0
+# Bedrock caps custom-block geometry at 30px on each axis. The GLB is ~2 blocks tall,
+# so cap the scale to keep height <=29px (height is the binding dimension).
+SC=min(16.0, 29.0/(amax[1]-amin[1]))
+print("scale factor:", round(SC,3))
 
 # ---- atlas: body (mat0) 1024 + snacks (mat1) 512 ----
 body=Image.open(os.path.join(HERE,"vending_tex0.png")).convert("RGBA").resize((1024,1024))
 snacks=Image.open(os.path.join(HERE,"vending_tex1.png")).convert("RGBA").resize((512,512))
-TEXW,TEXH=1536,1024
+TEXW,TEXH=2048,1024    # pad width to power-of-two (was 1536); content stays in left 1536px
 atlas=Image.new("RGBA",(TEXW,TEXH),(0,0,0,0))
 atlas.paste(body,(0,0)); atlas.paste(snacks,(1024,0))
 atlas.convert("RGBA").save(os.path.join(HERE,"cp_vending.png"))
