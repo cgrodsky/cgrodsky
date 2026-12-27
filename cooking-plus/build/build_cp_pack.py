@@ -58,6 +58,11 @@ ob=json.load(open(os.path.join(HERE,"cp_oven.block.json")))
 ob["minecraft:block"]["description"]["menu_category"]={"category":"items"}
 json.dump(ob, open(os.path.join(OUT_BP,"blocks","cp_oven.json"),"w"), indent=1)
 
+# ---- teapot block (animated, cp:anim 0..4: steam rises as it brews) ----
+tp=json.load(open(os.path.join(HERE,"cp_teapot.block.json")))
+tp["minecraft:block"]["description"]["menu_category"]={"category":"items"}
+json.dump(tp, open(os.path.join(OUT_BP,"blocks","cp_teapot.json"),"w"), indent=1)
+
 # ---- vending block (static) ----
 vend={"format_version":"1.21.80","minecraft:block":{
   "description":{"identifier":"cp:vending","menu_category":{"category":"items"}},
@@ -78,6 +83,8 @@ for i in range(5):
     shutil.copy(os.path.join(HERE,f"cp_microwave_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_microwave_{i}.geo.json"))
 for i in range(5):
     shutil.copy(os.path.join(HERE,f"cp_oven_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_oven_{i}.geo.json"))
+for i in range(5):
+    shutil.copy(os.path.join(HERE,f"cp_teapot_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_teapot_{i}.geo.json"))
 shutil.copy(os.path.join(HERE,"cp_vending.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_vending.geo.json"))
 
 # ---- RP textures ----
@@ -85,18 +92,20 @@ shutil.copy(os.path.join(HERE,"cp_blender.png"), os.path.join(OUT_RP,"textures",
 shutil.copy(os.path.join(HERE,"cp_toaster.png"), os.path.join(OUT_RP,"textures","blocks","cp_toaster.png"))
 shutil.copy(os.path.join(HERE,"cp_microwave.png"), os.path.join(OUT_RP,"textures","blocks","cp_microwave.png"))
 shutil.copy(os.path.join(HERE,"cp_oven.png"), os.path.join(OUT_RP,"textures","blocks","cp_oven.png"))
+shutil.copy(os.path.join(HERE,"cp_teapot.png"), os.path.join(OUT_RP,"textures","blocks","cp_teapot.png"))
 shutil.copy(os.path.join(HERE,"cp_vending.png"), os.path.join(OUT_RP,"textures","blocks","cp_vending.png"))
 terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","texture_data":{
   "cp_blender":{"textures":"textures/blocks/cp_blender"},
   "cp_toaster":{"textures":"textures/blocks/cp_toaster"},
   "cp_microwave":{"textures":"textures/blocks/cp_microwave"},
   "cp_oven":{"textures":"textures/blocks/cp_oven"},
+  "cp_teapot":{"textures":"textures/blocks/cp_teapot"},
   "cp_vending":{"textures":"textures/blocks/cp_vending"}}}
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
 
 # ---- RP lang ----
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
-  "tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\ntile.cp:oven.name=Oven\ntile.cp:vending.name=Vending Machine\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")
+  "tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\ntile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:vending.name=Vending Machine\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")
 json.dump(["en_US"], open(os.path.join(OUT_RP,"texts","languages.json"),"w"))
 
 # ---- zip to mcaddon ----
