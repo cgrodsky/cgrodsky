@@ -98,3 +98,29 @@ def stamp(img, x, y, rows, pal, sc=1):
 
 def finalize(img, PX):
     return img.resize((img.width*PX, img.height*PX), Image.NEAREST)
+
+# ---- shared machine-GUI frame ----
+def frame(title, W=200, H=120):
+    img=canvas(W,H,(28,28,30,255)); d=ImageDraw.Draw(img)
+    MX=6; panel(d, MX, MX, W-2*MX, H-2*MX)
+    draw_text(img, 0, 11, title, 13, color=TEXT_DK, shadow=None, center_w=W)
+    d.line([(MX+6,28),(W-MX-6,28)], fill=(150,150,150,255))
+    d.line([(MX+6,29),(W-MX-6,29)], fill=(236,236,236,255))
+    xx,xy=W-20,11
+    for i in range(8):
+        d.point((xx+i,xy+i),fill=(96,96,96,255)); d.point((xx+i+1,xy+i),fill=(96,96,96,255))
+        d.point((xx+7-i,xy+i),fill=(96,96,96,255)); d.point((xx+8-i,xy+i),fill=(96,96,96,255))
+    return img, d, MX
+
+def io_slots(img, d, in_sprite, in_pal, out_sprite, out_pal, cp_fn, sy=42):
+    slot(d, 22, sy); stamp(img, 27, sy+5, in_sprite, in_pal)
+    arrow(d, 46, sy+2, w=20, h=14)
+    cp_fn(img, d)
+    arrow(d, 128, sy+2, w=20, h=14)
+    slot(d, 154, sy); stamp(img, 159, sy+5, out_sprite, out_pal)
+
+def finish(img, d, label, frac, cols, path, PX=8, W=200):
+    MX=6
+    draw_text(img, MX+8, 92, label, 9, color=TEXT_DK, shadow=None)
+    hbar(d, MX+8, 103, W-2*MX-16, 8, frac, cols, empty=(74,70,66,255), border=(26,22,20,255))
+    out=finalize(img,PX).convert("RGB"); out.save(path); return out.size
