@@ -8,7 +8,7 @@ file is committed to GitHub).
 
 - **`admin-essentials.mcpack`** — THE main project. A Minecraft **Bedrock** behavior-pack
   add-on ("Admin Essentials"), delivered as an importable `.mcpack`. This is the thing
-  we actively build. **Current version: v1.40** (see manifest `header.version`).
+  we actively build. **Current version: v1.41** (see manifest `header.version`).
   As of **v1.39** it ALSO ships as **`admin-essentials.mcaddon`** (behavior pack + a new
   resource pack + the bundled True Hit Particles RP) because the player-shop feature adds
   **custom blocks** (`ae:cash_register`, `ae:package`) whose geometry/textures need a
@@ -22,6 +22,18 @@ file is committed to GitHub).
   (shulkers/potions/books/tipped arrows/fireworks/filled maps/entity buckets) are refused
   via `sellableItem()`. Build scripts: `build_blocks_v140.py` (geometry+block JSON) then
   `build_v140.py` (bundles the `.mcaddon`).
+  **v1.41** (OUT OF BETA): pack renamed off "Beta" (`header.name` = "Admin Essentials v1.41")
+  and the red BETA badge removed from `pack_icon.png` (mirror-filled the corner) — but
+  **manifest `dependencies` MUST stay `"beta"`** (custom-command API) and the world still needs
+  the Beta APIs experiment. Rewrote `openInsee` (/a:insee): fixed an item-loss bug (now
+  removes from source FIRST, then adds, restoring on failure), added armor+offhand view/take,
+  a self-insee guard (`admin.id===target.id`), and stale-item/offline guards. Shop shulker
+  message now points to `/a:trade` (which keeps hidden contents — shulkers CANNOT be serialized
+  to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
+- **`cooking-plus/`** — assets + README for a PLANNED separate "Cooking Plus" mod (oven, toaster,
+  microwave, coffee machine, blender, vending machine, chef knife, trash can). Designed by Cam
+  over ~2 years. As of this writing: assets saved, model/animation work starting; the full mod
+  (recipes, GUIs, functionality) is being built out. Intended to plug into a "mod menu" later.
 - `admin-essentials-README.md` — human-facing command list / docs for the add-on.
 - `windows12/` — a separate "Windows 12" web project (static site: `index.html`,
   `css/style.css`, `js/*.js` — window manager, apps, a Copilot clone, games). Not related
