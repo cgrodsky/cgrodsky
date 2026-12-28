@@ -178,3 +178,31 @@ coffee drink to `coffee_cup` to avoid colliding with the `cp:coffee` block. Resu
 category (fruit/veg/meat/prepared/bakery/dessert/drink). All his pixels, none redrawn. QA: no dup item ids,
 no block/item collisions, all textures present, all JSON valid, every cut visually verified. Build:
 integrate_sheet.py (dedup+cut) then build_cp_pack.py (loads sheet_foods.json). Pack v0.4.0.
+
+---
+
+## v0.5.0 — recipes, food powers, cookbook, combo meals (Dec 28)
+
+Cam picked "all" of: recipes / food powers / cookbook / combo meals. Built them (no new art needed):
+- **Recipes (~108):** rebuilt the machine system as a data-driven `RECIPES` table + `MACHINE_META`
+  (replacing the inline if/else). Every machine now cooks lots of Cam's sheet foods. A self-consistent
+  tree: the **Fridge** hands out base produce free (pantry); the **Blender** grinds/juices (flour, butter,
+  cocoa powder, cheese wheel→wedge→slice, tomato sauce, corn kernels, jam, juices, shakes); the **Oven**
+  bakes (dough→bread/baguette/bagel/pretzel/croissant/biscuit/muffin/cinnamon roll, pasta, pizza, lasagna,
+  quiche, donuts, cheesecake/pie/brownie/macarons/flan/gingerbread/s'more); **Microwave** heats (raw→cooked
+  shrimp/bacon, soups, stews, chili, curry, ramen, mac & cheese, omelette, nachos, popcorn); **Toaster**
+  (toast, fries, chips, onion rings, garlic bread, pastry); **Teapot** (11 teas); **Coffee** (coffee, cocoa,
+  milkshake); **Vending** (emerald treats). All ids validated against the 281-item set; inputs use vanilla
+  roots (wheat/egg/milk/cocoa/kelp/beef/chicken) + Cam's produce so recipes are actually craftable.
+- **Food powers:** `FOOD_FX` expanded to **93 foods** with themed effects (coffee→speed+haste, curry/chili→
+  fire resist+strength, seafood→water breathing, soups→regen, desserts→sugar-rush speed, carrot→night vision,
+  etc.). addEffect wrapped in try/catch so a bad id can never crash the pack.
+- **Recipe Book:** `showCookbook()` — a "📖 Recipe Book" button in every machine lists all recipes grouped
+  by machine (no new item/art needed).
+- **Combo meals:** eat 5 DIFFERENT Cooking Plus foods within 2 min → "Full Course Meal!" bonus
+  (saturation + regen + absorption hearts + level-up sound), tracked per player in memory.
+- QA: ESM check passes, every recipe/effect id validated, build clean (281 items / 245 edible / 5 GUIs).
+  Adversarial review workflow run over the new code.
+- **Received from Cam (for later):** 15 wood-variant cutting-board top textures (assets/cutting_board_woods.png)
+  for the planned cutting-board + chef-knife minigame — still need the chef knife art to build it.
+- Pack v0.5.0.
