@@ -90,53 +90,9 @@ function craft(player, recipe) {
     return true;
 }
 
-// Fruit trees & bushes: block id -> the fruit it drops. Picking gives a bunch (3-6).
-const TREES = {
-    // tall fruit trees
-    "cp:apple_tree": "cp:apple",
-    "cp:lemon_tree": "cp:lemon",
-    "cp:orange_tree": "cp:orange",
-    "cp:cherry_tree": "cp:cherries",
-    "cp:banana_tree": "cp:banana",
-    // bushes / plants
-    "cp:berry_bush": "cp:strawberry",
-    "cp:grape_vine": "cp:grapes",
-    "cp:pineapple_plant": "cp:pineapple",
-    "cp:watermelon_plant": "cp:watermelon",
-};
-
-// Fruit basket: cp:bfruit index -> fruit item. Order MUST match BFRUITS in build_cp_pack.py.
-const BFRUITS = ["cp:apple", "cp:lemon", "cp:orange", "cp:cherries", "cp:banana", "cp:strawberry",
-    "cp:grapes", "cp:pineapple", "cp:watermelon", "cp:pear"];
-
-// Growth: cp:stage 0=baby, 1=unripe, 2=ripe. A chain steps the stage up over time,
-// re-fetching by coords. `growing` makes re-arming idempotent: the timers live only in
-// memory, so a chunk unload / world reload stops a chain — we RE-ARM on interact so a
-// stalled tree never stays stuck. Each step re-reads the live stage (clamped +1), so
-// overlapping re-arms can't skip or corrupt a stage.
-const growing = new Set();
-function scheduleGrow(block) {
-    const dim = block.dimension, loc = { x: block.location.x, y: block.location.y, z: block.location.z };
-    const k = `${loc.x},${loc.y},${loc.z}`;
-    if (growing.has(k)) return;                                 // a chain is already running here
-    growing.add(k);
-    function step() {
-        let b; try { b = dim.getBlock(loc); } catch (e) { growing.delete(k); return; }
-        if (!b || !TREES[b.typeId]) { growing.delete(k); return; }
-        let s = 0; try { s = b.permutation.getState("cp:stage"); } catch (e) {}
-        if (s >= 2) { growing.delete(k); return; }              // already ripe
-        try { b.setPermutation(b.permutation.withState("cp:stage", s + 1)); } catch (e) {}
-        if (s + 1 < 2) system.runTimeout(step, 500 + Math.floor(Math.random() * 400));
-        else growing.delete(k);
-    }
-    system.runTimeout(step, 500 + Math.floor(Math.random() * 400));   // ~25-45s per stage
-}
-
-// When a plant is placed it starts as a baby (stage 0) and grows on its own.
-world.afterEvents.playerPlaceBlock.subscribe((ev) => {
-    const b = ev.block;
-    if (b && TREES[b.typeId]) scheduleGrow(b);
-});
+// NOTE: fruit trees/bushes (growth system) and the fruit basket were REMOVED at Cam's request (v0.3)
+// — they used generated art (2D tree, basket wicker), not Cam's own images. Restore from git
+// (commit 3f252fe) if Cam sends textures. Fruit now comes from the Fridge/Vending/recipes + creative.
 
 // title MUST be the plain machine name ("Teapot", "Fridge", "Water Filter",
 // "Coffee Machine") — the JSON-UI server_form override matches that exact string
@@ -152,40 +108,6 @@ function menu(player, title, body, options) {
             if (o.recipe) craft(player, o.recipe);                 // real recipe: consume inputs -> output
             else if (o.give) { giveItem(player, o.give, o.n || 1); player.sendMessage(`§aHere's your ${pretty(o.give)}!`); }
             else player.sendMessage(`§aCooking Plus: §f${o.t} §7— coming soon!`);
-        }).catch(() => {});
-    });
-}
-
-// Fruit basket menu: add a fruit you have, or take one out. Re-reads live state in the
-// (deferred) callback and re-fetches the block by coords so nothing goes stale.
-function basketMenu(player, dim, loc, options) {
-    const f = new ActionFormData().title("Fruit Basket").body("§7Add or take fruit:");
-    for (const o of options) f.button(o.t);
-    system.run(() => {
-        f.show(player).then((r) => {
-            if (r.canceled || r.selection === undefined) return;
-            const o = options[r.selection];
-            if (!o || o.t === "Close") return;
-            let b; try { b = dim.getBlock(loc); } catch (e) { return; }
-            if (!b || b.typeId !== "cp:fruit_basket") return;
-            const inv = invOf(player); if (!inv) return;
-            let bf = 0, ba = 0;
-            try { bf = b.permutation.getState("cp:bfruit"); ba = b.permutation.getState("cp:bamt"); } catch (e) {}
-            if (o.take) {
-                if (ba > 0) {
-                    const id = BFRUITS[bf]; if (!id) return;                                         // validate index BEFORE decrement (no silent slot loss)
-                    try { b.setPermutation(b.permutation.withState("cp:bamt", ba - 1)); } catch (e) { return; }  // decrement FIRST (no dupe)
-                    giveItem(player, id, 1);
-                }
-            } else if (o.add !== undefined) {
-                const i = o.add;
-                if (ba > 0 && i !== bf) { player.sendMessage("§cThat basket already holds something else — empty it first."); return; }
-                if (ba >= 3) { player.sendMessage("§7Basket is full!"); return; }
-                if (countItem(inv, BFRUITS[i]) < 1) { player.sendMessage("§cYou don't have that anymore."); return; }
-                removeItem(inv, BFRUITS[i], 1);                                                    // take the fruit FIRST
-                try { b.setPermutation(b.permutation.withState("cp:bfruit", i).withState("cp:bamt", ba + 1)); }
-                catch (e) { giveItem(player, BFRUITS[i], 1); }                                     // write failed -> refund
-            }
         }).catch(() => {});
     });
 }
@@ -227,6 +149,7 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
             { t: "Sea Pickle Pasta §8(wheat + sea pickle)", recipe: { out: "cp:sea_pickle_pasta", inputs: [["minecraft:wheat", 1], ["minecraft:sea_pickle", 1]] } },
             { t: "Glow Squid Ink Noodles §8(wheat + ink sac)", recipe: { out: "cp:squid_noodles", inputs: [["minecraft:wheat", 1], ["minecraft:ink_sac", 1]] } },
             { t: "Turtle Egg Omelet §8(2 egg)", recipe: { out: "cp:turtle_omelet", inputs: [["minecraft:egg", 2]] } },
+            { t: "Spider Eye Kebab §8(2 spider eye + stick)", recipe: { out: "cp:spider_kebab", inputs: [["minecraft:spider_eye", 2], ["minecraft:stick", 1]] } },
             { t: "Close" }]);
     } else if (block.typeId === "cp:oven") {
         animate(block, 4);
@@ -241,6 +164,7 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
             { t: "Crimson Fungus Pastry §8(wheat + crimson fungus)", recipe: { out: "cp:crimson_pastry", inputs: [["minecraft:wheat", 1], ["minecraft:crimson_fungus", 1]] } },
             { t: "Warped Fungus Tart §8(wheat + warped fungus)", recipe: { out: "cp:warped_tart", inputs: [["minecraft:wheat", 1], ["minecraft:warped_fungus", 1]] } },
             { t: "Prismarine Pretzel §8(wheat + 2 sugar)", recipe: { out: "cp:prismarine_pretzel", inputs: [["minecraft:wheat", 1], ["minecraft:sugar", 2]] } },
+            { t: "Ender Doughnut §8(wheat + sugar + ender pearl)", recipe: { out: "cp:ender_doughnut", inputs: [["minecraft:wheat", 1], ["minecraft:sugar", 1], ["minecraft:ender_pearl", 1]] } },
             { t: "Close" }]);
     } else if (block.typeId === "cp:teapot") {
         animate(block, 5);
@@ -256,7 +180,7 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
         menu(player, "Fridge", "§7Grab a cold snack (free):", [
             { t: "Apple", give: "cp:apple" }, { t: "Watermelon", give: "cp:watermelon" }, { t: "Pear", give: "cp:pear" },
             { t: "Moon Cheese Wheel", give: "cp:moon_cheese" }, { t: "Slime Jello", give: "cp:slime_jello" },
-            { t: "Cola", give: "cp:cola" }, { t: "Limeade", give: "cp:limeade" }, { t: "Close" }]);
+            { t: "Cola", give: "cp:cola" }, { t: "Limeade", give: "cp:limeade" }, { t: "Salad", give: "cp:salad" }, { t: "Close" }]);
     } else if (block.typeId === "cp:coffee") {
         menu(player, "Coffee Machine", "§7Brew a drink:", [
             { t: "Hot Chocolate §8(cocoa + sugar)", recipe: { out: "cp:hot_chocolate", inputs: [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]] } },
@@ -278,46 +202,6 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
             { t: "Rainbow Sushi Roll §8(1 emerald)", recipe: { out: "cp:rainbow_sushi", inputs: [["minecraft:emerald", 1]] } },
             { t: "Magma Cream Tart §8(1 emerald)", recipe: { out: "cp:magma_tart", inputs: [["minecraft:emerald", 1]] } },
             { t: "Close" }]);
-    } else if (block.typeId === "cp:cutting_board") {
-        menu(player, "Cutting Board", "§7Prep food (needs a knife):", [
-            { t: "Fruit Salad §8(apple+orange+grapes +knife)", recipe: { out: "cp:salad", tool: "cp:knife", inputs: [["cp:apple", 1], ["cp:orange", 1], ["cp:grapes", 1]] } },
-            { t: "Slice Pizza §8(1 whole pizza +knife)", recipe: { out: "cp:pizza_slice", n: 4, tool: "cp:knife", inputs: [["cp:pizza_whole", 1]] } },
-            { t: "Spider Eye Kebab §8(2 spider eye + stick +knife)", recipe: { out: "cp:spider_kebab", tool: "cp:knife", inputs: [["minecraft:spider_eye", 2], ["minecraft:stick", 1]] } },
-            { t: "Ender Doughnut §8(wheat + sugar + ender pearl +knife)", recipe: { out: "cp:ender_doughnut", tool: "cp:knife", inputs: [["minecraft:wheat", 1], ["minecraft:sugar", 1], ["minecraft:ender_pearl", 1]] } },
-            { t: "Close" }]);
-    } else if (block.typeId === "cp:fruit_basket") {
-        const inv = invOf(player); if (!inv) return;
-        let bf = 0, ba = 0;
-        try { bf = block.permutation.getState("cp:bfruit"); ba = block.permutation.getState("cp:bamt"); } catch (e) {}
-        if (bf < 0 || bf >= BFRUITS.length) bf = 0;               // clamp: never index BFRUITS out of range
-        const opts = [];
-        if (ba > 0 && BFRUITS[bf]) opts.push({ t: `Take out 1 ${pretty(BFRUITS[bf])} §8(${ba}/3 full)`, take: true });
-        if (ba < 3) {
-            for (let i = 0; i < BFRUITS.length; i++) {
-                if (ba > 0 && i !== bf) continue;        // a basket holds one fruit type at a time
-                const have = countItem(inv, BFRUITS[i]);
-                if (have > 0) opts.push({ t: `Add ${pretty(BFRUITS[i])} §8(have ${have})`, add: i });
-            }
-        }
-        opts.push({ t: "Close" });
-        basketMenu(player, block.dimension, { x: block.location.x, y: block.location.y, z: block.location.z }, opts);
-    } else if (TREES[block.typeId]) {
-        const fruit = TREES[block.typeId];
-        let s = 0; try { s = block.permutation.getState("cp:stage"); } catch (e) {}
-        if (s >= 2) {                                                     // ripe — full harvest
-            try { block.setPermutation(block.permutation.withState("cp:stage", 0)); } catch (e) { return; }  // reset FIRST (no dupe)
-            giveItem(player, fruit, 3 + Math.floor(Math.random() * 4));   // a bunch: 3-6
-            scheduleGrow(block);
-            try { player.dimension.playSound("block.sweet_berry_bush.pick", block.location); } catch (e) {}
-        } else if (s === 1) {                                            // unripe — pick early, only 1
-            try { block.setPermutation(block.permutation.withState("cp:stage", 0)); } catch (e) { return; }
-            giveItem(player, fruit, 1);
-            scheduleGrow(block);
-            try { player.onScreenDisplay.setActionBar("§eYou picked it early — only got 1! Let it ripen next time."); } catch (e) {}
-        } else {                                                         // baby — too young; re-arm growth in case it stalled
-            scheduleGrow(block);
-            try { player.onScreenDisplay.setActionBar("§7Too young to pick — let it grow!"); } catch (e) {}
-        }
     }
 });
 
@@ -367,12 +251,12 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
     }
 });
 
-// ---- stop a held item from being eaten/used when you right-click an interactive block ----
+// ---- stop a held FOOD from being eaten when you right-click an interactive machine ----
 // playerInteractWithBlock is an afterEvent (can't cancel item use), so holding a food and tapping a
-// machine/basket/tree to open its menu would eat the food. itemUse is a beforeEvent where cancel IS
-// allowed; cancel it while aiming at one of our blocks. The interact afterEvent still opens the menu.
+// machine to open its menu would eat the food. itemUse is a beforeEvent where cancel IS allowed;
+// cancel it (food only) while aiming at a machine. The interact afterEvent still opens the menu.
 const INTERACT_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
-    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:cutting_board", "cp:fruit_basket"]);
+    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending"]);
 world.beforeEvents.itemUse.subscribe((ev) => {
     const p = ev.source; if (!p || !p.getBlockFromViewDirection) return;
     const stack = ev.itemStack;
@@ -382,20 +266,8 @@ world.beforeEvents.itemUse.subscribe((ev) => {
     try {
         const hit = p.getBlockFromViewDirection({ maxDistance: 6, includePassableBlocks: false });  // match interaction reach
         const tid = hit && hit.block && hit.block.typeId;
-        if (tid && (INTERACT_BLOCKS.has(tid) || TREES[tid])) ev.cancel = true;
+        if (tid && INTERACT_BLOCKS.has(tid)) ev.cancel = true;
     } catch (e) {}
-});
-
-// ---- basket drops its contents when broken (chest-like) instead of voiding them ----
-world.afterEvents.playerBreakBlock.subscribe((ev) => {
-    const perm = ev.brokenBlockPermutation;
-    const tid = perm && perm.type && perm.type.id;
-    if (tid !== "cp:fruit_basket") return;
-    let bf = 0, ba = 0;
-    try { bf = perm.getState("cp:bfruit"); ba = perm.getState("cp:bamt"); } catch (e) {}
-    if (bf < 0 || bf >= BFRUITS.length) bf = 0;
-    const id = BFRUITS[bf];
-    if (ba > 0 && id) { try { ev.dimension.spawnItem(new mc.ItemStack(id, ba), ev.block.location); } catch (e) {} }
 });
 
 console.warn("[CookingPlus] loaded");

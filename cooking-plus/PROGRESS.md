@@ -141,3 +141,14 @@ with a themed effect (dragon jerky → fire res, turtle omelet → water breathi
 
 Pack: **v0.2.0**, 79 items (61 edible), 20 blocks, 273 entries. Build: `build/build_cp_pack.py`
 (after `build/cp_main.js`). Still my art (needs his images later): 2D tree, chef knife, basket wicker.
+
+---
+
+## 🧹 v0.3 — removed generated-art features (Dec 28)
+
+Cam: "get rid of those, don't make the assets unless asked." Removed everything that wasn't his
+own image: the **fruit trees/bushes** (9 plants + growth system + 2D tree texture), the **chef knife**,
+the **cutting board**, and the **fruit basket** (block + 30 wicker textures + basket logic). Re-homed
+the 3 recipes that lived on the cutting board so those foods stay craftable (spider kebab → microwave,
+ender doughnut → oven, salad → fridge). Pack v0.3.0: 9 machine blocks, 78 items (61 edible). All his
+art now. Removed code/art is in git (commit 3f252fe) if ever wanted back with real textures.
