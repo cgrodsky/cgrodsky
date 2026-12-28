@@ -82,6 +82,14 @@ function craft(player, recipe) {
         player.sendMessage("§cYou need: §f" + missing.map(([id, n]) => `${n}x ${pretty(id)}`).join(", "));
         return false;
     }
+    if (recipe.cmd) {                                              // output given via command (items ItemStack can't build, e.g. potions)
+        let ok = false;
+        try { player.runCommand(recipe.cmd); ok = true; } catch (e) { ok = false; }
+        if (!ok) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return false; }
+        for (const [id, n] of recipe.inputs) removeItem(c, id, n);
+        player.sendMessage(`§aMade §f${pretty(recipe.out)}§a!`);
+        return true;
+    }
     try { new mc.ItemStack(recipe.out, recipe.n || 1); }           // validate output BEFORE consuming inputs (no silent loss on a bad id)
     catch (e) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return false; }
     for (const [id, n] of recipe.inputs) removeItem(c, id, n);
@@ -121,7 +129,7 @@ const lastTap = new Map();          // debounce the multi-fire-per-click (MCPE-1
 // Base ingredients come from the Fridge (pantry) or creative; processed items
 // (flour, dough, butter, cheese, sauce, pasta) are themselves craftable below,
 // so the whole tree is self-consistent. Every id here is validated by build QA.
-function rcp(label, out, inputs, n) { return { t: label, recipe: { out, inputs, n: n || 1 } }; }
+function rcp(label, out, inputs, n, cmd) { return { t: label, recipe: { out, inputs, n: n || 1, cmd } }; }
 function gv(label, give) { return { t: label, give }; }
 const MACHINE_META = {
     "cp:blender":      { title: "Blender",         body: "§7Blend, grind or juice:",         anim: 5 },
@@ -256,7 +264,7 @@ const RECIPES = {
         rcp("Milkshake §8(milk + sugar)",            "cp:milkshake",       [["minecraft:milk_bucket", 1], ["minecraft:sugar", 1]]),
     ],
     "cp:water_filter": [
-        rcp("Clean Water §8(charcoal)",              "minecraft:potion",   [["minecraft:charcoal", 1]]),
+        rcp("Clean Water §8(charcoal)",              "minecraft:potion",   [["minecraft:charcoal", 1]], 1, "give @s potion 1 0"),
     ],
     "cp:vending": [
         rcp("Cola §8(1 emerald)",                    "cp:cola",            [["minecraft:emerald", 1]]),
@@ -418,10 +426,11 @@ const recentEats = new Map();   // playerId -> [{id, t}]
 function checkCombo(player, id) {
     const now = Date.now();
     let arr = (recentEats.get(player.id) || []).filter((e) => now - e.t < 120000);
-    if (!arr.some((e) => e.id === id)) arr.push({ id, t: now });
-    recentEats.set(player.id, arr);
+    const existing = arr.find((e) => e.id === id);
+    if (existing) existing.t = now;                  // refresh window on re-eat so a long combo doesn't expire
+    else arr.push({ id, t: now });
     const distinct = new Set(arr.map((e) => e.id)).size;
-    if (distinct === 5) {
+    if (distinct >= 5) {
         try {
             player.addEffect("saturation", 100, { amplifier: 1 });
             player.addEffect("regeneration", 200, { amplifier: 1 });
@@ -429,7 +438,9 @@ function checkCombo(player, id) {
             player.playSound("random.levelup");
         } catch (e) {}
         player.sendMessage("§6§lFull Course Meal!§r §7You ate 5 different dishes — bonus hearts!");
+        arr = [];                                    // consume the combo so it can't re-fire on the next bite
     }
+    recentEats.set(player.id, arr);
 }
 world.afterEvents.itemCompleteUse.subscribe((ev) => {
     const stack = ev.itemStack, player = ev.source;
