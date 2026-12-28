@@ -13,7 +13,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,3,0]; ENG=[1,21,80]
+VER=[0,3,1]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -136,7 +136,7 @@ json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"
 # ---- custom UI: Cam's GUI images as real menu backgrounds (JSON-UI server_form override) ----
 os.makedirs(os.path.join(OUT_RP,"ui"),exist_ok=True)
 os.makedirs(os.path.join(OUT_RP,"textures","ui","cpui"),exist_ok=True)
-GUIS=[("teapot","Teapot"),("fridge","Fridge"),("water_filter","Water Filter"),("coffee","Coffee Machine")]
+GUIS=[("teapot","Teapot"),("fridge","Fridge"),("water_filter","Water Filter"),("coffee","Coffee Machine"),("microwave","Microwave")]
 for key,_ in GUIS:
     shutil.copy(os.path.join(HERE,f"cp_gui_{key}.png"), os.path.join(OUT_RP,"textures","ui","cpui",f"{key}_bg.png"))
 bg_controls=[]

@@ -152,3 +152,14 @@ the **cutting board**, and the **fruit basket** (block + 30 wicker textures + ba
 the 3 recipes that lived on the cutting board so those foods stay craftable (spider kebab → microwave,
 ender doughnut → oven, salad → fridge). Pack v0.3.0: 9 machine blocks, 78 items (61 edible). All his
 art now. Removed code/art is in git (commit 3f252fe) if ever wanted back with real textures.
+
+---
+
+## v0.3.1 — microwave uses Cam's UI image + asset cleanup (Dec 28)
+
+Wired Cam's microwave UI image (IMG_1836, outline trimmed) in as the real microwave menu background
+(server_form override, same as the other 4 machine GUIs) — the microwave menu now shows Cam's exact
+image, with the dishes as the tappable buttons Minecraft draws on top. Removed everything **I**
+generated that Cam didn't ask for: 7 leftover `assets/*_gui.png` machine GUIs (my own art, never used —
+the pack uses Cam's `cp_gui_*` images) and 2 microwave preview renders. Standing rule going forward:
+do NOT generate/make any assets unless Cam asks. Cam's GUI image sources now saved under `build/`.
