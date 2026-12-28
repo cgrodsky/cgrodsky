@@ -163,3 +163,18 @@ image, with the dishes as the tappable buttons Minecraft draws on top. Removed e
 generated that Cam didn't ask for: 7 leftover `assets/*_gui.png` machine GUIs (my own art, never used —
 the pack uses Cam's `cp_gui_*` images) and 2 microwave preview renders. Standing rule going forward:
 do NOT generate/make any assets unless Cam asks. Cam's GUI image sources now saved under `build/`.
+
+---
+
+## v0.4.0 — Cam's 225-food sheet cut in (Dec 28)
+
+Cam sent a 15×15 "225 New Foods & Item States" sprite sheet: "use these, no duplicates, use the ones
+I sent." Cut every cell out (flood-fill background removal, 32px), named all 225 (3 parallel passes),
+and merged with dedup: dropped 2 near-identical banana bunches, collapsed 6 true duplicates
+(flour/yeast/popcorn/pizza_slice/bacon/toast appear twice on the sheet), aliased same-food-different-name
+into existing items (pizza→pizza_whole, french_fries→fries, banana_peeled→peeled_banana), and renamed the
+coffee drink to `coffee_cup` to avoid colliding with the `cp:coffee` block. Result: **203 new food items +
+14 existing textures refreshed with Cam's sheet art = 281 total items, 245 edible.** Nutrition assigned by
+category (fruit/veg/meat/prepared/bakery/dessert/drink). All his pixels, none redrawn. QA: no dup item ids,
+no block/item collisions, all textures present, all JSON valid, every cut visually verified. Build:
+integrate_sheet.py (dedup+cut) then build_cp_pack.py (loads sheet_foods.json). Pack v0.4.0.

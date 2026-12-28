@@ -13,7 +13,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,3,1]; ENG=[1,21,80]
+VER=[0,4,0]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -208,6 +208,13 @@ FOOD={
 # drinks use the drinking animation instead of eating
 DRINKS={"cola","limeade","fruit_punch","hot_chocolate",
  "stardust_shake","pumpkin_shake","cactus_tea"}
+# merge foods cut from Cam's 225-food sheet (his pixels, deduped by integrate_sheet.py)
+_sf=os.path.join(HERE,"sheet_foods.json")
+if os.path.exists(_sf):
+    for _id,_d in json.load(open(_sf)).items():
+        NICE.setdefault(_id,_d["name"])
+        if _d.get("food"): FOOD.setdefault(_id, tuple(_d["food"]))
+        if _d.get("drink"): DRINKS.add(_id)
 item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple

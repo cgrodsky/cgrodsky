@@ -1,0 +1,1569 @@
+{
+ "banana_bunch": {
+  "name": "Banana Bunch",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "popsicle": {
+  "name": "Popsicle",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "popsicle_bitten": {
+  "name": "Bitten Popsicle",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "popsicle_strawberry": {
+  "name": "Strawberry Popsicle",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "popsicle_melted": {
+  "name": "Melted Popsicle",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "coconut": {
+  "name": "Coconut",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "coconut_cracked": {
+  "name": "Cracked Coconut",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "coconut_half": {
+  "name": "Coconut Half",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "shredded_coconut": {
+  "name": "Shredded Coconut",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "orange_peeled": {
+  "name": "Peeled Orange",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "orange_halved": {
+  "name": "Halved Orange",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "tangerine_peeled": {
+  "name": "Peeled Tangerine",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "cheese_wheel": {
+  "name": "Cheese Wheel",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cheese_wedge": {
+  "name": "Cheese Wedge",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cheese_slice": {
+  "name": "Cheese Slice",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "shredded_cheese": {
+  "name": "Shredded Cheese",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "baguette": {
+  "name": "Baguette",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "bread_loaf": {
+  "name": "Bread Loaf",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "toast": {
+  "name": "Toast",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "garlic_bread": {
+  "name": "Garlic Bread",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "flour": {
+  "name": "Flour",
+  "food": null,
+  "drink": false
+ },
+ "dough": {
+  "name": "Dough",
+  "food": null,
+  "drink": false
+ },
+ "yeast": {
+  "name": "Yeast",
+  "food": null,
+  "drink": false
+ },
+ "egg": {
+  "name": "Egg",
+  "food": null,
+  "drink": false
+ },
+ "boiled_egg": {
+  "name": "Boiled Egg",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "scrambled_eggs": {
+  "name": "Scrambled Eggs",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "apple_bitten": {
+  "name": "Bitten Apple",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "apple_core": {
+  "name": "Apple Core",
+  "food": null,
+  "drink": false
+ },
+ "tomato": {
+  "name": "Tomato",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "tomato_sliced": {
+  "name": "Sliced Tomato",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "tomato_sauce": {
+  "name": "Tomato Sauce",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "corn": {
+  "name": "Corn",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "corn_cob": {
+  "name": "Corn Cob",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "corn_kernels": {
+  "name": "Corn Kernels",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "popcorn": {
+  "name": "Popcorn",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "bacon_raw": {
+  "name": "Raw Bacon",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "bacon_cooked": {
+  "name": "Cooked Bacon",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "blueberries": {
+  "name": "Blueberries",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "raspberry": {
+  "name": "Raspberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "blackberry": {
+  "name": "Blackberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "cranberry": {
+  "name": "Cranberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "gooseberry": {
+  "name": "Gooseberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "blackcurrant": {
+  "name": "Blackcurrant",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "redcurrant": {
+  "name": "Redcurrant",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "elderberry": {
+  "name": "Elderberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "bilberry": {
+  "name": "Bilberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "golden_raspberry": {
+  "name": "Golden Raspberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "red_grapes": {
+  "name": "Red Grapes",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "black_grapes": {
+  "name": "Black Grapes",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "lingonberry": {
+  "name": "Lingonberry",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "peach": {
+  "name": "Peach",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "plum": {
+  "name": "Plum",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "apricot": {
+  "name": "Apricot",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "lime": {
+  "name": "Lime",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "grapefruit": {
+  "name": "Grapefruit",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "fig": {
+  "name": "Fig",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "date": {
+  "name": "Date",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "persimmon": {
+  "name": "Persimmon",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "nectarine": {
+  "name": "Nectarine",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "quince": {
+  "name": "Quince",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "mandarin": {
+  "name": "Mandarin",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "pomegranate": {
+  "name": "Pomegranate",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "mango": {
+  "name": "Mango",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "kiwi": {
+  "name": "Kiwi",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "dragon_fruit": {
+  "name": "Dragon Fruit",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "passion_fruit": {
+  "name": "Passion Fruit",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "star_fruit": {
+  "name": "Star Fruit",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "papaya": {
+  "name": "Papaya",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "guava": {
+  "name": "Guava",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "lychee": {
+  "name": "Lychee",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "rambutan": {
+  "name": "Rambutan",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "mangosteen": {
+  "name": "Mangosteen",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "durian": {
+  "name": "Durian",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "jackfruit": {
+  "name": "Jackfruit",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "breadfruit": {
+  "name": "Breadfruit",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "prickly_pear": {
+  "name": "Prickly Pear",
+  "food": [
+   3,
+   0.6
+  ],
+  "drink": false
+ },
+ "broccoli": {
+  "name": "Broccoli",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cauliflower": {
+  "name": "Cauliflower",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cabbage": {
+  "name": "Cabbage",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "lettuce": {
+  "name": "Lettuce",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cucumber": {
+  "name": "Cucumber",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "bell_pepper": {
+  "name": "Red Bell Pepper",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "eggplant": {
+  "name": "Eggplant",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "asparagus": {
+  "name": "Asparagus",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "okra": {
+  "name": "Okra",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "brussels_sprout": {
+  "name": "Brussels Sprout",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "celery": {
+  "name": "Celery",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "bok_choy": {
+  "name": "Bok Choy",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "spinach": {
+  "name": "Spinach",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "kale": {
+  "name": "Kale",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "pea_pod": {
+  "name": "Pea Pod",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "red_onion": {
+  "name": "Red Onion",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "onion": {
+  "name": "Yellow Onion",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "garlic": {
+  "name": "Garlic",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "radish": {
+  "name": "Radish",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "turnip": {
+  "name": "Turnip",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "sweet_potato": {
+  "name": "Sweet Potato",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "zucchini": {
+  "name": "Zucchini",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "green_beans": {
+  "name": "Green Beans",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "leek": {
+  "name": "Leek",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "artichoke": {
+  "name": "Artichoke",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "yam": {
+  "name": "Yam",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "carrot": {
+  "name": "Carrot",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "parsnip": {
+  "name": "Parsnip",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "fennel": {
+  "name": "Fennel",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "watercress": {
+  "name": "Watercress",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "chanterelle": {
+  "name": "Chanterelle Mushroom",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cremini_mushroom": {
+  "name": "Cremini Mushroom",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "portobello_mushroom": {
+  "name": "Portobello Mushroom",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "morel": {
+  "name": "Morel Mushroom",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "enoki": {
+  "name": "Enoki Mushroom",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "button_mushroom": {
+  "name": "Button Mushroom",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "truffle": {
+  "name": "Truffle",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "chestnut": {
+  "name": "Chestnut",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "acorn": {
+  "name": "Acorn",
+  "food": null,
+  "drink": false
+ },
+ "pine_nuts": {
+  "name": "Pine Nuts",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "sunflower_seeds": {
+  "name": "Sunflower Seeds",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "pumpkin_seeds": {
+  "name": "Pumpkin Seeds",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "chia_seeds": {
+  "name": "Chia Seeds",
+  "food": null,
+  "drink": false
+ },
+ "rhubarb": {
+  "name": "Rhubarb",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "edamame": {
+  "name": "Edamame",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "butter": {
+  "name": "Butter",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "cheese": {
+  "name": "Cheese",
+  "food": [
+   2,
+   0.6
+  ],
+  "drink": false
+ },
+ "pasta": {
+  "name": "Pasta",
+  "food": null,
+  "drink": false
+ },
+ "olive_oil": {
+  "name": "Olive Oil",
+  "food": null,
+  "drink": false
+ },
+ "salt": {
+  "name": "Salt",
+  "food": null,
+  "drink": false
+ },
+ "black_pepper": {
+  "name": "Black Pepper",
+  "food": null,
+  "drink": false
+ },
+ "sugar_cube": {
+  "name": "Sugar Cube",
+  "food": null,
+  "drink": false
+ },
+ "honey": {
+  "name": "Honeycomb",
+  "food": null,
+  "drink": false
+ },
+ "maple_syrup": {
+  "name": "Maple Syrup",
+  "food": null,
+  "drink": false
+ },
+ "soy_sauce": {
+  "name": "Soy Sauce",
+  "food": null,
+  "drink": false
+ },
+ "cooking_oil": {
+  "name": "Cooking Oil",
+  "food": null,
+  "drink": false
+ },
+ "cocoa_powder": {
+  "name": "Cocoa Powder",
+  "food": null,
+  "drink": false
+ },
+ "pink_salt": {
+  "name": "Pink Salt",
+  "food": null,
+  "drink": false
+ },
+ "cheeseburger": {
+  "name": "Cheeseburger",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "hamburger": {
+  "name": "Hamburger",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "hot_dog": {
+  "name": "Hot Dog",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "taco": {
+  "name": "Taco",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "burrito": {
+  "name": "Burrito",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "onion_rings": {
+  "name": "Onion Rings",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "pretzel": {
+  "name": "Pretzel",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "nachos": {
+  "name": "Nachos",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "corn_dog": {
+  "name": "Corn Dog",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "chicken_nuggets": {
+  "name": "Chicken Nuggets",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "potato_chips": {
+  "name": "Potato Chips",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "sliders": {
+  "name": "Sliders",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "croissant": {
+  "name": "Croissant",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "strawberry_donut": {
+  "name": "Strawberry Donut",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "chocolate_donut": {
+  "name": "Chocolate Donut",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "waffle": {
+  "name": "Waffle",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "cinnamon_roll": {
+  "name": "Cinnamon Roll",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "bagel": {
+  "name": "Bagel",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "omelette": {
+  "name": "Omelette",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "quiche": {
+  "name": "Quiche Slice",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "sandwich": {
+  "name": "Sandwich",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "biscuit": {
+  "name": "Biscuit",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "toaster_pastry": {
+  "name": "Toaster Pastry",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "muffin": {
+  "name": "Muffin",
+  "food": [
+   5,
+   0.6
+  ],
+  "drink": false
+ },
+ "sushi": {
+  "name": "Sushi Rolls",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "ramen": {
+  "name": "Ramen",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "spaghetti_meatballs": {
+  "name": "Spaghetti and Meatballs",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "dumplings": {
+  "name": "Dumplings",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "fried_rice": {
+  "name": "Fried Rice",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "beef_stew": {
+  "name": "Beef Stew",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "curry": {
+  "name": "Curry",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "fried_fish": {
+  "name": "Fried Fish",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "chicken_drumstick": {
+  "name": "Chicken Drumstick",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "kebab": {
+  "name": "Kebab",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "lasagna": {
+  "name": "Lasagna",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "mac_and_cheese": {
+  "name": "Mac and Cheese",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "chili": {
+  "name": "Chili",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "tomato_soup": {
+  "name": "Tomato Soup",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "chicken_noodle_soup": {
+  "name": "Chicken Noodle Soup",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "shrimp": {
+  "name": "Shrimp",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "cooked_shrimp": {
+  "name": "Cooked Shrimp",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "lobster": {
+  "name": "Lobster",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "crab": {
+  "name": "Crab",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "oyster": {
+  "name": "Oyster",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "clam": {
+  "name": "Clam",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "squid": {
+  "name": "Squid",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "seaweed_salad": {
+  "name": "Seaweed Salad",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "caviar": {
+  "name": "Caviar",
+  "food": [
+   5,
+   0.8
+  ],
+  "drink": false
+ },
+ "paella": {
+  "name": "Paella",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "quesadilla": {
+  "name": "Quesadilla",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "empanada": {
+  "name": "Empanada",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "pierogi": {
+  "name": "Pierogi",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "samosa": {
+  "name": "Samosa",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "falafel": {
+  "name": "Falafel",
+  "food": [
+   6,
+   0.8
+  ],
+  "drink": false
+ },
+ "coffee_cup": {
+  "name": "Coffee",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": true
+ },
+ "tea": {
+  "name": "Tea",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": true
+ },
+ "milkshake": {
+  "name": "Milkshake",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": true
+ },
+ "smoothie": {
+  "name": "Smoothie",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": true
+ },
+ "lemonade": {
+  "name": "Lemonade",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": true
+ },
+ "apple_juice": {
+  "name": "Apple Juice",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": true
+ },
+ "strawberry_jam": {
+  "name": "Strawberry Jam",
+  "food": null,
+  "drink": false
+ },
+ "ice_cream_cone": {
+  "name": "Ice Cream Cone",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "cheesecake": {
+  "name": "Cheesecake",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "cherry_pie": {
+  "name": "Cherry Pie",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "brownie": {
+  "name": "Brownie",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "macarons": {
+  "name": "Macarons",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "flan": {
+  "name": "Flan",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "smore": {
+  "name": "S'more",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ },
+ "gingerbread_man": {
+  "name": "Gingerbread Man",
+  "food": [
+   4,
+   0.6
+  ],
+  "drink": false
+ }
+}
