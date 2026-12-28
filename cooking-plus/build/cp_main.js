@@ -442,6 +442,8 @@ function checkCombo(player, id) {
     }
     recentEats.set(player.id, arr);
 }
+// Bite-states: eating a food stage leaves the next stage (the held 3D model changes because it's now a new item).
+const BITE_CHAIN = { "cp:apple": "cp:apple_bitten", "cp:apple_bitten": "cp:apple_core" };
 world.afterEvents.itemCompleteUse.subscribe((ev) => {
     const stack = ev.itemStack, player = ev.source;
     if (!stack || !player || !stack.typeId || !stack.typeId.startsWith("cp:")) return;
@@ -452,6 +454,8 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
         }
     }
     try { checkCombo(player, stack.typeId); } catch (e) {}
+    const _next = BITE_CHAIN[stack.typeId];                         // leave the next bite stage
+    if (_next) { try { giveItem(player, _next, 1); } catch (e) {} }
 });
 
 // ---- stop a held FOOD from being eaten when you right-click an interactive machine ----

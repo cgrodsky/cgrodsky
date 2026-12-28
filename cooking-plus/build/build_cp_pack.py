@@ -1,6 +1,7 @@
 import json, os, shutil, zipfile
 
 HERE=os.path.dirname(os.path.abspath(__file__))
+import sys; sys.path.insert(0, HERE); import bb_to_geo
 OUT_BP=os.path.join(HERE,"CookingPlus_BP")
 OUT_RP=os.path.join(HERE,"CookingPlus_RP")
 for d in (OUT_BP,OUT_RP):
@@ -13,7 +14,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,6,0]; ENG=[1,21,80]
+VER=[0,7,0]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -117,6 +118,41 @@ for _dn,_nice in DINING.items():
     dine_terrain[_tex]={"textures":"textures/blocks/"+_tex}
     dine_lang.append("tile.cp:%s.name=%s"%(_dn,_nice))
 print("dining 3D blocks:",len(DINING))
+
+# ---- NEW v0.7: 3D food IN HAND (attachables) — prototype on the apple family ----
+# Each food item (2D icon in inventory) also gets an attachable that renders its v2 3D
+# model when HELD. The geometry root bone binds to the hand slot; one shared hold pose
+# (tuned from Cam's screenshot) positions every food. Inventory icon stays 2D (Bedrock limit).
+BBV2="/tmp/claude-0/s/072294912861/scratchpad/bb_v2/cp"
+FOOD3D=["apple","apple_bitten","apple_core"]      # prototype; expands to all 281 once the pose is confirmed
+os.makedirs(os.path.join(OUT_RP,"attachables"),exist_ok=True)
+os.makedirs(os.path.join(OUT_RP,"animations"),exist_ok=True)
+os.makedirs(os.path.join(OUT_RP,"models","entity","cpf"),exist_ok=True)
+os.makedirs(os.path.join(OUT_RP,"textures","cpf"),exist_ok=True)
+HAND_BIND="q.item_slot_to_bone_name(context.item_slot)"
+f3d=0
+for _nm in FOOD3D:
+    _bb=os.path.join(BBV2,_nm+".bbmodel"); _tx=os.path.join(BBV2,_nm+".png")
+    if not (os.path.exists(_bb) and os.path.exists(_tx)): print("  !! missing v2 asset:",_nm); continue
+    _geo,_=bb_to_geo.convert(_bb,"geometry.cpf_"+_nm,binding=HAND_BIND)
+    json.dump(_geo, open(os.path.join(OUT_RP,"models","entity","cpf","cpf_"+_nm+".geo.json"),"w"))
+    shutil.copy(_tx, os.path.join(OUT_RP,"textures","cpf",_nm+".png"))
+    _att={"format_version":"1.10.0","minecraft:attachable":{"description":{
+        "identifier":"cp:"+_nm,
+        "materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},
+        "textures":{"default":"textures/cpf/"+_nm,"enchanted":"textures/misc/enchanted_item_glint"},
+        "geometry":{"default":"geometry.cpf_"+_nm},
+        "animations":{"hold_first_person":"animation.cpf.hold_first_person","hold_third_person":"animation.cpf.hold_third_person"},
+        "scripts":{"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"}]},
+        "render_controllers":["controller.render.item_default"]}}}
+    json.dump(_att, open(os.path.join(OUT_RP,"attachables","cpf_"+_nm+".json"),"w"), indent=1)
+    f3d+=1
+# one shared hold pose for every 3D food (tune these numbers once from an in-game screenshot)
+hold_anim={"format_version":"1.8.0","animations":{
+  "animation.cpf.hold_third_person":{"loop":True,"bones":{"root":{"rotation":[-20,0,0],"position":[0,3,1],"scale":0.7}}},
+  "animation.cpf.hold_first_person":{"loop":True,"bones":{"root":{"rotation":[-10,-8,0],"position":[1,2,1],"scale":0.85}}}}}
+json.dump(hold_anim, open(os.path.join(OUT_RP,"animations","cpf_hold.animation.json"),"w"), indent=1)
+print("3D-in-hand foods:",f3d)
 
 # ---- RP models ----
 for i in range(5):
@@ -239,6 +275,9 @@ if os.path.exists(_sf):
         NICE.setdefault(_id,_d["name"])
         if _d.get("food"): FOOD.setdefault(_id, tuple(_d["food"]))
         if _d.get("drink"): DRINKS.add(_id)
+# v0.7: apple bite-state variants are edible (small bites) so the eat-chain works; nice names
+for _bv,_f in {"apple_bitten":(2,0.3),"apple_core":(1,0.3)}.items(): FOOD.setdefault(_bv,_f)
+NICE.setdefault("apple_bitten","Bitten Apple"); NICE.setdefault("apple_core","Apple Core")
 item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple

@@ -2,7 +2,7 @@
 # Convert a Blockbench .bbmodel (bedrock model_format) -> Bedrock .geo.json
 import json, os, sys
 
-def convert(bbpath, geo_id):
+def convert(bbpath, geo_id, binding=None):
     d = json.load(open(bbpath))
     res = d.get("resolution", {}) or {}
     tw, th = int(res.get("width", 32)), int(res.get("height", 32))
@@ -49,7 +49,8 @@ def convert(bbpath, geo_id):
                 "visible_bounds_width": vbw, "visible_bounds_height": vbw,
                 "visible_bounds_offset": [0, cy, 0],
             },
-            "bones": [{"name": "root", "pivot": [0, 0, 0], "cubes": cubes}],
+            "bones": [dict({"name": "root", "pivot": [0, 0, 0], "cubes": cubes},
+                           **({"binding": binding} if binding else {}))],
         }],
     }, len(cubes)
 
