@@ -30,10 +30,14 @@ file is committed to GitHub).
   a self-insee guard (`admin.id===target.id`), and stale-item/offline guards. Shop shulker
   message now points to `/a:trade` (which keeps hidden contents — shulkers CANNOT be serialized
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
-- **`cooking-plus/`** — assets + README for a PLANNED separate "Cooking Plus" mod (oven, toaster,
-  microwave, coffee machine, blender, vending machine, chef knife, trash can). Designed by Cam
-  over ~2 years. As of this writing: assets saved, model/animation work starting; the full mod
-  (recipes, GUIs, functionality) is being built out. Intended to plug into a "mod menu" later.
+- **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
+  painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
+  Cam. **Current version: v0.18** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  "Working on Cooking Plus" below.
+- **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
+  repo and hands over for debugging (Coffee Machine V1.4, Water Filter V1.1). His uploads are kept
+  untouched in `uploads/`; `build_prototypes.py` applies the fixes; `tests/run.sh` runs Node tests
+  against fake `@minecraft/server` modules. These use the STABLE script API (`"2.0.0"`, no Beta APIs).
 - `admin-essentials-README.md` — human-facing command list / docs for the add-on.
 - `windows12/` — a separate "Windows 12" web project (static site: `index.html`,
   `css/style.css`, `js/*.js` — window manager, apps, a Copilot clone, games). Not related
@@ -58,6 +62,24 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 4. Repack: replace `scripts/main.js` in the zip, bump `manifest.json`
    `header.version` and `header.name` ("Admin Essentials vX.YZ").
 5. Commit + push to the dev branch, then deliver the `.mcpack` to the user.
+
+## Working on Cooking Plus
+
+- Build: `python3 cooking-plus/build/build_cp_pack.py` (deterministic; writes `cooking-plus.mcaddon`
+  in the repo root). Every input lives in `cooking-plus/build/` (script source = `cp_main.js`), and
+  `build/items` is a symlink to `cooking-plus/items/`. Bump `VER`, rebuild, then
+  `unzip -p cooking-plus.mcaddon CookingPlus_BP/scripts/main.js | node --input-type=module --check`.
+- New item = drop `cp_<name>.png` into `cooking-plus/items/` (becomes `cp:<name>`, shown in creative).
+  It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
+- **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
+- Its manifest dependencies stay `"beta"`.
+- The resource pack's `ui/server_form.json` repaints ANY script form (from any pack) whose title
+  contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (case-sensitive
+  substring): buttons are hidden and the whole screen is one invisible button. Forms that must stay
+  normal need a title without those strings (the prototypes use CAPITALS).
+- `cooking-plus/build/bb_to_geo.py` copies Blockbench coordinates straight into the geo file, so
+  models come out mirrored left-to-right compared with Blockbench (see the Blockbench rule below).
+  `cooking-plus/prototypes/src/bb_to_geo_exact.py` converts the way Blockbench does.
 
 ## CRITICAL Bedrock platform rules (these caused real, hard-to-find bugs)
 
@@ -93,6 +115,28 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   case-insensitive.)
 - **`Container.addItem()` returns leftover** (does NOT throw when full). Handle the
   leftover (e.g. `spawnItem`) or items are lost.
+- **Crafting recipes at `format_version` 1.20.10 or newer MUST have `"unlock"`** or the game rejects
+  them (`1.20+ Recipes require unlock data`) and the item cannot be crafted. Use
+  `"unlock": {"context": "AlwaysUnlocked"}` (an object, not inside an array) or a list like
+  `[{"item": "minecraft:wheat"}]`. Every vanilla recipe at 1.20.10+ has one.
+- **Crafting does not hand empty buckets back by itself.** List them as a second result, like the
+  vanilla cake: `"result": [{...}, {"item": "minecraft:bucket", "count": 2, "data": 0}]`.
+- **Blockbench exports Bedrock geometry with X mirrored** (`origin.x = -(from.x + size.x)`) **and
+  the up/down face UVs reversed** (`uv += uv_size; uv_size = -uv_size`). A converter that skips this
+  gives a model that is a mirror image of what Blockbench shows.
+- **Block that turns to face the player:** trait `minecraft:placement_direction` with
+  `enabled_states: ["minecraft:cardinal_direction"]`, `y_rotation_offset: 180`, plus four
+  permutations with `minecraft:transformation` rotation: north `[0,0,0]`, west `[0,90,0]`,
+  south `[0,180,0]`, east `[0,-90,0]` (model front = north / -Z). Official samples agree that
+  rotation 90 turns north-facing to west.
+- **`render_method: "alpha_test"` is culled at distance** and gets pinholes where face edges touch
+  transparent texture gaps. Solid machines should use `"opaque"` with a fully opaque texture
+  (bleed each face a couple of pixels into the gaps between faces).
+- **`playerInteractWithBlock` (before and after) fires every tick while the use button is held.**
+  Act only when `e.isFirstEvent` is true (still set `e.cancel` on every event).
+- **Stable `@minecraft/server` 2.x:** `isValid` is a PROPERTY on Block/Entity/Player (not a method);
+  top-level script code runs before the world is ready (subscribing and `system.run*` are fine,
+  reading the world is not).
 - Handlers return `{ status: CustomCommandStatus.Success | Failure, message }`.
 - Param types: `CustomCommandParamType.PlayerSelector | String | Integer | Boolean`.
   Optional params must come AFTER mandatory ones.

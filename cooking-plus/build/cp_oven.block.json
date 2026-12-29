@@ -1,0 +1,84 @@
+{
+ "format_version": "1.21.80",
+ "minecraft:block": {
+  "description": {
+   "identifier": "cp:oven",
+   "states": {
+    "cp:anim": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:geometry": "geometry.cp_oven_0",
+   "minecraft:material_instances": {
+    "*": {
+     "texture": "cp_oven",
+     "render_method": "opaque",
+     "face_dimming": true,
+     "ambient_occlusion": true
+    }
+   },
+   "minecraft:collision_box": {
+    "origin": [
+     -8,
+     0,
+     -8
+    ],
+    "size": [
+     16,
+     16,
+     16
+    ]
+   },
+   "minecraft:selection_box": {
+    "origin": [
+     -8,
+     0,
+     -8
+    ],
+    "size": [
+     16,
+     16,
+     16
+    ]
+   },
+   "minecraft:destructible_by_mining": {
+    "seconds_to_destroy": 1.0
+   }
+  },
+  "permutations": [
+   {
+    "condition": "q.block_state('cp:anim')==1",
+    "components": {
+     "minecraft:geometry": "geometry.cp_oven_1"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==2",
+    "components": {
+     "minecraft:geometry": "geometry.cp_oven_2"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==3",
+    "components": {
+     "minecraft:geometry": "geometry.cp_oven_3"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==4",
+    "components": {
+     "minecraft:geometry": "geometry.cp_oven_4"
+    }
+   }
+  ]
+ }
+}

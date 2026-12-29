@@ -206,3 +206,14 @@ Cam picked "all" of: recipes / food powers / cookbook / combo meals. Built them 
 - **Received from Cam (for later):** 15 wood-variant cutting-board top textures (assets/cutting_board_woods.png)
   for the planned cutting-board + chef-knife minigame — still need the chef knife art to build it.
 - Pack v0.5.0.
+
+
+---
+
+## v0.18 + prototype fixes (Dec 29)
+
+- **Baguette** now uses the new 16x16 sprite Cam sent (the old soft 32x32 one is in git history).
+- **Roast Chicken** (`cp:roast_chicken`, Cam's sprite): edible (10 hunger), creative inventory only for now.
+- Build inputs are all in `cooking-plus/build/` now, so the pack rebuilds straight from the repo.
+- Debugged the two stand-alone test add-ons Cam sent: **Coffee Machine V1.3 -> V1.4** and
+  **Water Filter V1 -> V1.1**. What changed is listed in `cooking-plus/prototypes/README.md`.

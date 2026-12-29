@@ -14,7 +14,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,7,0]; ENG=[1,21,80]
+VER=[0,18,0]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -80,6 +80,25 @@ vend={"format_version":"1.21.80","minecraft:block":{
     "minecraft:destructible_by_mining":{"seconds_to_destroy":0.9}}}}
 json.dump(vend, open(os.path.join(OUT_BP,"blocks","cp_vending.json"),"w"), indent=1)
 
+# ---- hot plate (Cam's EXACT Java model + textures, converted to Bedrock via java_block_to_geo) ----
+# Tap the knob -> burner glows on/off (cp:on state swaps to his _on textures). Mirrors the proven
+# teapot states+permutations structure; only standard components so the block can't fail to load.
+def _hp_mat(tex):
+    return {"*":{"texture":tex,"render_method":"alpha_test","face_dimming":True,"ambient_occlusion":True}}
+hotplate={"format_version":"1.21.80","minecraft:block":{
+  "description":{"identifier":"cp:hot_plate","states":{"cp:on":[False,True]},"menu_category":{"category":"items"}},
+  "components":{
+    "minecraft:geometry":"geometry.cp_hot_plate",
+    "minecraft:material_instances":_hp_mat("cp_hot_plate"),
+    "minecraft:collision_box":{"origin":[-7,0,-7],"size":[14,5,14]},
+    "minecraft:selection_box":{"origin":[-7,0,-7],"size":[14,5,14]},
+    "minecraft:destructible_by_mining":{"seconds_to_destroy":0.9}},
+  "permutations":[
+    {"condition":"q.block_state('cp:on')==true","components":{
+        "minecraft:material_instances":_hp_mat("cp_hot_plate_on"),
+        "minecraft:light_emission":9}}]}}   # burner actually glows when on (plain vanilla component, safe at 1.21.80)
+json.dump(hotplate, open(os.path.join(OUT_BP,"blocks","cp_hot_plate.json"),"w"), indent=1)
+
 # NOTE: fruit trees/bushes, the cutting board, and the fruit basket were REMOVED at Cam's request
 # (v0.3) — they relied on generated art (the 2D tree, chef knife, basket wicker), not Cam's own
 # images. Do NOT regenerate these without being asked + given art. Their code is in git history
@@ -95,6 +114,26 @@ def simple_block(ident, tex):
         "minecraft:destructible_by_mining":{"seconds_to_destroy":0.8}}}}
 json.dump(simple_block("cp:coffee","cp_coffee_block"), open(os.path.join(OUT_BP,"blocks","cp_coffee.json"),"w"), indent=1)
 json.dump(simple_block("cp:water_filter","cp_water_filter_block"), open(os.path.join(OUT_BP,"blocks","cp_water_filter.json"),"w"), indent=1)
+
+# ---- cocoa tree set (Cam's EXACT Java models + textures) ----
+# log = full block (all faces cocoa_bark); leaves = full block, cutout; hanging pod = converted geo.
+json.dump(simple_block("cp:cocoa_log","cp_cocoa_bark"), open(os.path.join(OUT_BP,"blocks","cp_cocoa_log.json"),"w"), indent=1)
+cocoa_leaves={"format_version":"1.21.80","minecraft:block":{
+  "description":{"identifier":"cp:cocoa_leaves","menu_category":{"category":"items"}},
+  "components":{
+    "minecraft:geometry":"minecraft:geometry.full_block",
+    "minecraft:material_instances":{"*":{"texture":"cp_cocoa_leaves","render_method":"alpha_test","ambient_occlusion":True}},
+    "minecraft:destructible_by_mining":{"seconds_to_destroy":0.3}}}}
+json.dump(cocoa_leaves, open(os.path.join(OUT_BP,"blocks","cp_cocoa_leaves.json"),"w"), indent=1)
+cocoa_pod_blk={"format_version":"1.21.80","minecraft:block":{
+  "description":{"identifier":"cp:cocoa_pod_block","menu_category":{"category":"items"}},
+  "components":{
+    "minecraft:geometry":"geometry.cp_cocoa_pod_block",
+    "minecraft:material_instances":{"*":{"texture":"cp_cocoa_pod_block","render_method":"alpha_test","face_dimming":True,"ambient_occlusion":True}},
+    "minecraft:collision_box":{"origin":[-4,0,-4],"size":[8,16,8]},
+    "minecraft:selection_box":{"origin":[-4,0,-4],"size":[8,16,8]},
+    "minecraft:destructible_by_mining":{"seconds_to_destroy":0.6}}}}
+json.dump(cocoa_pod_blk, open(os.path.join(OUT_BP,"blocks","cp_cocoa_pod_block.json"),"w"), indent=1)
 
 # ---- NEW v0.6: placeable 3D dining pieces (converted from Cam's v2 Blockbench pack) ----
 # Real 3D custom-block geometry (same proven pipeline as cp_vending). Geometry + collision
@@ -168,6 +207,8 @@ for i in range(5):
 for i in range(5):
     shutil.copy(os.path.join(HERE,f"cp_fridge_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_fridge_{i}.geo.json"))
 shutil.copy(os.path.join(HERE,"cp_vending.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_vending.geo.json"))
+shutil.copy(os.path.join(HERE,"hot_plate.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_hot_plate.geo.json"))
+shutil.copy(os.path.join(HERE,"cocoa_pod_block.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_cocoa_pod_block.geo.json"))
 
 # ---- RP textures ----
 shutil.copy(os.path.join(HERE,"cp_blender.png"), os.path.join(OUT_RP,"textures","blocks","cp_blender.png"))
@@ -177,6 +218,10 @@ shutil.copy(os.path.join(HERE,"cp_oven.png"), os.path.join(OUT_RP,"textures","bl
 shutil.copy(os.path.join(HERE,"cp_teapot.png"), os.path.join(OUT_RP,"textures","blocks","cp_teapot.png"))
 shutil.copy(os.path.join(HERE,"cp_fridge.png"), os.path.join(OUT_RP,"textures","blocks","cp_fridge.png"))
 shutil.copy(os.path.join(HERE,"cp_vending.png"), os.path.join(OUT_RP,"textures","blocks","cp_vending.png"))
+shutil.copy(os.path.join(HERE,"cp_hot_plate.png"), os.path.join(OUT_RP,"textures","blocks","cp_hot_plate.png"))
+shutil.copy(os.path.join(HERE,"cp_hot_plate_on.png"), os.path.join(OUT_RP,"textures","blocks","cp_hot_plate_on.png"))
+for t in ["cp_cocoa_bark","cp_cocoa_leaves","cp_cocoa_pod_block"]:
+    shutil.copy(os.path.join(HERE,t+".png"), os.path.join(OUT_RP,"textures","blocks",t+".png"))
 # simple-block textures for coffee + water filter (their GUIs attach to these blocks)
 for t in ["cp_coffee_block","cp_water_filter_block"]:
     shutil.copy(os.path.join(HERE,t+".png"), os.path.join(OUT_RP,"textures","blocks",t+".png"))
@@ -189,7 +234,12 @@ terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","tex
   "cp_oven":{"textures":"textures/blocks/cp_oven"},
   "cp_teapot":{"textures":"textures/blocks/cp_teapot"},
   "cp_fridge":{"textures":"textures/blocks/cp_fridge"},
-  "cp_vending":{"textures":"textures/blocks/cp_vending"}}}
+  "cp_vending":{"textures":"textures/blocks/cp_vending"},
+  "cp_hot_plate":{"textures":"textures/blocks/cp_hot_plate"},
+  "cp_hot_plate_on":{"textures":"textures/blocks/cp_hot_plate_on"},
+  "cp_cocoa_bark":{"textures":"textures/blocks/cp_cocoa_bark"},
+  "cp_cocoa_leaves":{"textures":"textures/blocks/cp_cocoa_leaves"},
+  "cp_cocoa_pod_block":{"textures":"textures/blocks/cp_cocoa_pod_block"}}}
 terrain["texture_data"].update(dine_terrain)
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
 
@@ -199,26 +249,58 @@ os.makedirs(os.path.join(OUT_RP,"textures","ui","cpui"),exist_ok=True)
 GUIS=[("teapot","Teapot"),("fridge","Fridge"),("water_filter","Water Filter"),("coffee","Coffee Machine"),("microwave","Microwave")]
 for key,_ in GUIS:
     shutil.copy(os.path.join(HERE,f"cp_gui_{key}.png"), os.path.join(OUT_RP,"textures","ui","cpui",f"{key}_bg.png"))
+# v0.8 EXACT LOOK: strip Minecraft's form box/title/buttons for machine menus (show ONLY Cam's PNG)
+# + an invisible, full-image, clickable tap-zone (button index 0). Research-backed JSON-UI
+# (wiki.bedrock.dev modifying-server-forms; Herobrine643928/Chest-UI; Mojang bedrock-samples).
+from PIL import Image as _PILImg
+_PILImg.new("RGBA",(8,8),(0,0,0,0)).save(os.path.join(OUT_RP,"textures","ui","cpui","transparent.png"))
 bg_controls=[]
 for key,marker in GUIS:
     bg_controls.append({f"cpui_bg_{key}":{
         "type":"image","texture":f"textures/ui/cpui/{key}_bg","size":["100%","100%"],
+        "keep_ratio":True,                 # undistorted + centered => looks exactly like Cam's PNG
         "anchor_from":"center","anchor_to":"center","layer":0,"$marker":marker,
         "bindings":[{"binding_type":"view","source_control_name":"cpui_long_form_bg",
                      "source_property_name":"(not ((#title_text - $marker) = #title_text))",
                      "target_property_name":"#visible"}]}})
+# title contains NONE of the machine names  <->  contains ANY  (for hiding vanilla / showing tap-zone)
+_names=[m for _,m in GUIS]
+_notany="("+" and ".join("((#title_text - '%s') = #title_text)"%n for n in _names)+")"
+_anyname="(not "+_notany+")"
+tap_layer={"cpui_tap_layer":{
+    "type":"panel","size":["100%","100%"],"layer":5,"collection_name":"form_buttons",
+    # #collection_length is REQUIRED or collection_index:0 is an invalid index and the tap reports nothing
+    "bindings":[{"binding_name":"#form_button_contents","binding_name_override":"#collection_length"},
+                {"binding_name":"#title_text"},
+                {"binding_type":"view","source_property_name":_anyname,"target_property_name":"#visible"}],
+    "controls":[{"cpui_tap0@server_form.cpui_invis_btn":{"collection_index":0}}]}}
 server_form={
   "namespace":"server_form",
   "main_screen_content":{"type":"panel","size":["100%","100%"],"controls":[
-     {"cpui_bg_factory":{"type":"panel","factory":{"name":"server_form_factory",
+     {"cpui_bg_factory":{"type":"panel","size":["100%","100%"],"factory":{"name":"server_form_factory",
         "control_ids":{"long_form":"@server_form.cpui_long_form_bg","custom_form":"@server_form.cpui_custom_form_bg"}}}},
      {"server_form_factory":{"type":"factory",
         "control_ids":{"long_form":"@server_form.long_form","custom_form":"@server_form.custom_form"}}}]},
+  # hide Minecraft's whole long_form (box+title+X+buttons) ONLY when the title is a machine name
+  "long_form":{"modifications":[
+     {"array_name":"bindings","operation":"insert_back","value":[
+        {"binding_name":"#title_text"},
+        {"binding_type":"view","source_property_name":_notany,"target_property_name":"#visible"}]}]},
   "cpui_long_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,
-     "bindings":[{"binding_name":"#title_text"}],"controls":bg_controls},
-  "cpui_custom_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,"controls":[]}}
+     "bindings":[{"binding_name":"#title_text"}],"controls":bg_controls+[tap_layer]},
+  "cpui_custom_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,"controls":[]},
+  # invisible but clickable: reports ActionForm selection 0 via the vanilla form_buttons contract
+  "cpui_invis_btn@common.button":{
+     "size":["100%","100%"],"anchor_from":"center","anchor_to":"center",
+     "$pressed_button_name":"button.form_button_click",
+     # collection_details binding placed DIRECTLY on the button (vanilla form_button contract) so the press maps to the index
+     "bindings":[{"binding_type":"collection_details","binding_collection_name":"form_buttons"}],
+     "controls":[
+        {"default":{"type":"image","texture":"textures/ui/cpui/transparent","size":["100%","100%"]}},
+        {"hover":{"type":"image","texture":"textures/ui/cpui/transparent","size":["100%","100%"]}},
+        {"pressed":{"type":"image","texture":"textures/ui/cpui/transparent","size":["100%","100%"]}}]}}
 json.dump(server_form, open(os.path.join(OUT_RP,"ui","server_form.json"),"w"), indent=1)
-print("GUI backgrounds:",len(GUIS))
+print("GUI backgrounds:",len(GUIS),"| v0.8 exact-look + invisible tap-zone")
 
 # ---- custom ITEMS (extracted from Cam's own sheets) ----
 import glob
@@ -264,10 +346,19 @@ FOOD={
  "axolotl_gummy":(2,0.3),"crimson_pastry":(4,0.6),"warped_tart":(4,0.6),"prismarine_pretzel":(4,0.6),
  "coral_snack":(2,0.3),"squid_noodles":(6,0.8),"amethyst_truffle":(2,0.3),"bamboo_ramen":(6,0.8),
  "cactus_tea":(3,0.6),
+ # teas are drinkable (their FOOD_FX effects were defined but never fired without a food component):
+ "green_tea":(2,0.6),"black_tea":(2,0.6),"chai_tea":(2,0.6),"chamomile_tea":(2,0.6),"citrus_tea":(2,0.6),
+ "berry_tea":(2,0.6),"lavender_tea":(2,0.6),"matcha_tea":(2,0.6),"mint_tea":(2,0.6),
+ # sweet finished consumables that had no way to be eaten:
+ "honey":(4,0.6),"maple_syrup":(4,0.6),"sugar_cube":(1,0.3),
+ # v0.18: Cam's roast chicken sprite (creative inventory only for now, no recipe yet)
+ "roast_chicken":(10,0.8),
 }
 # drinks use the drinking animation instead of eating
 DRINKS={"cola","limeade","fruit_punch","hot_chocolate",
- "stardust_shake","pumpkin_shake","cactus_tea"}
+ "stardust_shake","pumpkin_shake","cactus_tea",
+ "green_tea","black_tea","chai_tea","chamomile_tea","citrus_tea",
+ "berry_tea","lavender_tea","matcha_tea","mint_tea"}
 # merge foods cut from Cam's 225-food sheet (his pixels, deduped by integrate_sheet.py)
 _sf=os.path.join(HERE,"sheet_foods.json")
 if os.path.exists(_sf):
@@ -278,6 +369,14 @@ if os.path.exists(_sf):
 # v0.7: apple bite-state variants are edible (small bites) so the eat-chain works; nice names
 for _bv,_f in {"apple_bitten":(2,0.3),"apple_core":(1,0.3)}.items(): FOOD.setdefault(_bv,_f)
 NICE.setdefault("apple_bitten","Bitten Apple"); NICE.setdefault("apple_core","Apple Core")
+# tools/weapons (Cam's exact textures, held like a tool). name -> extra components merged in.
+# minecraft:damage is a plain int = EXTRA attack damage (verified: needs format_version>=1.20.30,
+# keep well under 255). hand_equipped => rendered angled in hand like a sword.
+TOOLS={
+ "machete":{"minecraft:damage":4,"minecraft:hand_equipped":True,"minecraft:max_stack_size":1},
+}
+NICE.setdefault("machete","Machete")
+NICE.setdefault("cocoa_pod","Cocoa Pod"); NICE.setdefault("cocoa_pod_cut","Cut Cocoa Pod")
 item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple
@@ -293,6 +392,8 @@ for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
         comps["minecraft:use_modifiers"]={"use_duration":1.6,"movement_modifier":0.35}
         comps["minecraft:tags"]={"tags":["minecraft:is_food"]}
         food_count+=1
+    if name in TOOLS:
+        comps.update(TOOLS[name])          # weapon/tool components (e.g. machete 4 dmg, stack 1)
     item={"format_version":"1.21.80","minecraft:item":{
         "description":{"identifier":f"cp:{name}","menu_category":{"category":"items"}},
         "components":comps}}
@@ -306,7 +407,8 @@ print("custom items:",len(item_tex))
 # ---- RP lang ----
 tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\n"
            "tile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
-           "tile.cp:coffee.name=Coffee Machine\ntile.cp:water_filter.name=Water Filter\n")
+           "tile.cp:coffee.name=Coffee Machine\ntile.cp:water_filter.name=Water Filter\ntile.cp:hot_plate.name=Hot Plate\n"
+           "tile.cp:cocoa_log.name=Cocoa Log\ntile.cp:cocoa_leaves.name=Cocoa Leaves\ntile.cp:cocoa_pod_block.name=Hanging Cocoa Pod\n")
 tile_lang += "\n".join(dine_lang) + "\n"
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
   tile_lang + "\n".join(item_lang) + "\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")

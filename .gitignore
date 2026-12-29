@@ -1,0 +1,5 @@
+# build outputs (the shipped file is cooking-plus.mcaddon in the repo root)
+cooking-plus/build/CookingPlus_BP/
+cooking-plus/build/CookingPlus_RP/
+__pycache__/
+cooking-plus/prototypes/tests/*_built.js

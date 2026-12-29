@@ -121,6 +121,36 @@ function menu(player, title, body, options) {
     });
 }
 
+// v0.8 EXACT UI: machines that have one of Cam's painted GUI images.
+const GUI_MACHINES = new Set(["cp:teapot","cp:fridge","cp:water_filter","cp:coffee","cp:microwave"]);
+// Open a machine. For GUI machines: show Cam's PNG as the WHOLE menu (the server_form.json override
+// hides Minecraft's box/title/buttons for a machine-name title and paints the image, with one
+// invisible full-image tap-zone = button index 0). Tapping the art opens the recipe picker, whose
+// title has NO machine name so it stays a normal list. Non-GUI machines keep the plain list.
+function openMachine(player, mid, skipImage) {
+    const meta = MACHINE_META[mid];
+    if (!meta) return;
+    const opts = (RECIPES[mid] || []).slice();
+    opts.push({ t: "§9📖 Recipe Book", book: true });
+    opts.push({ t: "Close" });
+    const gui = GUI_MACHINES.has(mid);
+    // non-GUI machine, OR sneak+tap fallback on a GUI machine -> go straight to the recipe list
+    // (the sneak fallback guarantees machines stay usable even if the invisible tap-zone needs tuning)
+    if (!gui || skipImage) {
+        if (gui) menu(player, "§eCooking Plus", `§l${meta.title}§r\n${meta.body}`, opts);
+        else menu(player, meta.title, meta.body, opts);
+        return;
+    }
+    // GUI machine: Cam's PNG IS the whole menu; tapping the art (invisible button 0) opens the list
+    const entry = new ActionFormData().title(meta.title).body("").button("");
+    system.run(() => {
+        entry.show(player).then((r) => {
+            if (r.canceled || r.selection === undefined) return;
+            menu(player, "§eCooking Plus", `§l${meta.title}§r\n${meta.body}`, opts);
+        }).catch(() => {});
+    });
+}
+
 const lastTap = new Map();          // debounce the multi-fire-per-click (MCPE-182172)
 
 // ================= data-driven machine recipes (v0.5) =================
@@ -144,9 +174,38 @@ const MACHINE_META = {
 };
 const RECIPES = {
     "cp:blender": [
+        rcp("BBQ Sauce \u00a78(tomato + sugar)", "cp:bbq_sauce", [["cp:tomato", 2], ["minecraft:sugar", 1]]),
+        rcp("Hot Sauce \u00a78(tomato + pepper)", "cp:hot_sauce", [["cp:tomato", 1], ["cp:bell_pepper", 1]]),
+        rcp("Ketchup \u00a78(2 tomato)", "cp:ketchup", [["cp:tomato", 2]]),
+        rcp("Mustard \u00a78(sunflower seeds)", "cp:mustard", [["cp:sunflower_seeds", 2]]),
+        rcp("Mayonnaise \u00a78(egg + oil)", "cp:mayo_jar", [["minecraft:egg", 1], ["cp:cooking_oil", 1]]),
+        rcp("Soy Sauce \u00a78(2 edamame)", "cp:soy_sauce", [["cp:edamame", 2]]),
+        rcp("Cooking Oil \u00a78(2 corn kernels)", "cp:cooking_oil", [["cp:corn_kernels", 2]]),
+        rcp("Olive Oil \u00a78(2 pine nuts)", "cp:olive_oil", [["cp:pine_nuts", 2]]),
+        rcp("Maple Syrup \u00a78(3 sugar)", "cp:maple_syrup", [["minecraft:sugar", 3]]),
+        rcp("Honey \u00a78(2 honeycomb)", "cp:honey", [["minecraft:honeycomb", 2]]),
+        rcp("Salt \u00a78(prismarine shard)", "cp:salt", [["minecraft:prismarine_shard", 1]]),
+        rcp("Pink Salt \u00a78(amethyst shard)", "cp:pink_salt", [["minecraft:amethyst_shard", 1]]),
+        rcp("Black Pepper \u00a78(chia seeds)", "cp:black_pepper", [["cp:chia_seeds", 2]]),
+        rcp("Sugar Cube \u00a78(2 sugar)", "cp:sugar_cube", [["minecraft:sugar", 2]]),
+        rcp("Yeast \u00a78(flour + sugar)", "cp:yeast", [["cp:flour", 1], ["minecraft:sugar", 1]]),
+        rcp("Cheese \u00a78(milk bucket)", "cp:cheese", [["minecraft:milk_bucket", 1]]),
+        rcp("Banana Bunch \u00a78(3 banana)", "cp:banana_bunch", [["cp:banana", 3]]),
+        rcp("Peeled Banana \u00a78(banana)", "cp:peeled_banana", [["cp:banana", 1]]),
+        rcp("Cracked Coconut \u00a78(coconut)", "cp:coconut_cracked", [["cp:coconut", 1]]),
+        rcp("Coconut Half \u00a78(cracked coconut)", "cp:coconut_half", [["cp:coconut_cracked", 1]]),
+        rcp("Halved Orange \u00a78(orange)", "cp:orange_halved", [["cp:orange", 1]]),
+        rcp("Peeled Orange \u00a78(halved orange)", "cp:orange_peeled", [["cp:orange_halved", 1]]),
+        rcp("Peeled Tangerine \u00a78(mandarin)", "cp:tangerine_peeled", [["cp:mandarin", 1]]),
+        rcp("Sliced Tomato \u00a78(tomato)", "cp:tomato_sliced", [["cp:tomato", 1]]),
+        rcp("Pizza Bite \u00a78(pizza slice)", "cp:pizza_bite", [["cp:pizza_slice", 1]]),
+        rcp("Half Pizza \u00a78(whole pizza)", "cp:pizza_half", [["cp:pizza_whole", 1]], 2),
+        rcp("Limeade \u00a78(lime + sugar)", "cp:limeade", [["cp:lime", 1], ["minecraft:sugar", 1]]),
         rcp("Flour §8(2 wheat)",                     "cp:flour",           [["minecraft:wheat", 2]]),
         rcp("Butter §8(milk bucket)",                "cp:butter",          [["minecraft:milk_bucket", 1]]),
         rcp("Cocoa Powder §8(2 cocoa beans)",        "cp:cocoa_powder",    [["minecraft:cocoa_beans", 2]]),
+        rcp("Cocoa Powder §8(cocoa pod)",            "cp:cocoa_powder",    [["cp:cocoa_pod", 1]], 2),
+        rcp("Cocoa Powder §8(cut cocoa pod)",        "cp:cocoa_powder",    [["cp:cocoa_pod_cut", 1]], 2),
         rcp("Cheese Wheel §8(2 milk bucket)",        "cp:cheese_wheel",    [["minecraft:milk_bucket", 2]]),
         rcp("Cheese Wedge §8(cheese wheel)",         "cp:cheese_wedge",    [["cp:cheese_wheel", 1]], 2),
         rcp("Cheese Slice §8(cheese wedge)",         "cp:cheese_slice",    [["cp:cheese_wedge", 1]], 2),
@@ -175,6 +234,24 @@ const RECIPES = {
         rcp("Honeycomb Cracker §8(wheat+honeycomb)", "cp:honeycomb_cracker",[["minecraft:wheat", 1], ["minecraft:honeycomb", 1]]),
     ],
     "cp:microwave": [
+        rcp("Hot Dog \u00a78(bread+pork+ketchup)", "cp:hot_dog", [["cp:bread_loaf", 1], ["minecraft:porkchop", 1], ["cp:ketchup", 1]]),
+        rcp("Corn Dog \u00a78(pork+dough+corn)", "cp:corn_dog", [["minecraft:porkchop", 1], ["cp:dough", 1], ["cp:corn", 1]]),
+        rcp("Chicken Nuggets \u00a78(chicken+flour+egg)", "cp:chicken_nuggets", [["minecraft:chicken", 1], ["cp:flour", 1], ["minecraft:egg", 1]], 2),
+        rcp("Burrito \u00a78(dough+beef+rice)", "cp:burrito", [["cp:dough", 1], ["minecraft:beef", 1], ["cp:fried_rice", 1]]),
+        rcp("Samosa \u00a78(dough+potato+peas)", "cp:samosa", [["cp:dough", 1], ["minecraft:potato", 1], ["cp:pea_pod", 1]]),
+        rcp("Falafel \u00a78(edamame+garlic+flour)", "cp:falafel", [["cp:edamame", 1], ["cp:garlic", 1], ["cp:flour", 1]], 2),
+        rcp("Dumplings \u00a78(dough+pork+cabbage)", "cp:dumplings", [["cp:dough", 1], ["minecraft:porkchop", 1], ["cp:cabbage", 1]], 2),
+        rcp("Pierogi \u00a78(dough+potato+cheese)", "cp:pierogi", [["cp:dough", 1], ["minecraft:potato", 1], ["cp:cheese_wedge", 1]], 2),
+        rcp("Bamboo Ramen \u00a78(pasta+bamboo+bowl)", "cp:bamboo_ramen", [["cp:pasta", 1], ["minecraft:bamboo", 1], ["minecraft:bowl", 1]]),
+        rcp("Bone Broth \u00a78(2 bone+bowl)", "cp:bone_broth", [["minecraft:bone", 2], ["minecraft:bowl", 1]]),
+        rcp("Sea Pickle Pasta \u00a78(pasta+sea pickle+oil)", "cp:sea_pickle_pasta", [["cp:pasta", 1], ["minecraft:sea_pickle", 1], ["cp:olive_oil", 1]]),
+        rcp("Squid Noodles \u00a78(pasta+squid+bowl)", "cp:squid_noodles", [["cp:pasta", 1], ["cp:squid", 1], ["minecraft:bowl", 1]]),
+        rcp("Paella \u00a78(fried rice+shrimp+clam)", "cp:paella", [["cp:fried_rice", 1], ["cp:shrimp", 1], ["cp:clam", 1]]),
+        rcp("Seafood Boil \u00a78(crab+lobster+shrimp)", "cp:seafood_boil", [["cp:crab", 1], ["cp:lobster", 1], ["cp:shrimp", 1]]),
+        rcp("Fried Fish \u00a78(cod+flour+oil)", "cp:fried_fish", [["minecraft:cod", 1], ["cp:flour", 1], ["cp:cooking_oil", 1]]),
+        rcp("Turtle Omelet \u00a78(2 egg+kelp+cheese)", "cp:turtle_omelet", [["minecraft:egg", 2], ["minecraft:kelp", 1], ["cp:cheese_slice", 1]]),
+        rcp("Deviled Eggs \u00a78(2 boiled egg+mayo+mustard)", "cp:deviled_eggs", [["cp:boiled_egg", 2], ["cp:mayo_jar", 1], ["cp:mustard", 1]], 2),
+        rcp("Corn Cob \u00a78(corn+butter)", "cp:corn_cob", [["cp:corn", 1], ["cp:butter", 1]]),
         rcp("Cooked Shrimp §8(raw shrimp)",          "cp:cooked_shrimp",   [["cp:shrimp", 1]]),
         rcp("Cooked Bacon §8(raw bacon)",            "cp:bacon_cooked",    [["cp:bacon_raw", 1]]),
         rcp("Popcorn §8(corn kernels)",              "cp:popcorn",         [["cp:corn_kernels", 1]]),
@@ -197,6 +274,21 @@ const RECIPES = {
         rcp("Spider Eye Kebab §8(2 spider eye+stick)","cp:spider_kebab",   [["minecraft:spider_eye", 2], ["minecraft:stick", 1]]),
     ],
     "cp:oven": [
+        rcp("Cheeseburger \u00a78(bread+beef+cheese)", "cp:cheeseburger", [["cp:bread_loaf", 1], ["minecraft:beef", 1], ["cp:cheese_slice", 1]]),
+        rcp("Hamburger \u00a78(bread+beef+lettuce)", "cp:hamburger", [["cp:bread_loaf", 1], ["minecraft:beef", 1], ["cp:lettuce", 1]]),
+        rcp("Sliders \u00a78(bread+beef+onion)", "cp:sliders", [["cp:bread_loaf", 1], ["minecraft:beef", 1], ["cp:onion", 1]], 2),
+        rcp("Chicken Drumstick \u00a78(chicken+bbq)", "cp:chicken_drumstick", [["minecraft:chicken", 1], ["cp:bbq_sauce", 1]]),
+        rcp("Kebab \u00a78(beef+pepper+onion)", "cp:kebab", [["minecraft:beef", 1], ["cp:bell_pepper", 1], ["cp:onion", 1]]),
+        rcp("Taco \u00a78(dough+beef+lettuce)", "cp:taco", [["cp:dough", 1], ["minecraft:beef", 1], ["cp:lettuce", 1]]),
+        rcp("Quesadilla \u00a78(dough+cheese+pepper)", "cp:quesadilla", [["cp:dough", 1], ["cp:shredded_cheese", 1], ["cp:bell_pepper", 1]]),
+        rcp("Empanada \u00a78(dough+chicken+onion)", "cp:empanada", [["cp:dough", 1], ["minecraft:chicken", 1], ["cp:onion", 1]]),
+        rcp("Tome Sandwich \u00a78(2 bread+cheese+beef)", "cp:tome_sandwich", [["cp:bread_loaf", 2], ["cp:cheese_slice", 1], ["minecraft:beef", 1]]),
+        rcp("Crimson Pastry \u00a78(dough+crimson fungus+sugar)", "cp:crimson_pastry", [["cp:dough", 1], ["minecraft:crimson_fungus", 1], ["minecraft:sugar", 1]]),
+        rcp("Warped Tart \u00a78(dough+warped fungus+sugar)", "cp:warped_tart", [["cp:dough", 1], ["minecraft:warped_fungus", 1], ["minecraft:sugar", 1]]),
+        rcp("Golden Apple \u00a78(apple + 2 gold ingots)", "cp:golden_apple", [["cp:apple", 1], ["minecraft:gold_ingot", 2]]),
+        rcp("Prismarine Pretzel \u00a78(dough + prismarine shard)", "cp:prismarine_pretzel", [["cp:dough", 1], ["minecraft:prismarine_shard", 1]]),
+        rcp("Mushroom Bread \u00a78(dough + mushroom)", "cp:mushroom_bread", [["cp:dough", 1], ["minecraft:brown_mushroom", 1]]),
+        rcp("Mycelium Muffin \u00a78(dough+mushroom+sugar)", "cp:mycelium_muffin", [["cp:dough", 1], ["minecraft:red_mushroom", 1], ["minecraft:sugar", 1]]),
         rcp("Dough §8(flour + egg)",                 "cp:dough",           [["cp:flour", 1], ["minecraft:egg", 1]]),
         rcp("Pasta §8(flour + egg)",                 "cp:pasta",           [["cp:flour", 1], ["minecraft:egg", 1]], 2),
         rcp("Bread Loaf §8(dough)",                  "cp:bread_loaf",      [["cp:dough", 1]]),
@@ -228,6 +320,7 @@ const RECIPES = {
         rcp("Obsidian Cake Slice §8(3 wheat+egg+sugar)","cp:obsidian_cake",[["minecraft:wheat", 3], ["minecraft:egg", 1], ["minecraft:sugar", 1]]),
     ],
     "cp:teapot": [
+        rcp("Tea \u00a78(sugar)", "cp:tea", [["minecraft:sugar", 1]]),
         rcp("Green Tea §8(sugar)",                   "cp:green_tea",       [["minecraft:sugar", 1]]),
         rcp("Citrus Tea §8(lemon + orange)",         "cp:citrus_tea",      [["cp:lemon", 1], ["cp:orange", 1]]),
         rcp("Berry Tea §8(strawberry + cherries)",   "cp:berry_tea",       [["cp:strawberry", 1], ["cp:cherries", 1]]),
@@ -241,6 +334,8 @@ const RECIPES = {
         rcp("Hot Chocolate §8(cocoa + sugar)",       "cp:hot_chocolate",   [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]]),
     ],
     "cp:fridge": [
+        rcp("Strawberry Popsicle \u00a78(strawberry + sugar)", "cp:popsicle_strawberry", [["cp:strawberry", 1], ["minecraft:sugar", 1]]),
+        rcp("Slime Jello \u00a78(slime ball + sugar)", "cp:slime_jello", [["minecraft:slime_ball", 1], ["minecraft:sugar", 1]]),
         gv("Tomato",       "cp:tomato"),       gv("Lettuce",      "cp:lettuce"),
         gv("Cucumber",     "cp:cucumber"),     gv("Onion",        "cp:onion"),
         gv("Garlic",       "cp:garlic"),       gv("Corn",         "cp:corn"),
@@ -251,6 +346,50 @@ const RECIPES = {
         gv("Coconut",      "cp:coconut"),      gv("Blueberries",  "cp:blueberries"),
         gv("Raw Shrimp",   "cp:shrimp"),       gv("Raw Bacon",    "cp:bacon_raw"),
         gv("Watermelon",   "cp:watermelon"),   gv("Moon Cheese",  "cp:moon_cheese"),
+        gv("Apricot", "cp:apricot"),   gv("Bilberry", "cp:bilberry"),
+        gv("Black Grapes", "cp:black_grapes"),   gv("Blackberry", "cp:blackberry"),
+        gv("Blackcurrant", "cp:blackcurrant"),   gv("Breadfruit", "cp:breadfruit"),
+        gv("Cranberry", "cp:cranberry"),   gv("Date", "cp:date"),
+        gv("Dragon Fruit", "cp:dragon_fruit"),   gv("Durian", "cp:durian"),
+        gv("Elderberry", "cp:elderberry"),   gv("Fig", "cp:fig"),
+        gv("Golden Raspberry", "cp:golden_raspberry"),   gv("Gooseberry", "cp:gooseberry"),
+        gv("Grapefruit", "cp:grapefruit"),   gv("Grapes", "cp:grapes"),
+        gv("Guava", "cp:guava"),   gv("Jackfruit", "cp:jackfruit"),
+        gv("Kiwi", "cp:kiwi"),   gv("Lime", "cp:lime"),
+        gv("Lingonberry", "cp:lingonberry"),   gv("Lychee", "cp:lychee"),
+        gv("Mandarin", "cp:mandarin"),   gv("Mango", "cp:mango"),
+        gv("Mangosteen", "cp:mangosteen"),   gv("Nectarine", "cp:nectarine"),
+        gv("Papaya", "cp:papaya"),   gv("Passion Fruit", "cp:passion_fruit"),
+        gv("Peach", "cp:peach"),   gv("Pear", "cp:pear"),
+        gv("Persimmon", "cp:persimmon"),   gv("Plum", "cp:plum"),
+        gv("Pomegranate", "cp:pomegranate"),   gv("Prickly Pear", "cp:prickly_pear"),
+        gv("Quince", "cp:quince"),   gv("Rambutan", "cp:rambutan"),
+        gv("Raspberry", "cp:raspberry"),   gv("Red Grapes", "cp:red_grapes"),
+        gv("Redcurrant", "cp:redcurrant"),   gv("Rhubarb", "cp:rhubarb"),
+        gv("Star Fruit", "cp:star_fruit"),   gv("Artichoke", "cp:artichoke"),
+        gv("Asparagus", "cp:asparagus"),   gv("Bell Pepper", "cp:bell_pepper"),
+        gv("Bok Choy", "cp:bok_choy"),   gv("Broccoli", "cp:broccoli"),
+        gv("Brussels Sprout", "cp:brussels_sprout"),   gv("Cabbage", "cp:cabbage"),
+        gv("Carrot", "cp:carrot"),   gv("Cauliflower", "cp:cauliflower"),
+        gv("Celery", "cp:celery"),   gv("Eggplant", "cp:eggplant"),
+        gv("Edamame", "cp:edamame"),   gv("Fennel", "cp:fennel"),
+        gv("Green Beans", "cp:green_beans"),   gv("Kale", "cp:kale"),
+        gv("Leek", "cp:leek"),   gv("Okra", "cp:okra"),
+        gv("Parsnip", "cp:parsnip"),   gv("Radish", "cp:radish"),
+        gv("Red Onion", "cp:red_onion"),   gv("Spinach", "cp:spinach"),
+        gv("Sweet Potato", "cp:sweet_potato"),   gv("Turnip", "cp:turnip"),
+        gv("Watercress", "cp:watercress"),   gv("Yam", "cp:yam"),
+        gv("Zucchini", "cp:zucchini"),   gv("Button Mushroom", "cp:button_mushroom"),
+        gv("Chanterelle", "cp:chanterelle"),   gv("Cremini Mushroom", "cp:cremini_mushroom"),
+        gv("Enoki", "cp:enoki"),   gv("Morel", "cp:morel"),
+        gv("Portobello", "cp:portobello_mushroom"),   gv("Truffle", "cp:truffle"),
+        gv("Acorn", "cp:acorn"),   gv("Chestnut", "cp:chestnut"),
+        gv("Chia Seeds", "cp:chia_seeds"),   gv("Pine Nuts", "cp:pine_nuts"),
+        gv("Pumpkin Seeds", "cp:pumpkin_seeds"),   gv("Sunflower Seeds", "cp:sunflower_seeds"),
+        gv("Clam", "cp:clam"),   gv("Crab", "cp:crab"),
+        gv("Lobster", "cp:lobster"),   gv("Oyster", "cp:oyster"),
+        gv("Salmon", "cp:salmon"),   gv("Scallops", "cp:scallops"),
+        gv("Squid", "cp:squid"),   gv("Fresh Egg", "cp:egg"),
         rcp("Salad §8(lettuce+tomato+cucumber)",     "cp:salad",         [["cp:lettuce", 1], ["cp:tomato", 1], ["cp:cucumber", 1]]),
         rcp("Sandwich §8(bread+cheese slice+lettuce)","cp:sandwich",     [["cp:bread_loaf", 1], ["cp:cheese_slice", 1], ["cp:lettuce", 1]]),
         rcp("Seaweed Salad §8(3 kelp)",              "cp:seaweed_salad", [["minecraft:kelp", 3]]),
@@ -267,9 +406,14 @@ const RECIPES = {
         rcp("Clean Water §8(charcoal)",              "minecraft:potion",   [["minecraft:charcoal", 1]], 1, "give @s potion 1 0"),
     ],
     "cp:vending": [
+        rcp("Machete §8(5 emeralds)", "cp:machete", [["minecraft:emerald", 5]]),
+        rcp("Cast Iron Teapot §8(3 emeralds)", "cp:teapot_cast_iron", [["minecraft:emerald", 3]]),
+        rcp("Ceramic Teapot §8(3 emeralds)", "cp:teapot_ceramic", [["minecraft:emerald", 3]]),
+        rcp("Copper Teapot §8(3 emeralds)", "cp:teapot_copper", [["minecraft:emerald", 3]]),
         rcp("Cola §8(1 emerald)",                    "cp:cola",            [["minecraft:emerald", 1]]),
         rcp("Potato Chips §8(1 emerald)",            "cp:potato_chips",    [["minecraft:emerald", 1]]),
         rcp("Candy Cane §8(1 emerald)",              "cp:candy_cane",      [["minecraft:emerald", 1]]),
+        rcp("Caviar §8(1 emerald)", "cp:caviar", [["minecraft:emerald", 1]]),
         rcp("Lapis Lollipop §8(1 emerald)",          "cp:lapis_lollipop",  [["minecraft:emerald", 1]]),
         rcp("Coral Fruit Snack §8(1 emerald)",       "cp:coral_snack",     [["minecraft:emerald", 1]]),
         rcp("Axolotl Gummies §8(1 emerald)",         "cp:axolotl_gummy",   [["minecraft:emerald", 1]]),
@@ -298,21 +442,123 @@ function showCookbook(player) {
     }
     menu(player, "Recipe Book", body, [{ t: "Close" }]);
 }
+
+// ================= hot plate grilling (v0.12) =================
+// The hot plate is a griddle: hold a raw food and tap it -> it cooks for ~8s (burner glows via Cam's
+// _on textures) -> the cooked food pops out on top. Every output below is a vanilla item or a verified
+// Cooking Plus item (cp:fried_egg, cp:bacon_cooked). Egg is intentionally NOT grillable (right-click
+// throws an egg, which would fight the tap), so eggs still fry via the oven recipe.
+const GRILL = {
+    "minecraft:beef":     "minecraft:cooked_beef",
+    "minecraft:chicken":  "minecraft:cooked_chicken",
+    "minecraft:porkchop": "minecraft:cooked_porkchop",
+    "minecraft:mutton":   "minecraft:cooked_mutton",
+    "minecraft:rabbit":   "minecraft:cooked_rabbit",
+    "minecraft:cod":      "minecraft:cooked_cod",
+    "minecraft:salmon":   "minecraft:cooked_salmon",
+    "minecraft:potato":   "minecraft:baked_potato",
+    "cp:bacon_raw":       "cp:bacon_cooked",
+};
+const COOK_MS = 8000;     // 8 seconds — wall-clock (system.currentTick RESETS on world reload, so never use it for deadlines)
+function grillKey(dimId, l) { return `${dimId}|${Math.floor(l.x)},${Math.floor(l.y)},${Math.floor(l.z)}`; }
+function loadGrills() { try { return JSON.parse(world.getDynamicProperty("cp:grills") || "{}"); } catch (e) { return {}; } }
+function saveGrills(g) { try { world.setDynamicProperty("cp:grills", JSON.stringify(g)); } catch (e) {} }
+// Read the player's currently-held stack + where it lives, so we can consume exactly one on grill.
+function heldStack(player) {
+    try {
+        const inv = invOf(player); if (!inv) return null;
+        const slot = (player.selectedSlotIndex !== undefined ? player.selectedSlotIndex : player.selectedSlot) || 0;
+        return { inv, slot, item: inv.getItem(slot) };
+    } catch (e) { return null; }
+}
+// Every second, finish any plates whose timer is up: pop the cooked item out + turn the burner off.
+system.runInterval(() => {
+    const grills = loadGrills();
+    const keys = Object.keys(grills);
+    if (!keys.length) return;
+    let changed = false;
+    for (const key of keys) {
+        const g = grills[key];
+        if (!g || Date.now() < g.ready) continue;
+        const bar = key.indexOf("|");
+        const dimId = key.slice(0, bar);
+        const parts = key.slice(bar + 1).split(",").map(Number);
+        const x = parts[0], y = parts[1], z = parts[2];
+        let dim; try { dim = world.getDimension(dimId); } catch (e) { continue; }
+        let block; try { block = dim.getBlock({ x, y, z }); } catch (e) { continue; }   // unloaded chunk -> retry later
+        if (!block) continue;
+        if (block.typeId === "cp:hot_plate") {
+            try { dim.spawnItem(new mc.ItemStack(g.out, 1), { x: x + 0.5, y: y + 1.1, z: z + 0.5 }); } catch (e) {}
+            try { block.setPermutation(block.permutation.withState("cp:on", false)); } catch (e) {}
+        } else if (g.in) {                     // plate removed by non-player means (TNT/command) -> refund raw, don't void it
+            try { dim.spawnItem(new mc.ItemStack(g.in, 1), { x: x + 0.5, y: y + 1.1, z: z + 0.5 }); } catch (e) {}
+        }
+        delete grills[key]; changed = true;    // done (or the plate is gone) -> clear the entry
+    }
+    if (changed) saveGrills(grills);
+}, 20);
+
+// If a hot plate is broken while cooking, give the raw food back instead of voiding it.
+world.afterEvents.playerBreakBlock.subscribe((ev) => {
+    try {
+        if (!ev.brokenBlockPermutation || ev.brokenBlockPermutation.type.id !== "cp:hot_plate") return;
+        const l = ev.block.location, key = grillKey(ev.dimension.id, l);
+        const grills = loadGrills(), g = grills[key];
+        if (!g) return;
+        if (g.in) { try { ev.dimension.spawnItem(new mc.ItemStack(g.in, 1), { x: l.x + 0.5, y: l.y + 0.5, z: l.z + 0.5 }); } catch (e) {} }
+        delete grills[key]; saveGrills(grills);
+    } catch (e) {}
+});
+
 world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
     if (ev.isFirstEvent === false) return;   // drop hold-repeats (fire every tick while held)
     const block = ev.block, player = ev.player;
     if (!block || !block.typeId || !block.typeId.startsWith("cp:") || !player) return;
-    const meta = MACHINE_META[block.typeId];
-    if (!meta) return;
     const dk = `${player.id}:${block.typeId}:${locKey(block)}`;
     const now = Date.now(), last = lastTap.get(dk) || 0;
     if (now - last < 300) return;            // collapse the 3-7 fires of one click
     lastTap.set(dk, now);
+    if (block.typeId === "cp:hot_plate") {   // griddle: tap with raw food -> cook it; tap empty-handed -> toggle glow
+        system.run(() => { try {
+            const key = grillKey(block.dimension.id, block.location);
+            const grills = loadGrills();
+            if (grills[key]) { player.sendMessage("§7The hot plate is already cooking something…"); return; }
+            const h = heldStack(player);
+            const raw = h && h.item && GRILL[h.item.typeId];
+            if (raw) {
+                const inId = h.item.typeId;                          // remember the raw input (for break-refund)
+                block.setPermutation(block.permutation.withState("cp:on", true));   // state write FIRST (the step most likely to throw)
+                grills[key] = { out: raw, in: inId, ready: Date.now() + COOK_MS };  // record the cook
+                saveGrills(grills);
+                let creative = false; try { creative = String(player.getGameMode()).toLowerCase() === "creative"; } catch (e) {}
+                if (!creative) {                                     // consume one raw food LAST, so nothing is lost if a step above throws
+                    const it = h.item;
+                    if (it.amount > 1) { it.amount -= 1; h.inv.setItem(h.slot, it); }
+                    else h.inv.setItem(h.slot);
+                }
+                player.sendMessage(`§eCooking §f${pretty(raw)}§e…`);
+            } else {                                                 // nothing grillable in hand -> just flip the burner
+                const on = block.permutation.getState("cp:on") === true;
+                block.setPermutation(block.permutation.withState("cp:on", !on));
+            }
+        } catch (e) {} });
+        return;
+    }
+    if (block.typeId === "cp:cocoa_pod_block") {   // harvest: bare hand -> whole pod; machete -> cut pod (sliced open)
+        const h = heldStack(player);
+        const machete = !!(h && h.item && h.item.typeId === "cp:machete");
+        system.run(() => { try {
+            const loc = { x: block.location.x + 0.5, y: block.location.y + 1.1, z: block.location.z + 0.5 };  // pop out the top, not inside the block
+            const drop = machete ? "cp:cocoa_pod_cut" : "cp:cocoa_pod";
+            block.dimension.spawnItem(new mc.ItemStack(drop, 1), loc);
+            if (machete) { try { block.dimension.playSound("mob.sheep.shear", block.location); } catch (e) {} }
+        } catch (e) {} });
+        return;
+    }
+    const meta = MACHINE_META[block.typeId];
+    if (!meta) return;
     if (meta.anim) animate(block, meta.anim);
-    const opts = (RECIPES[block.typeId] || []).slice();
-    opts.push({ t: "§9📖 Recipe Book", book: true });
-    opts.push({ t: "Close" });
-    menu(player, meta.title, meta.body, opts);
+    openMachine(player, block.typeId, player.isSneaking === true);
 });
 
 // ================= food powers + combo meals (v0.5) =================
@@ -463,7 +709,7 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
 // machine to open its menu would eat the food. itemUse is a beforeEvent where cancel IS allowed;
 // cancel it (food only) while aiming at a machine. The interact afterEvent still opens the menu.
 const INTERACT_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
-    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending"]);
+    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate"]);
 world.beforeEvents.itemUse.subscribe((ev) => {
     const p = ev.source; if (!p || !p.getBlockFromViewDirection) return;
     const stack = ev.itemStack;

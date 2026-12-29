@@ -1,0 +1,74 @@
+import { sim, ItemStack, advance, fire, ui, check, done, makePlayer, setBlock, tap, last } from './harness.mjs';
+const target = process.argv[2];
+await import('./' + target);
+sim.early = false;
+const p = makePlayer('cam');
+const F = setBlock(1, 64, 1, 'minecraft:acacia_planks');
+const shown = () => ui.shown.length;
+
+console.log('\n[1] normal building is left alone');
+check('breaking acacia planks is not intercepted', (sim.handlers['b.break'] ?? []).length === 0, (sim.handlers['b.break'] ?? []).length);
+p.c.put('minecraft:dirt', 8, 0); let before = shown();
+let r = await tap(p, F);
+check('holding a block: not cancelled, no menu', r.cancelled[0] === false && shown() === before, [r.cancelled, shown() - before]);
+p.c.setItem(0, undefined); p.c.put('minecraft:water_bucket', 1, 0); p.isSneaking = true;
+r = await tap(p, F);
+check('sneaking with a water bucket: not cancelled, no menu', r.cancelled[0] === false && shown() === before, [r.cancelled, shown() - before]);
+p.isSneaking = false;
+
+console.log('\n[2] menu');
+ui.script = ['Close']; before = shown();
+r = await tap(p, F, { held: 8 });
+check('water bucket tap is cancelled on every repeat (no water poured)', r.cancelled.every(x => x === true), r.cancelled);
+check('held tap opens the menu once', shown() - before === 1, shown() - before);
+check('title does not trip the Cooking Plus painted UI', !/Coffee Machine|Fridge|Microwave|Teapot|Water Filter/.test(last(ui.shown).title), last(ui.shown).title);
+check('three buttons: filter / keep / close', last(ui.shown).buttons.length === 3 && /^Filter water/.test(last(ui.shown).buttons[0]) && last(ui.shown).buttons[1] === 'Keep unfiltered', last(ui.shown).buttons);
+check('closing keeps the water bucket', p.c.getItem(0)?.typeId === 'minecraft:water_bucket');
+p.c.setItem(0, undefined); ui.script = ['OK']; before = shown();
+r = await tap(p, F);
+check('empty hand: help screen with one button', shown() - before === 1 && last(ui.shown).buttons.length === 1 && /water bucket/i.test(last(ui.shown).body), last(ui.shown));
+
+console.log('\n[3] filtering');
+p.c.put('minecraft:water_bucket', 1, 0); ui.script = ['Filter water']; const b0 = p.bars.length;
+await tap(p, F);
+check('not instant: still a water bucket right after choosing', p.c.getItem(0)?.typeId === 'minecraft:water_bucket', p.c.getItem(0));
+ui.script = ['Keep unfiltered']; before = shown();
+await tap(p, F);
+check('tapping again during the countdown does nothing', shown() === before, shown() - before);
+await advance(70);
+check('after 3 seconds: filtered water bucket', p.c.getItem(0)?.typeId === 'cp:filtered_water_bucket', p.c.getItem(0));
+check('countdown shown 3,2,1', ['3s', '2s', '1s'].every(s => p.bars.slice(b0).some(x => x.includes(s))), p.bars.slice(b0));
+ui.script = [];
+p.c.put('minecraft:water_bucket', 1, 0); ui.script = ['Keep unfiltered'];
+await tap(p, F); await advance(5);
+check('keep unfiltered: instant unfiltered bucket', p.c.getItem(0)?.typeId === 'cp:unfiltered_water_bucket', p.c.getItem(0));
+
+console.log('\n[3b] an unfiltered bucket can be filtered later');
+ui.script = ['Filter water']; before = shown();
+r = await tap(p, F);
+check('unfiltered bucket tap opens a 2-button menu (filter / close)', r.cancelled[0] === true && shown() - before === 1 && last(ui.shown).buttons.length === 2, [r.cancelled, last(ui.shown).buttons]);
+await advance(70);
+check('unfiltered -> filtered after 3 seconds', p.c.getItem(0)?.typeId === 'cp:filtered_water_bucket', p.c.getItem(0));
+p.c.put('cp:unfiltered_water_bucket', 1, 0); ui.script = ['Close'];
+await tap(p, F); await advance(5);
+check('close on that menu changes nothing', p.c.getItem(0)?.typeId === 'cp:unfiltered_water_bucket', p.c.getItem(0));
+p.c.put('cp:filtered_water_bucket', 1, 0); before = shown();
+r = await tap(p, F);
+check('already-filtered bucket: planks act normally (no menu)', r.cancelled[0] === false && shown() === before, [r.cancelled, shown() - before]);
+p.c.setItem(0, undefined);
+
+console.log('\n[4] edge cases');
+p.c.put('minecraft:water_bucket', 1, 0); ui.script = ['Filter water']; const m0 = p.msgs.length;
+await tap(p, F); await advance(20);
+p.c.setItem(0, undefined); p.c.put('minecraft:water_bucket', 1, 5);          // player moves the bucket away mid-filter
+await advance(70);
+check('bucket moved mid-filter: nothing created, nothing lost, player told', p.c.n('minecraft:water_bucket') === 1 && p.c.n('cp:filtered_water_bucket') === 0 && p.msgs.length > m0, [p.c.n('minecraft:water_bucket'), p.c.n('cp:filtered_water_bucket'), p.msgs.slice(m0)]);
+p.c.clear(); p.c.put('minecraft:water_bucket', 1, 0); ui.script = ['Filter water'];
+await tap(p, F); await advance(20); p.isValid = false; await advance(70); p.isValid = true;
+ui.script = ['Close']; before = shown(); await tap(p, F);
+check('player left mid-filter: no crash and the filter is usable again', shown() - before === 1, shown() - before);
+fire('a.use', { itemStack: new ItemStack('cp:filtered_water_bucket', 1), source: p });
+fire('a.use', { itemStack: new ItemStack('cp:unfiltered_water_bucket', 1), source: p });
+fire('a.use', { itemStack: new ItemStack('minecraft:dirt', 1), source: p });
+check('drinking: regeneration then nausea, 5s each', JSON.stringify(p.effects) === JSON.stringify([['regeneration', 100, { amplifier: 0 }], ['nausea', 100, { amplifier: 0 }]]), p.effects);
+done(target);

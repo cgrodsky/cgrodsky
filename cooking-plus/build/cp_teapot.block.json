@@ -1,0 +1,84 @@
+{
+ "format_version": "1.21.80",
+ "minecraft:block": {
+  "description": {
+   "identifier": "cp:teapot",
+   "states": {
+    "cp:anim": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:geometry": "geometry.cp_teapot_0",
+   "minecraft:material_instances": {
+    "*": {
+     "texture": "cp_teapot",
+     "render_method": "blend",
+     "face_dimming": true,
+     "ambient_occlusion": true
+    }
+   },
+   "minecraft:collision_box": {
+    "origin": [
+     -6,
+     0,
+     -6
+    ],
+    "size": [
+     12,
+     13,
+     12
+    ]
+   },
+   "minecraft:selection_box": {
+    "origin": [
+     -6,
+     0,
+     -6
+    ],
+    "size": [
+     12,
+     14,
+     12
+    ]
+   },
+   "minecraft:destructible_by_mining": {
+    "seconds_to_destroy": 0.8
+   }
+  },
+  "permutations": [
+   {
+    "condition": "q.block_state('cp:anim')==1",
+    "components": {
+     "minecraft:geometry": "geometry.cp_teapot_1"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==2",
+    "components": {
+     "minecraft:geometry": "geometry.cp_teapot_2"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==3",
+    "components": {
+     "minecraft:geometry": "geometry.cp_teapot_3"
+    }
+   },
+   {
+    "condition": "q.block_state('cp:anim')==4",
+    "components": {
+     "minecraft:geometry": "geometry.cp_teapot_4"
+    }
+   }
+  ]
+ }
+}
