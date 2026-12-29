@@ -20,6 +20,9 @@ python3 -I cooking-plus/prototypes/src/validate_pack.py cooking-plus/prototypes/
 sh cooking-plus/prototypes/tests/run.sh
 ```
 
+`tests/run.sh` runs the step-by-step tests and a randomised test (three players hammering two
+machines; every drink, bucket and ingot has to add up after each step).
+
 ## Coffee Machine: V1.3 -> V1.4
 
 - Crafting recipe had no `unlock`, which the game rejects for recipes at format 1.20.10+ - the machine
@@ -36,12 +39,18 @@ sh cooking-plus/prototypes/tests/run.sh
   on the same spot starts empty.
 - Efficiency upgrade does something at every level now (25% per level to brew without using water).
 - Two players can use the same machine; sneak + tap with a block builds against it normally.
+- If the machine is broken while someone has its Upgrades or Recipes screen open, nothing is taken
+  or saved any more.
 - Block rendering: solid instead of cut-out (no vanishing at distance, no pinholes), texture repacked
   with filled-in gaps, model exported the way Blockbench exports it (the mug handle was mirrored).
 - The block has a real name (`tile.cp:coffee_machine.name`).
 - New: `cp:baguette` (3 wheat on a diagonal, or 1 bread) and `cp:roast_chicken` (creative inventory only).
 
-Still open: Coffee Beans and Flavor Syrup have no survival recipe (creative inventory only).
+Still open:
+- Coffee Beans and Flavor Syrup have no survival recipe (creative inventory only).
+- A piston can push the machine away from its saved data (water, upgrades and a waiting drink stay at
+  the old spot). Making the block immovable needs block format 1.21.100 (`minecraft:movable`), which
+  has not been tried in the game yet.
 
 ## Water Filter: V1 -> V1.1
 
