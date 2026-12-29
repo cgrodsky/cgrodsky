@@ -18,3 +18,6 @@ node run_coffee.mjs coffee_built.js | grep -E "FAIL|passed"
 node run_coffee_extra.mjs coffee_built.js | grep -E "FAIL|passed"
 node run_water.mjs water_built.js | grep -E "FAIL|passed"
 node run_water_extra.mjs water_built.js | grep -E "FAIL|passed"
+# random play: three players hammer two machines; items, drinks and ingots must always add up
+node fuzz_coffee.mjs coffee_built.js 60 600 | grep -E "PROBLEM|invariant|unhandled"
+node fuzz_water.mjs water_built.js 100 600 | grep -E "PROBLEM|invariant|unhandled"
