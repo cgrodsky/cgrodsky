@@ -111,9 +111,12 @@ function needFor(r, s) {
 function settle(k, s) {
   const b = s.brew;
   if (!b) return false;
-  const now = Date.now();
   if (!BY_ID.has(b.id)) { delete s.brew; save(k, s); return true; }
-  if (now >= b.end || now < b.start - 5000) { s.output = b.id; delete s.brew; save(k, s); return true; }
+  const now = Date.now(), start = Number(b.start), end = Number(b.end);
+  // If the saved times make no sense (damaged data, or the device clock was changed) the drink is simply done,
+  // so a machine can never get stuck "brewing" forever.
+  const broken = !Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 60000 || now < start - 5000;
+  if (broken || now >= end) { s.output = b.id; delete s.brew; save(k, s); return true; }
   return false;
 }
 const percent = s => {
@@ -131,6 +134,7 @@ async function ask(p, form) {
 function machineStillThere(dim, loc) {
   try { return dim.getBlock(loc)?.typeId === MACHINE; } catch { return false; }
 }
+const GONE = 'The coffee machine is gone.';
 
 const menuOpen = new Set();    // ids of players who have the machine menu open right now
 const watchers = new Map();    // machine key -> who started the brew (for the progress bar)
@@ -142,8 +146,9 @@ async function menu(p, block) {
   menuOpen.add(p.id);
   try {
     const dim = block.dimension, loc = block.location, k = keyOf(block);
+    const there = () => machineStillThere(dim, loc);     // someone may break the machine while a menu is open
     while (true) {
-      if (!ok(p) || !machineStillThere(dim, loc)) return;
+      if (!ok(p) || !there()) return;
       const s = load(k);
       settle(k, s);
       const c = inv(p);
@@ -176,12 +181,12 @@ async function menu(p, block) {
         .button('Close');
       const a = await ask(p, form);
       if (!a || a.selection === 5) return;
-      if (!machineStillThere(dim, loc)) { tell(p, 'The coffee machine is gone.'); return; }
+      if (!there()) { tell(p, GONE); return; }
       if (a.selection === 0) { if (startBrew(p, k, r, loc, dim.id)) return; continue; }   // menu closes once a brew starts
       if (a.selection === 1) { collect(p, k); continue; }
-      if (a.selection === 2) { await chooseRecipe(p, k); continue; }
+      if (a.selection === 2) { await chooseRecipe(p, k, there); continue; }
       if (a.selection === 3) { await showInfo(p); continue; }
-      if (a.selection === 4) { await upgradeMenu(p, k); continue; }
+      if (a.selection === 4) { await upgradeMenu(p, k, there); continue; }
       return;
     }
   } catch (e) {
@@ -233,7 +238,7 @@ function collect(p, k) {
   ding(p, 'random.pop');
 }
 
-async function chooseRecipe(p, k) {
+async function chooseRecipe(p, k, there) {
   let page = Math.floor(selOf(load(k)) / PER_PAGE);
   while (true) {
     const list = RECIPES.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
@@ -242,6 +247,7 @@ async function chooseRecipe(p, k) {
     f.button('Next page').button('Previous page').button('Back');
     const z = await ask(p, f);
     if (!z) return;
+    if (!there()) { tell(p, GONE); return; }               // never save data for a machine that was broken meanwhile
     const i = z.selection;
     if (i < list.length) { const s = load(k); s.sel = page * PER_PAGE + i; save(k, s); return; }
     if (i === list.length) page = (page + 1) % PAGES;
@@ -264,9 +270,9 @@ const UPGRADES = [
   { key: 'capacity', name: 'Capacity', about: s => 'water tank holds ' + tank(s) + ' (+2 per level)' },
   { key: 'efficiency', name: 'Efficiency', about: s => saveChance(s) + '% chance a brew uses no water (+25% per level). Level 2+: double-bean drinks need 1 bean less' },
 ];
-async function upgradeMenu(p, k) {
+async function upgradeMenu(p, k, there) {
   while (true) {
-    if (!ok(p)) return;
+    if (!ok(p) || !there()) return;
     const c = inv(p);
     if (!c) return;
     const s = load(k);
@@ -277,6 +283,7 @@ async function upgradeMenu(p, k) {
     f.button('Back');
     const z = await ask(p, f);
     if (!z || z.selection >= UPGRADES.length) return;
+    if (!there()) { tell(p, GONE); return; }               // machine broken meanwhile: keep the ingot, save nothing
     const u = UPGRADES[z.selection];
     const now = load(k);                                    // re-read: someone else may have changed it
     if (lvl(now, u.key) >= MAX_LEVEL) { tell(p, u.name + ' is already at max level.'); continue; }
