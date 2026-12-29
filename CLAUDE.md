@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.18** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.19** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -73,6 +73,9 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
 - Its manifest dependencies stay `"beta"`.
+- **Check packs on the real engine before shipping:** Mojang's Bedrock Dedicated Server runs offline
+  in the sandbox and its content log shows what the game really rejects. How-to + helper scripts:
+  `cooking-plus/tools/bds/README.md`. (No screen: it cannot show looks or press menu buttons.)
 - The resource pack's `ui/server_form.json` repaints ANY script form (from any pack) whose title
   contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (a substring test;
   whether the game ignores upper/lower case there is NOT confirmed): buttons are hidden and the whole
@@ -116,6 +119,12 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   case-insensitive.)
 - **`Container.addItem()` returns leftover** (does NOT throw when full). Handle the
   leftover (e.g. `spawnItem`) or items are lost.
+- **Item icon at item `format_version` 1.20.60+ is `"minecraft:icon": {"textures": {"default": "<key>"}}`**
+  (or the plain string `"<key>"`). The old `{"texture": "<key>"}` is dropped with only a content-log
+  warning (`minecraft:icon -> texture: ... not present in the Schema`) - seen on a real 1.26.71 server
+  for all 285 Cooking Plus items up to v0.18.
+- **Custom item names:** the game looks up `item.<namespace>:<name>` (NO `.name` at the end; blocks do
+  use `tile.<namespace>:<name>.name`). Simplest: give the item `"minecraft:display_name": {"value": "Nice Name"}`.
 - **Crafting recipes at `format_version` 1.20.10 or newer MUST have `"unlock"`** or the game rejects
   them (`1.20+ Recipes require unlock data`) and the item cannot be crafted. Use
   `"unlock": {"context": "AlwaysUnlocked"}` (an object, not inside an array) or a list like
@@ -130,8 +139,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   plus four permutations with `minecraft:transformation` rotation: north `[0,180,0]`,
   south `[0,0,0]`, east `[0,90,0]`, west `[0,270,0]` (model front = north / -Z; rotation 90 turns
   north-facing to west). This is the table in Microsoft's `fabricator` sample. The state's default
-  is `south` (rotation 0), so blocks placed before the trait was added should look unchanged
-  (expected from the state default - NOT yet seen in the game).
+  is `south` (rotation 0), so blocks placed before the trait was added keep rotation 0 (checked on a
+  real 1.26.71 server: an old block loads with state `south`; how it is drawn was not seen).
 - **`render_method: "alpha_test"` is culled at distance** and gets pinholes where face edges touch
   transparent texture gaps. Solid machines should use `"opaque"` with a fully opaque texture
   (bleed each face a couple of pixels into the gaps between faces).

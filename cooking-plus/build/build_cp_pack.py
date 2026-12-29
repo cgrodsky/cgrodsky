@@ -14,7 +14,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,18,0]; ENG=[1,21,80]
+VER=[0,19,0]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -384,7 +384,11 @@ for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     shutil.copy(png, os.path.join(OUT_RP,"textures","items",key+".png"))
     item_tex[key]={"textures":f"textures/items/{key}"}
     disp=NICE.get(name, name.replace("_"," ").title())
-    comps={"minecraft:icon":{"texture":key},"minecraft:max_stack_size":64}
+    # Icon + name the way item format 1.20.60+ wants them. A real Bedrock server (1.26.71) logged
+    # "minecraft:icon -> texture: ... not present in the Schema" for the old {"texture": key} form
+    # (so the picture was dropped), and it reports the name key as item.cp:<name> - without ".name".
+    comps={"minecraft:icon":{"textures":{"default":key}},"minecraft:display_name":{"value":disp},
+           "minecraft:max_stack_size":64}
     if name in FOOD:
         nut,sat,*rest=FOOD[name]; always=bool(rest and rest[0])
         comps["minecraft:food"]={"nutrition":nut,"saturation_modifier":sat,"can_always_eat":always}
@@ -398,7 +402,8 @@ for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
         "description":{"identifier":f"cp:{name}","menu_category":{"category":"items"}},
         "components":comps}}
     json.dump(item, open(os.path.join(OUT_BP,"items",f"{key}.json"),"w"), indent=1)
-    item_lang.append(f"item.cp:{name}.name={disp}")
+    item_lang.append(f"item.cp:{name}={disp}")         # the key the game really asks for
+    item_lang.append(f"item.cp:{name}.name={disp}")    # old-style key, harmless to keep
 print("edible foods:",food_count)
 json.dump({"resource_pack_name":"cooking_plus","texture_name":"atlas.items","texture_data":item_tex},
           open(os.path.join(OUT_RP,"textures","item_texture.json"),"w"), indent=1)

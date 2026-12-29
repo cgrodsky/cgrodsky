@@ -220,3 +220,14 @@ Cam picked "all" of: recipes / food powers / cookbook / combo meals. Built them 
 - After the last review pass: **Water Filter V1.2** (empty hand shows a one-line hint instead of a
   pop-up; the menu mentions sneak + tap) and **Coffee Machine V1.4.1** (menu titles guarded so the
   main mod can never paint over them).
+
+## v0.19 (Dec 29) - item pictures and names
+
+- A real Bedrock Dedicated Server (1.26.71) showed that every one of the 285 items was written with the
+  old icon form `{"texture": key}`, which item format 1.21.80 drops (so no picture), and that item names
+  are looked up as `item.cp:<name>` while the lang file only had `item.cp:<name>.name` (so raw names).
+- Fixed in `build_cp_pack.py`: icon is `{"textures": {"default": key}}`, every item has a
+  `minecraft:display_name`, and the lang file has both key styles.
+- Checked on the server: 0 warnings (was 285), 304 `cp:` item ids + 19 blocks registered, also together
+  with Coffee Machine V1.4.1 and Water Filter V1.2. Not seen on a screen.
+- Helper scripts for running that server: `cooking-plus/tools/bds/`.
