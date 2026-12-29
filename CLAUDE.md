@@ -94,6 +94,10 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 - **ALL custom-command enums/commands must share ONE namespace.** Mixing namespaces
   (`a:`, `we:`, `money:`...) throws `CustomCommandError: Custom Command Enum namespaces
   must match`. **Everything is under `a:`.** Keep it that way.
+- **A custom command whose short name is also a vanilla command only works with its full name.**
+  Admin Essentials v1.41 on a real 1.26.71 server logs `Custom Command alias [kick] already in use.
+  Required to use full name [a:kick]` for `stop`, `reload`, `msg`, `list`, `kick`, `gamemode` and
+  `enchant`: typing `/kick` runs the vanilla command, `/a:kick` runs ours. (All commands do register.)
 - **Command handlers run in a READ-ONLY context.** Any world/entity mutation MUST be
   deferred inside `system.run(() => { ... })`. Forgetting this = the command appears to
   run but does nothing. (This bit us on xray/prefix toggles.)
