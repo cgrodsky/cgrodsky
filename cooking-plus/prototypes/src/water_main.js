@@ -100,7 +100,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe(e => {
     const held = e.itemStack?.typeId;
     if (held !== undefined && held !== WATER && held !== UNFILTERED) return;   // holding something else: normal planks
     e.cancel = true;                                            // do not pour the bucket out
-    if (!e.isFirstEvent) return;                                // holding the button repeats this event - only react once
+    if (e.isFirstEvent === false) return;                                // holding the button repeats this event - only react once
     const block = e.block;
     system.run(() => tap(p, block));                            // world changes are not allowed inside a before-event
   } catch (e2) { console.warn('[water filter] interact error: ' + e2); }

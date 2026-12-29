@@ -332,7 +332,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe(e => {
     const p = e.player;
     if (p.isSneaking && e.itemStack) return;       // sneak + item: act like a normal block
     e.cancel = true;                               // do not pour the bucket / place a block on it
-    if (!e.isFirstEvent) return;                   // holding the button repeats this event - only react once
+    if (e.isFirstEvent === false) return;          // holding the button repeats this event - only react once
     const block = e.block;
     system.run(() => tap(p, block));               // world changes are not allowed inside a before-event
   } catch (e2) { console.warn('[coffee] interact error: ' + e2); }
@@ -341,7 +341,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe(e => {
 // Safety net: if the event above did not run for some reason, this one still opens the machine.
 world.afterEvents.playerInteractWithBlock.subscribe(e => {
   try {
-    if (e.block.typeId !== MACHINE || !e.isFirstEvent) return;
+    if (e.block.typeId !== MACHINE || e.isFirstEvent === false) return;
     if (e.player.isSneaking && (e.beforeItemStack ?? e.itemStack)) return;
     tap(e.player, e.block);
   } catch {}

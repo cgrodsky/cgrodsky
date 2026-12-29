@@ -166,4 +166,14 @@ A.c.put('cp:coffee_beans', 1);
 clock.rnd = 0.75; ui.script = ['Brew']; await tap(A, M);
 check('eff 3: 75.0 roll uses the water', st()?.brew?.id === 'red_eye' && st().water === 0, st());
 clock.rnd = 0.99;
+// ---------------------------------------------------------------------------------------------
+console.log('\n[X12] an event without the isFirstEvent flag still opens the menu (once)');
+sim.props.delete(KEY); A.c.clear(); ui.script = ['Close']; await advance(10);
+{
+  const n0 = ui.shown.length;
+  const ev = { block: M, player: A, blockFace: 'North', itemStack: undefined, cancel: false };
+  fire('b.interact', ev); await advance(1);
+  fire('b.interact', { ...ev, cancel: false }); await advance(4);
+  check('menu opened exactly once and the tap was cancelled', ui.shown.length - n0 === 1 && ev.cancel === true, [ui.shown.length - n0, ev.cancel]);
+}
 done(target + ' (extra)');

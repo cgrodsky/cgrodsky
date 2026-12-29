@@ -77,4 +77,13 @@ check('one help screen', shown() - before === 1, shown() - before);
 
 console.log('\n[W9] stacked water buckets cannot exist, but a stacked custom bucket? (max stack 1 in JSON)');
 // nothing to assert - documented only
+console.log('\n[W10] an event without the isFirstEvent flag still opens the menu');
+{
+  A.c.clear(); A.c.put('minecraft:water_bucket', 1, 0); A.selectedSlotIndex = 0; ui.script = ['Close']; await advance(10);
+  const n0 = ui.shown.length;
+  const ev = { block: F2, player: A, blockFace: 'North', itemStack: A.c.getItem(0), cancel: false };
+  fire('b.interact', ev); await advance(4);
+  check('menu opened and the tap was cancelled', ui.shown.length - n0 === 1 && ev.cancel === true, [ui.shown.length - n0, ev.cancel]);
+  A.c.clear();
+}
 done(target + ' (extra)');
