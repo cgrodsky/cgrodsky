@@ -101,7 +101,8 @@ def build_coffee(tmp):
     # block: turns to face the player, solid (not cut-out) rendering, no dark shadow.
     # cardinal_direction = the way the player is looking when placing. The model's front is its north
     # side, so looking north needs a half turn. Same table as Microsoft's "fabricator" sample block.
-    # "south" is the state a machine placed with V1.3 gets, and it keeps rotation 0 (looks unchanged).
+    # "south" is the default, so a machine placed with V1.3 should get it and keep rotation 0
+    # (expected to look unchanged - not yet seen in the game).
     ROT = {"north": [0, 180, 0], "south": [0, 0, 0], "east": [0, 90, 0], "west": [0, 270, 0]}
     blk = jload(os.path.join(BP, "blocks", "coffee.json"))
     b = blk["minecraft:block"]

@@ -130,7 +130,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   plus four permutations with `minecraft:transformation` rotation: north `[0,180,0]`,
   south `[0,0,0]`, east `[0,90,0]`, west `[0,270,0]` (model front = north / -Z; rotation 90 turns
   north-facing to west). This is the table in Microsoft's `fabricator` sample. The state's default
-  is `south` (rotation 0), so blocks placed before the trait was added look unchanged.
+  is `south` (rotation 0), so blocks placed before the trait was added should look unchanged
+  (expected from the state default - NOT yet seen in the game).
 - **`render_method: "alpha_test"` is culled at distance** and gets pinholes where face edges touch
   transparent texture gaps. Solid machines should use `"opaque"` with a fully opaque texture
   (bleed each face a couple of pixels into the gaps between faces).
