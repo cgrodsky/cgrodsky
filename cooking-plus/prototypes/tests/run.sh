@@ -17,3 +17,4 @@ node --input-type=module --check < water_built.js
 node run_coffee.mjs coffee_built.js | grep -E "FAIL|passed"
 node run_coffee_extra.mjs coffee_built.js | grep -E "FAIL|passed"
 node run_water.mjs water_built.js | grep -E "FAIL|passed"
+node run_water_extra.mjs water_built.js | grep -E "FAIL|passed"
