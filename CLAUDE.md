@@ -125,10 +125,11 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   the up/down face UVs reversed** (`uv += uv_size; uv_size = -uv_size`). A converter that skips this
   gives a model that is a mirror image of what Blockbench shows.
 - **Block that turns to face the player:** trait `minecraft:placement_direction` with
-  `enabled_states: ["minecraft:cardinal_direction"]`, `y_rotation_offset: 180`, plus four
-  permutations with `minecraft:transformation` rotation: north `[0,0,0]`, west `[0,90,0]`,
-  south `[0,180,0]`, east `[0,-90,0]` (model front = north / -Z). Official samples agree that
-  rotation 90 turns north-facing to west.
+  `enabled_states: ["minecraft:cardinal_direction"]` (the state = the way the player is LOOKING),
+  plus four permutations with `minecraft:transformation` rotation: north `[0,180,0]`,
+  south `[0,0,0]`, east `[0,90,0]`, west `[0,270,0]` (model front = north / -Z; rotation 90 turns
+  north-facing to west). This is the table in Microsoft's `fabricator` sample. The state's default
+  is `south` (rotation 0), so blocks placed before the trait was added look unchanged.
 - **`render_method: "alpha_test"` is culled at distance** and gets pinholes where face edges touch
   transparent texture gaps. Solid machines should use `"opaque"` with a fully opaque texture
   (bleed each face a couple of pixels into the gaps between faces).

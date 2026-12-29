@@ -98,12 +98,15 @@ def build_coffee(tmp):
     # script: full rewrite, see src/coffee_main.js
     shutil.copyfile(os.path.join(SRC, "coffee_main.js"), os.path.join(BP, "scripts", "main.js"))
 
-    # block: turns to face the player, solid (not cut-out) rendering, no dark shadow
-    ROT = {"north": [0, 0, 0], "west": [0, 90, 0], "south": [0, 180, 0], "east": [0, -90, 0]}
+    # block: turns to face the player, solid (not cut-out) rendering, no dark shadow.
+    # cardinal_direction = the way the player is looking when placing. The model's front is its north
+    # side, so looking north needs a half turn. Same table as Microsoft's "fabricator" sample block.
+    # "south" is the state a machine placed with V1.3 gets, and it keeps rotation 0 (looks unchanged).
+    ROT = {"north": [0, 180, 0], "south": [0, 0, 0], "east": [0, 90, 0], "west": [0, 270, 0]}
     blk = jload(os.path.join(BP, "blocks", "coffee.json"))
     b = blk["minecraft:block"]
     b["description"]["traits"] = {
-        "minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180}
+        "minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}
     }
     c = b["components"]
     c["minecraft:material_instances"] = {"*": {"texture": "cp_coffee", "render_method": "opaque"}}
