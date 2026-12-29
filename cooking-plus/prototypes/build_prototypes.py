@@ -3,8 +3,8 @@
 
     python3 cooking-plus/prototypes/build_prototypes.py
 
-  uploads/Cooking_Plus_Coffee_Machine_V1_3.mcaddon  ->  Cooking_Plus_Coffee_Machine_V1_4.mcaddon
-  uploads/Cooking_Plus_Water_Filter_V1.mcaddon      ->  Cooking_Plus_Water_Filter_V1_1.mcaddon
+  uploads/Cooking_Plus_Coffee_Machine_V1_3.mcaddon  ->  Cooking_Plus_Coffee_Machine_V1_4_1.mcaddon
+  uploads/Cooking_Plus_Water_Filter_V1.mcaddon      ->  Cooking_Plus_Water_Filter_V1_2.mcaddon
 
 Everything that is not changed below is copied through untouched (all of Cam's items and art).
 After building:  python3 -I src/validate_pack.py <addon> src/vanilla_items.json   and the Node
@@ -90,7 +90,7 @@ def bump(root, version, name):
     return m
 
 
-# =============================================================== Coffee Machine V1.3 -> V1.4
+# =============================================================== Coffee Machine V1.3 -> V1.4.1
 def build_coffee(tmp):
     packs = extract(os.path.join(UP, "Cooking_Plus_Coffee_Machine_V1_3.mcaddon"), os.path.join(tmp, "coffee"))
     BP, RP = packs["Coffee_BP.mcpack"], packs["Coffee_RP.mcpack"]
@@ -203,21 +203,21 @@ def build_coffee(tmp):
     jdump(os.path.join(RP, "textures", "item_texture.json"), it)
 
     for root, label in ((BP, "BP"), (RP, "RP")):
-        m = bump(root, [1, 4, 0], "Cooking Plus Coffee %s v1.4" % label)
-        m["header"]["description"] = "Coffee machine test v1.4"
+        m = bump(root, [1, 4, 1], "Cooking Plus Coffee %s v1.4.1" % label)
+        m["header"]["description"] = "Coffee machine test v1.4.1"
         jdump(os.path.join(root, "manifest.json"), m)
-    write_addon(os.path.join(HERE, "Cooking_Plus_Coffee_Machine_V1_4.mcaddon"),
+    write_addon(os.path.join(HERE, "Cooking_Plus_Coffee_Machine_V1_4_1.mcaddon"),
                 [("Coffee_BP.mcpack", BP), ("Coffee_RP.mcpack", RP)])
 
 
-# =============================================================== Water Filter V1 -> V1.1
+# =============================================================== Water Filter V1 -> V1.2
 def build_water(tmp):
     packs = extract(os.path.join(UP, "Cooking_Plus_Water_Filter_V1.mcaddon"), os.path.join(tmp, "water"))
     BP, RP = packs["Water_Filter_BP.mcpack"], packs["Water_Filter_RP.mcpack"]
     shutil.copyfile(os.path.join(SRC, "water_main.js"), os.path.join(BP, "scripts", "main.js"))
     for root, label in ((BP, "BP"), (RP, "RP")):
-        bump(root, [1, 1, 0], "Cooking Plus Water Filter %s v1.1" % label)
-    write_addon(os.path.join(HERE, "Cooking_Plus_Water_Filter_V1_1.mcaddon"),
+        bump(root, [1, 2, 0], "Cooking Plus Water Filter %s v1.2" % label)
+    write_addon(os.path.join(HERE, "Cooking_Plus_Water_Filter_V1_2.mcaddon"),
                 [("Water_Filter_BP.mcpack", BP), ("Water_Filter_RP.mcpack", RP)])
 
 

@@ -7,8 +7,8 @@ set -e
 cd "$(dirname "$0")"
 python3 -I - <<'PY'
 import io, zipfile
-for addon, inner, dest in (("../Cooking_Plus_Coffee_Machine_V1_4.mcaddon", "Coffee_BP.mcpack", "coffee_built.js"),
-                           ("../Cooking_Plus_Water_Filter_V1_1.mcaddon", "Water_Filter_BP.mcpack", "water_built.js")):
+for addon, inner, dest in (("../Cooking_Plus_Coffee_Machine_V1_4_1.mcaddon", "Coffee_BP.mcpack", "coffee_built.js"),
+                           ("../Cooking_Plus_Water_Filter_V1_2.mcaddon", "Water_Filter_BP.mcpack", "water_built.js")):
     z = zipfile.ZipFile(io.BytesIO(zipfile.ZipFile(addon).read(inner)))
     open(dest, "wb").write(z.read("scripts/main.js"))
 PY

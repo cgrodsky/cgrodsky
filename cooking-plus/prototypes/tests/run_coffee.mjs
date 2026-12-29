@@ -1,4 +1,5 @@
 import { sim, ItemStack, advance, fire, ui, clock, check, done, makePlayer, setBlock, removeBlock, tap, last, dim } from './harness.mjs';
+const seen = t => String(t ?? '').replace(/\u00a7./g, '').replace(/\s+/g, ' ');   // a title the way the player reads it
 const target = process.argv[2];
 await import('./' + target);          // top level runs in "early execution": any world access here throws
 sim.early = false;
@@ -23,11 +24,11 @@ ui.script = ['Close'];
 let r = await tap(p, M);
 check('tap is cancelled (nothing vanilla happens)', r.cancelled[0] === true);
 check('exactly one form shown', shown() === 1, shown());
-check('title is COFFEE MACHINE', last(ui.shown)?.title === 'COFFEE MACHINE', last(ui.shown)?.title);
+check('title reads COFFEE MACHINE', seen(last(ui.shown)?.title) === 'COFFEE MACHINE', last(ui.shown)?.title);
 check('six buttons in the expected order', JSON.stringify(last(ui.shown)?.buttons.map(b => b.split(' ')[0])) === JSON.stringify(['Brew', 'Collect', 'Recipes', 'Machine', 'Upgrades', 'Close']), last(ui.shown)?.buttons);
 check('brew button has the drink icon', last(ui.shown)?.icons[0] === 'textures/items/black_coffee');
 check('body shows empty tank', /Water: 0 \/ 4/.test(last(ui.shown)?.body), last(ui.shown)?.body);
-check('no form title contains a Cooking Plus painted-UI marker', !ui.shown.some(f => /Coffee Machine|Fridge|Microwave|Teapot|Water Filter/.test(f.title)));
+check('no form title contains a Cooking Plus painted-UI marker (in any upper/lower case)', !ui.shown.some(f => /coffee machine|fridge|microwave|teapot|water filter/i.test(f.title)), ui.shown.map(f => f.title));
 
 console.log('\n[4] holding the button does not re-open the menu');
 let before = shown(); ui.script = ['Close'];
@@ -51,7 +52,7 @@ p.c.setItem(0, undefined);
 console.log('\n[6] recipe pages');
 ui.script = ['Recipes', 'Next page', 'Next page', 'Iced Coffee', 'Close']; before = shown();
 await tap(p, M);
-const seq = ui.shown.slice(before).map(f => f.title);
+const seq = ui.shown.slice(before).map(f => seen(f.title));
 check('paging stays inside the recipe list', JSON.stringify(seq) === JSON.stringify(['COFFEE MACHINE', 'DRINK RECIPES', 'DRINK RECIPES', 'DRINK RECIPES', 'COFFEE MACHINE']), seq);
 check('main menu now offers the chosen drink', last(ui.shown).buttons[0] === 'Brew Iced Coffee', last(ui.shown).buttons[0]);
 ui.script = ['Recipes', 'Previous page', 'Back', 'Close']; before = shown();
@@ -154,6 +155,15 @@ for (const junk of ['not json', '[1,2]', '{"output":"bogus","water":"x","sel":99
 fire('a.use', { itemStack: new ItemStack('cp:latte', 1), source: p });
 fire('a.use', { itemStack: new ItemStack('minecraft:dirt', 1), source: p });
 check('drinking gives Speed for 5s, other items do not', JSON.stringify(p.effects) === JSON.stringify([['speed', 100, { amplifier: 0 }]]), p.effects);
+
+console.log('\n[titles] every screen, checked against the big mod\'s painted menus');
+{ const q = makePlayer('Titles'); const M4 = setBlock(9, 64, 9, 'cp:coffee_machine');
+  ui.script = ['Machine info', 'Back', 'Upgrades', 'Back', 'Recipes', 'Back', 'Close']; const from = shown();
+  await tap(q, M4); await advance(5);
+  const mine = ui.shown.slice(from).map(f => seen(f.title));
+  check('info, upgrades and recipe screens all opened', JSON.stringify(mine) === JSON.stringify(['COFFEE MACHINE', 'COFFEE MACHINE INFO', 'COFFEE MACHINE', 'UPGRADE STATUS', 'COFFEE MACHINE', 'DRINK RECIPES', 'COFFEE MACHINE']), mine); }
+{ const all = [...new Set(ui.shown.map(f => f.title))];
+  check('no title of the whole run can trigger a painted menu, even if upper/lower case is ignored', all.length >= 4 && !all.some(t => /coffee machine|fridge|microwave|teapot|water filter/i.test(t)), all); }
 fire('a.leave', { playerId: p.id, playerName: p.name });
 check('player leaving does not crash', true);
 done(target);

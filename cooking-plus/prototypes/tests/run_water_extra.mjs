@@ -71,9 +71,9 @@ check('only one menu', shown() - before === 1, shown() - before);
 A.c.clear();
 
 console.log('\n[W8] empty hand, held');
-before = shown(); ui.script = ['OK'];
+before = shown(); ui.script = []; const hints0 = A.bars.length;
 const r2 = await tap(A, F2, { held: 6 });
-check('one help screen', shown() - before === 1, shown() - before);
+check('no menu and exactly one hint', shown() - before === 0 && A.bars.length - hints0 === 1, [shown() - before, A.bars.slice(hints0)]);
 
 console.log('\n[W9] stacked water buckets cannot exist, but a stacked custom bucket? (max stack 1 in JSON)');
 // nothing to assert - documented only

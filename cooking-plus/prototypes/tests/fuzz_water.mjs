@@ -84,13 +84,16 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   while (pending.length) { pending.shift().resolve({ canceled: true }); await advance(1); }
   await advance(90);
   for (const p of players) {
-    p.isSneaking = false; p.selectedSlotIndex = 8; p.c.setItem(8, undefined);
-    fire('b.interact', { block: F, player: p, blockFace: 'Up', isFirstEvent: true, itemStack: undefined, cancel: false });
+    // an empty hand only shows a hint, so the lock check taps with a water bucket (taken away again afterwards)
+    const wb = new ItemStack('minecraft:water_bucket', 1);
+    p.isSneaking = false; p.selectedSlotIndex = 8; p.c.setItem(8, wb);
+    fire('b.interact', { block: F, player: p, blockFace: 'Up', isFirstEvent: true, itemStack: wb, cancel: false });
     await advance(6);
     const mine = pending.filter(f => f.p === p);
     if (mine.length !== 1) problem(seed, 'end', 'lock leak: player cannot open the filter', { name: p.name, forms: mine.length });
     for (const f of mine) { pending.splice(pending.indexOf(f), 1); f.resolve({ canceled: true }); }
     await advance(2);
+    p.c.setItem(8, undefined);
   }
 }
 console.log(`\n${target}: fuzz ${SEEDS} seeds x ${STEPS} steps -> ${problems} invariant violations`);

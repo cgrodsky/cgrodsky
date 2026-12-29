@@ -217,3 +217,6 @@ Cam picked "all" of: recipes / food powers / cookbook / combo meals. Built them 
 - Build inputs are all in `cooking-plus/build/` now, so the pack rebuilds straight from the repo.
 - Debugged the two stand-alone test add-ons Cam sent: **Coffee Machine V1.3 -> V1.4** and
   **Water Filter V1 -> V1.1**. What changed is listed in `cooking-plus/prototypes/README.md`.
+- After the last review pass: **Water Filter V1.2** (empty hand shows a one-line hint instead of a
+  pop-up; the menu mentions sneak + tap) and **Coffee Machine V1.4.1** (menu titles guarded so the
+  main mod can never paint over them).

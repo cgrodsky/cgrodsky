@@ -1,4 +1,4 @@
-// Cooking Plus - Coffee Machine (v1.4)
+// Cooking Plus - Coffee Machine (v1.4.1)
 //
 // How it works in game:
 //   * Tap the machine while holding a water bucket to fill the water tank.
@@ -139,8 +139,12 @@ const GONE = 'The coffee machine is gone.';
 const menuOpen = new Set();    // ids of players who have the machine menu open right now
 const watchers = new Map();    // machine key -> who started the brew (for the progress bar)
 
-// NOTE: keep every form title in CAPITALS. The main Cooking Plus pack repaints any menu whose
-// title contains the exact words "Coffee Machine", so a title written that way would be covered up.
+// NOTE about form titles: the main Cooking Plus pack repaints any menu whose title contains the words
+// "Coffee Machine" (it hides the buttons and turns the whole screen into button 1). These titles are
+// in CAPITALS and have TWO spaces between the words, so they can never match - whether or not the
+// game treats upper and lower case as the same. Keep both when changing a title.
+const T_MAIN = 'COFFEE  MACHINE';
+const T_INFO = 'COFFEE  MACHINE INFO';
 async function menu(p, block) {
   if (menuOpen.has(p.id)) return;
   menuOpen.add(p.id);
@@ -171,7 +175,7 @@ async function menu(p, block) {
       lines.push('Speed ' + lvl(s, 'speed') + '/' + MAX_LEVEL + ' | Capacity ' + lvl(s, 'capacity') + '/' + MAX_LEVEL + ' | Efficiency ' + lvl(s, 'efficiency') + '/' + MAX_LEVEL);
 
       const form = new ActionFormData()
-        .title('COFFEE MACHINE')
+        .title(T_MAIN)
         .body(lines.join('\n'))
         .button('Brew ' + r.name, 'textures/items/' + r.id)
         .button(s.output ? 'Collect ' + drinkName(s.output) : 'Collect drink')
@@ -257,7 +261,7 @@ async function chooseRecipe(p, k, there) {
 }
 
 async function showInfo(p) {
-  await ask(p, new ActionFormData().title('COFFEE MACHINE INFO').body(
+  await ask(p, new ActionFormData().title(T_INFO).body(
     'Tap the machine while holding a water bucket to fill the tank.\n\n' +
     'Open the menu, choose a recipe, then press Brew. Brewing keeps going after the menu closes - come back and press Collect when it is done.\n\n' +
     'Every drink restores hunger and gives Speed for 5 seconds.\n\n' +

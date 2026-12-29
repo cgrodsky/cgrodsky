@@ -54,6 +54,7 @@ const LOCS = [{ x: 5, y: 64, z: 5 }, { x: -3, y: 70, z: 9 }];
 const keyOf = l => 'cpcoffee:minecraft:overworld:' + l.x + ',' + l.y + ',' + l.z;
 const blockAt = l => sim.blocks.get(l.x + ',' + l.y + ',' + l.z);
 const plain = m => m.replace(/§./g, '');
+const isMain = t => /^COFFEE\s+MACHINE$/.test(plain(String(t)));   // the main menu (not Recipes / Upgrades / Info)
 
 let problems = 0;
 const seen = new Map(), badSeeds = new Set();
@@ -160,8 +161,8 @@ for (let seed = 1; seed <= SEEDS; seed++) {
       if (R() < 0.10) { f.resolve({ canceled: true, cancelationReason: 'UserClosed' }); log.push(`close ${f.p.name} ${f.title}`); }
       else {
         let sel = Math.floor(R() * f.buttons.length);
-        if (f.title === 'COFFEE MACHINE' && R() < 0.45) sel = R() < 0.55 ? 0 : 1;      // lean towards Brew / Collect
-        if (f.title !== 'COFFEE MACHINE' && !LOCS.every(blockAt)) cover.ghostTries++;
+        if (isMain(f.title) && R() < 0.45) sel = R() < 0.55 ? 0 : 1;      // lean towards Brew / Collect
+        if (!isMain(f.title) && !LOCS.every(blockAt)) cover.ghostTries++;
         f.resolve({ canceled: false, selection: sel }); log.push(`press ${f.p.name} ${f.title} -> ${f.buttons[sel]}`);
       }
       await advance(1);

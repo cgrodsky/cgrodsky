@@ -1,9 +1,10 @@
-// Cooking Plus - Water Filter prototype (v1.1)
+// Cooking Plus - Water Filter prototype (v1.2)
 //
 // The prototype uses a normal ACACIA PLANKS block as the "water filter".
 //   * Hold a water bucket and tap acacia planks  -> the filter menu opens.
 //   * An Unfiltered Water Bucket can be filtered the same way.
-//   * Tap acacia planks with an empty hand       -> a little help screen.
+//   * Tap acacia planks with an empty hand       -> a short hint above the hotbar (no pop-up, because
+//                                                   every acacia plank in the world counts as a filter).
 //   * Holding anything else, or sneaking         -> acacia planks act like normal planks.
 //   * You can always break acacia planks like normal.
 import { world, system, ItemStack } from '@minecraft/server';
@@ -30,9 +31,14 @@ async function ask(p, form) {
 }
 
 const EFFECTS_TEXT = 'Filtered water: Regeneration I (5s)\nUnfiltered water: Nausea I (5s)';
+const HINT = 'Water filter: hold a water bucket, then tap.';
+const SNEAK_TIP = 'Tip: sneak + tap to pour water on the planks like normal.';
 
-// NOTE: keep the form title in CAPITALS. The main Cooking Plus pack repaints any menu whose
-// title contains the exact words "Water Filter", which would cover these buttons up.
+// NOTE about the form title: the main Cooking Plus pack repaints any menu whose title contains the
+// words "Water Filter" (it hides the buttons). This title is in CAPITALS and has TWO spaces between
+// the words, so it can never match - whether or not the game treats upper and lower case as the
+// same. Keep both when changing the title.
+const TITLE = 'WATER  FILTER';
 async function useFilter(p) {
   if (busy.has(p.id)) return;
   busy.add(p.id);
@@ -42,15 +48,11 @@ async function useFilter(p) {
     const slot = p.selectedSlotIndex;
 
     const input = c.getItem(slot)?.typeId;                // what goes into the filter
-    if (input !== WATER && input !== UNFILTERED) {
-      await ask(p, new ActionFormData().title('WATER FILTER')
-        .body('Hold a water bucket in your hand, then tap the filter.\n\n' + EFFECTS_TEXT)
-        .button('OK'));
-      return;
-    }
+    if (input !== WATER && input !== UNFILTERED) { bar(p, HINT); return; }
 
-    const form = new ActionFormData().title('WATER FILTER')
-      .body((input === WATER ? 'What should the filter do with your water bucket?' : 'Filter your unfiltered water?') + '\n\n' + EFFECTS_TEXT)
+    const form = new ActionFormData().title(TITLE)
+      .body((input === WATER ? 'What should the filter do with your water bucket?' : 'Filter your unfiltered water?') + '\n\n' + EFFECTS_TEXT +
+        (input === WATER ? '\n\n' + SNEAK_TIP : ''))
       .button('Filter water (' + FILTER_SECONDS + 's)', 'textures/items/filtered_water_bucket');
     if (input === WATER) form.button('Keep unfiltered', 'textures/items/unfiltered_water_bucket');
     form.button('Close');
@@ -99,8 +101,8 @@ world.beforeEvents.playerInteractWithBlock.subscribe(e => {
     if (p.isSneaking) return;                                   // sneaking: normal planks
     const held = e.itemStack?.typeId;
     if (held !== undefined && held !== WATER && held !== UNFILTERED) return;   // holding something else: normal planks
-    e.cancel = true;                                            // do not pour the bucket out
-    if (e.isFirstEvent === false) return;                                // holding the button repeats this event - only react once
+    if (held !== undefined) e.cancel = true;                    // do not pour the bucket out (an empty hand has nothing to cancel)
+    if (e.isFirstEvent === false) return;                       // holding the button repeats this event - only react once
     const block = e.block;
     system.run(() => tap(p, block));                            // world changes are not allowed inside a before-event
   } catch (e2) { console.warn('[water filter] interact error: ' + e2); }

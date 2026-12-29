@@ -35,7 +35,7 @@ file is committed to GitHub).
   Cam. **Current version: v0.18** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
-  repo and hands over for debugging (Coffee Machine V1.4, Water Filter V1.1). His uploads are kept
+  repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
   untouched in `uploads/`; `build_prototypes.py` applies the fixes; `tests/run.sh` runs Node tests
   against fake `@minecraft/server` modules. These use the STABLE script API (`"2.0.0"`, no Beta APIs).
 - `admin-essentials-README.md` — human-facing command list / docs for the add-on.
@@ -74,9 +74,10 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
 - Its manifest dependencies stay `"beta"`.
 - The resource pack's `ui/server_form.json` repaints ANY script form (from any pack) whose title
-  contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (case-sensitive
-  substring): buttons are hidden and the whole screen is one invisible button. Forms that must stay
-  normal need a title without those strings (the prototypes use CAPITALS).
+  contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (a substring test;
+  whether the game ignores upper/lower case there is NOT confirmed): buttons are hidden and the whole
+  screen is one invisible button. Forms that must stay normal need a title that cannot match either
+  way (the prototypes use CAPITALS plus two spaces between the words: `COFFEE  MACHINE`).
 - `cooking-plus/build/bb_to_geo.py` copies Blockbench coordinates straight into the geo file, so
   models come out mirrored left-to-right compared with Blockbench (see the Blockbench rule below).
   `cooking-plus/prototypes/src/bb_to_geo_exact.py` converts the way Blockbench does.
