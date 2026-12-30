@@ -51,6 +51,19 @@ name the game will look up, stack size, food yes/no) and every `cp:` block. Edit
 
 ## Play tests with simulated players
 
+One command (about two minutes) plays the built `cooking-plus.mcaddon` with a simulated player and
+checks the tap rules: every machine opens with an empty hand, nothing in the hand is placed / poured /
+eaten, sneaking makes a machine a normal block, the hot plate cooks, eating is blocked at machines only.
+
+```sh
+cooking-plus/tools/bds/play/run_play.sh bds_base <new work folder>     # exit code 0 = all cases pass
+```
+
+`play/taps_and_eating.js` is the scenario (copy it to write another one and pass it as the third
+argument), `play/lib.js` the helper library, and `play/hook.js` is appended to a COPY of the pack
+script: it closes / answers the menus from a queue (`/scriptevent cptest:answer`) and reports every
+menu and chat line. The same kit run against v0.19 fails 8 cases, so the checks do bite.
+
 With Beta APIs on, a tester pack can depend on `@minecraft/server-gametest` (`"beta"`) and call
 `spawnSimulatedPlayer`. What works on 1.26.71 and what does not:
 

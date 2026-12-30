@@ -81,6 +81,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 - **Check packs on the real engine before shipping:** Mojang's Bedrock Dedicated Server runs offline
   in the sandbox and its content log shows what the game really rejects. How-to + helper scripts:
   `cooking-plus/tools/bds/README.md`. (No screen: it cannot show looks or press menu buttons.)
+  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder>` play-tests the built add-on with a
+  simulated player in about two minutes (taps, sneaking, menus opening, eating at machines).
 - The resource pack's `ui/server_form.json` repaints ANY script form (from any pack) whose title
   contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (a substring test;
   whether the game ignores upper/lower case there is NOT confirmed): buttons are hidden and the whole
