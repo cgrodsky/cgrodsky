@@ -10,6 +10,12 @@ const T = { x: C.x, y: C.y, z: 6 }, FRONT = { x: C.x, y: C.y, z: 7 };
 let pass = 0, fail = 0;
 const verdict = (name, ok, detail) => { if (ok) pass++; else fail++; out((ok ? 'OK   ' : 'FAIL ') + name + ' | ' + detail); };
 
+// Empty the test spot before every case, three blocks high: a pack that lets a held block be placed can leave
+// one at eye level, and the next case would then look at that block instead of the machine.
+function clearArea(dim) {
+  for (let x = C.x - 3; x <= C.x + 3; x++) for (let z = 5; z <= 11; z++) for (let y = C.y; y <= C.y + 2; y++) dim.setBlockType({ x, y, z }, 'minecraft:air');
+}
+
 function* run(dim) {
   floor(dim, C.x - 10, C.x + 10, 0, 16);
   yield 5;
@@ -23,7 +29,7 @@ function* run(dim) {
   const c = cont(sp);
 
   function* tapCase(bid, item, count, sneak, how) {
-    dim.setBlockType(T, 'minecraft:air'); for (let x = C.x - 3; x <= C.x + 3; x++) for (let z = 5; z <= 11; z++) dim.setBlockType({ x, y: C.y, z }, 'minecraft:air'); yield 2;
+    clearArea(dim); yield 2;
     dim.setBlockType(T, bid); c.clearAll(); clearDrops(dim); home(); yield 8;
     if (item) c.setItem(0, new ItemStack(item, count));
     sp.selectedSlotIndex = 0;
@@ -62,7 +68,7 @@ function* run(dim) {
 
   // ---- eating while aiming at a machine ----
   function* eatCase(bid, food, sneak) {
-    dim.setBlockType(T, 'minecraft:air'); for (let x = C.x - 3; x <= C.x + 3; x++) for (let z = 5; z <= 11; z++) dim.setBlockType({ x, y: C.y, z }, 'minecraft:air'); yield 2;
+    clearArea(dim); yield 2;
     dim.setBlockType(T, bid); c.clearAll(); clearDrops(dim); home(); yield 8;
     if (hunger(sp) > 12) { sp.addEffect('hunger', 200, { amplifier: 255 }); let n = 0; while (hunger(sp) > 10 && n++ < 200) yield 0; try { sp.removeEffect('hunger'); } catch (e) { } yield 2; }
     c.setItem(0, new ItemStack(food, 3)); sp.selectedSlotIndex = 0;
