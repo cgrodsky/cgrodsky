@@ -50,13 +50,15 @@ function* run(dim) {
   }
 
   const one = (r, title) => r.menus.length === 1 && r.menus[0] === title, none = r => r.menus.length === 0;
+  // a painted machine screen: the title starts with the marker the resource pack looks for, then the name (colour codes between the letters)
+  const painted = (r, name) => r.menus.length === 1 && r.menus[0].startsWith('\u00a7c\u00a7p\u00a7u\u00a7i') && r.menus[0].replace(/\u00a7./g, '') === name;
   let r;
-  r = yield* tapCase('cp:fridge', null, 0, false, 'press');           verdict('standing + empty hand on fridge: picture menu opens, nothing placed', one(r, 'Fridge') && r.placed === 0 && r.front === 'mc:air', j(r));
+  r = yield* tapCase('cp:fridge', null, 0, false, 'press');           verdict('standing + empty hand on fridge: picture menu opens, nothing placed', painted(r, 'Fridge') && r.placed === 0 && r.front === 'mc:air', j(r));
   r = yield* tapCase('cp:fridge', null, 0, true, 'press');            verdict('SNEAK + empty hand on fridge: plain list menu opens, nothing placed', one(r, '\u00a7eCooking Plus') && r.placed === 0 && r.front === 'mc:air', j(r));
-  r = yield* tapCase('cp:fridge', 'minecraft:stone', 8, false, 'tap'); verdict('standing + stone on fridge: menu opens, stone NOT placed, 8 left', one(r, 'Fridge') && r.placed === 0 && r.front === 'mc:air' && r.inv === '8x mc:stone', j(r));
+  r = yield* tapCase('cp:fridge', 'minecraft:stone', 8, false, 'tap'); verdict('standing + stone on fridge: menu opens, stone NOT placed, 8 left', painted(r, 'Fridge') && r.placed === 0 && r.front === 'mc:air' && r.inv === '8x mc:stone', j(r));
   r = yield* tapCase('cp:fridge', 'minecraft:stone', 8, true, 'tap');  verdict('SNEAK + stone on fridge: placed, 7 left, no menu', none(r) && r.placed === 1 && r.front.startsWith('mc:stone') && r.inv === '7x mc:stone', j(r));
   r = yield* tapCase('cp:fridge', 'minecraft:stone', 8, true, 'hold'); verdict('SNEAK + stone on fridge, button held: placed, no menu', none(r) && r.placed >= 1 && r.front.startsWith('mc:stone'), j(r));
-  r = yield* tapCase('cp:fridge', 'minecraft:stone', 8, false, 'hold'); verdict('standing + stone on fridge, button held: ONE menu, NOT placed', one(r, 'Fridge') && r.placed === 0 && r.front === 'mc:air' && r.inv === '8x mc:stone', j(r));
+  r = yield* tapCase('cp:fridge', 'minecraft:stone', 8, false, 'hold'); verdict('standing + stone on fridge, button held: ONE menu, NOT placed', painted(r, 'Fridge') && r.placed === 0 && r.front === 'mc:air' && r.inv === '8x mc:stone', j(r));
   r = yield* tapCase('cp:fridge', 'minecraft:feather', 3, true, 'tap'); verdict('SNEAK + feather on fridge: nothing happens', none(r) && r.placed === 0 && r.front === 'mc:air', j(r));
   r = yield* tapCase('cp:blender', 'minecraft:water_bucket', 1, false, 'tap'); verdict('standing + water bucket on blender: menu opens, not poured', one(r, 'Blender') && r.front === 'mc:air' && r.inv === '1x mc:water_bucket', j(r));
   r = yield* tapCase('cp:blender', 'minecraft:water_bucket', 1, true, 'tap');  verdict('SNEAK + water bucket on blender: poured like on a normal block, no menu', none(r) && r.front.startsWith('mc:water') && r.inv === '1x mc:bucket', j(r));

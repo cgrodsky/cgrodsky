@@ -1,0 +1,1191 @@
+#!/usr/bin/env python3
+"""Checks the painted machine screens of the built add-on without a game (there is no screen in the sandbox).
+
+    python3 cooking-plus/tools/ui/check_ui.py <vanilla_ui_folder> [--fetch] [--png <folder>] [--states <folder>]
+                                                                 [--frames <folder>] [--json <other server_form.json>]
+
+<vanilla_ui_folder> = Mojang's own menu files (the "ui" folder of the vanilla resource pack). With --fetch the
+tool downloads them there first (from Mojang's public bedrock-samples repository, about 200 small files).
+
+What it does with cooking-plus.mcaddon's CookingPlus_RP/ui/server_form.json:
+  1. every word in it is a word Mojang's own files use (property names, control types, binding names, ...)
+  2. every "@namespace.element" it builds on exists, every picture it names exists, and the parts taken over
+     from Mojang's own form file still say what Mojang's file says
+  3. every tap spot is a real button tied to a form button the script sends; the spots on each picture are the
+     ones written down by hand below (EXPECT)
+  4. lays the screens out with its OWN small layout code (not the code that wrote the file) for several screen
+     sizes: nothing may leave the screen, no two tap spots may overlap, the button strip must fit
+  5. THE LIVE PARTS: for every title the script can send (every amount of water, heat, power, every step of a
+     run, every move after a press) it works out which pieces the file shows, and compares that with what the
+     machine holds; and every flag draws exactly the pieces written down by hand below (want_pieces)
+  6. THE CLOCKWORK: for every running title it plays the animations forward in time and checks that the bar /
+     the clock (every second of it) is never ahead of the machine and never more than a blink behind; a run
+     begins as the waiting picture and ends as the finished one, pixel for pixel
+  7. every small picture is drawn 1:1 on Cam's picture, and its edge is the same as his picture there; every
+     digit of the clock lights exactly the bars of its number, and the digits he painted are his own pixels
+  8. THE MOVES AFTER A PRESS: each one starts as the old picture and ends as the new one, pixel for pixel, and
+     goes one way in between
+  9. the words that keep the screen steady: every reading of a form button is "always", the form's own
+     sliding in and out is off
+  --png:    draws every screen with the spots marked, to look at.
+  --states: draws what the file shows for a set of states (the machine pictures with their live parts).
+  --frames: draws the moving parts frame by frame (one strip of pictures per run / per move), to look at.
+It cannot tell how the game really draws things - only a person looking at the game can."""
+import io, itertools, json, os, re, sys, zipfile, urllib.request, traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ADDON = os.path.join(HERE, "..", "..", "..", "cooking-plus.mcaddon")
+RAW = "https://raw.githubusercontent.com/Mojang/bedrock-samples/main/resource_pack/"
+S = "\u00a7"
+HEX = "0123456789abcdef"
+
+# ---------- written down by hand (NOT read from the build): what each screen must be ----------
+# pic = the form buttons that have a tap spot ON THE PICTURE, strip = the buttons in the strip below it
+EXPECT = {
+    "cp:fridge":       dict(n=1, name="Fridge",         buttons=30, pic=set(range(3, 30)),        strip={0, 1, 2},    pictures=27, bg="fridge_bg"),
+    "cp:teapot":       dict(n=2, name="Teapot",         buttons=11, pic={1, 3, 4, 5, 6, 7, 8, 9, 10}, strip={0, 1, 2, 3}, pictures=5, bg="teapot_bg"),
+    "cp:coffee":       dict(n=3, name="Coffee Machine", buttons=5,  pic={1, 3, 4},                strip={0, 1, 2, 3}, pictures=0,  bg="coffee_bg"),
+    "cp:microwave":    dict(n=4, name="Microwave",      buttons=7,  pic={1, 3, 4, 5, 6},          strip={0, 1, 2, 3}, pictures=1,  bg="microwave_bg"),
+    "cp:water_filter": dict(n=5, name="Water Filter",   buttons=4,  pic={3},                      strip={1, 3},       pictures=0,  bg="water_filter_bg"),   # one recipe: no "<" ">"
+}
+# What a machine can hold (the script's numbers, written down again here), and the value Cam's picture shows
+# by itself - for that value there must be NO piece over the picture, for every other value exactly one.
+#   Teapot: water 0-4 (painted: 4, a full tank), heat 0-9 (painted: 0, an empty LOW MED HI bar), flames 0-3 (painted: 3)
+#   Coffee Machine: 0-10 power bars (painted: 5)      Microwave: the switch (painted: on)
+PAINTED = {"water": 4, "heat": 0, "flames": 3, "bars": 5, "on": 1}
+TEA_SECS, TEA_STEPS = {1: 9.0, 2: 6.0, 3: 3.0}, 32     # the fire: LOW / MED / HI -> seconds per tea; how finely a title says where the bar is
+MW_SECS = 15                                           # the Microwave's clock starts at 00:15 and its title counts whole seconds
+# The clock is a seven-bar display. Written down by hand: which bars make which digit, and where the middle of
+# each bar lies inside a digit place of 84 x 136 pixels (a top, b top right, c bottom right, d bottom, e bottom
+# left, f top left, g middle); where the four digit places and the two dots lie in Cam's picture.
+BARS = {0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
+BAR_AT = {"a": (42, 14), "b": (68, 40), "c": (68, 96), "d": (42, 120), "e": (15, 96), "f": (15, 40), "g": (42, 67)}
+DIGIT_AT, DIGIT_SIZE, DOTS_AT = [(961, 336), (1045, 336), (1164, 336), (1249, 336)], (84, 136), [(1146, 378), (1146, 428)]
+WF_SECS, WF_STEPS = 3.0, 32
+GHOST = 0.4                                            # the dish in a result slot before it is ready: 40 % there
+# AFTER A PRESS a gauge that changed is shown moving. Written down by hand: which gauge has which digit in the
+# title, how long its move takes, and from which old values ONE press (or a run that ended) can bring it to v.
+MOVE_KIND = {"water": 1, "heat": 2, "flames": 3, "bars": 4, "on": 5}
+MOVE_SECS = {"water": 0.4, "heat": 0.4, "flames": 0.3, "bars": 0.3, "on": 0.18 + 0.03}    # (the switch: the last picture comes at 0.18 s and takes 0.03 s to appear)
+def moves_into(what, v):
+    if what == "water": return ([v + 1] if v < 4 else []) + (list(range(4)) if v == 4 else [])        # a tea took a cup | a bucket filled it
+    if what == "heat": return ([v - 3] if v >= 3 else []) + ([v + 1] if v < 9 else [])               # a coal | a tea used some
+    if what == "flames": return ([v - 1] if v >= 1 else []) + ([v + 1] if v < 3 else [])
+    if what == "bars": return ([v + 1] if v < 10 else []) + ([v - 2] if v >= 2 else []) + ([9] if v == 10 else [])   # a drink | redstone (+2, never above 10)
+    if what == "on": return [1 - v]
+RANGE = {"water": range(5), "heat": range(10), "flames": range(4), "bars": range(11), "on": range(2)}
+def _moves(*parts):
+    return dict((w, {"kind": MOVE_KIND[w], "pairs": sorted("%d>%d" % (old, v) for v in RANGE[w] for old in moves_into(w, v))}) for w in parts)
+# the table the script gets (scripts/cp_ui.js, "live"), written down again by hand
+LIVE = {"cp:teapot": {"water": 4, "heat": 9, "secs": [9, 6, 3], "steps": 32, "digits": 2, "moves": _moves("water", "heat", "flames")},
+        "cp:coffee": {"bars": 10, "start": 5, "moves": _moves("bars")},
+        "cp:microwave": {"secs": [15], "steps": 15, "digits": 1, "moves": _moves("on")},
+        "cp:water_filter": {"secs": [3], "steps": 32, "digits": 2, "moves": {}}}
+LAG = 0.16                                             # how far behind the machine the clock may be: the 0.1 s a digit takes to appear
+# WHAT EVERY FLAG MUST DRAW, written down by hand: flag (its letters and digits, without the paragraph signs)
+# -> [(picture, how)].   how:  still = simply there      ghost = the veil over the dish, 60 % there
+#   lift = that veil, lifting when the run ends          bar = uncovered from the left as the run goes on
+#   late = not there at first, appears later             glide = cut away within MOVE_SECS (a level moving)
+#   fade = fades away within MOVE_SECS                   clock = the digits of a running clock (check 6 reads them)
+def want_pieces(mid, f):
+    m = lambda pat: re.fullmatch(pat, f) is not None
+    n = lambda ch: int(ch, 16)
+    if mid == "cp:teapot":
+        if m("g[0-3]"): return [("teapot_w" + f[1], "still")]
+        if m("h[1-9]"): return [("teapot_h" + f[1], "still")]
+        if m("s[0-2]"): return [("teapot_f" + f[1], "still")]
+        if f == "j0": return [("teapot_veil", "ghost")]
+        if f == "j2": return [("teapot_bfull", "still")]
+        if m("q[123][01][0-9a-f]"): return [("teapot_fill", "bar"), ("teapot_veil", "lift")]
+        if m("t1[0-4][0-4]"): return [("teapot_wm%s_%s" % (f[2], f[3]), "glide")]
+        if m("t2[0-9][0-9]"): return [("teapot_hm%s_%s" % (f[2], f[3]), "glide")]
+        if m("t3[0-3][0-3]"): return [("teapot_f" + f[2], "fade")]
+    if mid == "cp:coffee":
+        if m("m[0-9a]") and f != "m5": return [("coffee_p%d" % n(f[1]), "still")]
+        if m("t4[0-9a][0-9a]"): return [("coffee_p%d" % n(f[2]), "fade")]
+    if mid == "cp:microwave":
+        if f == "n0": return [("microwave_dark", "still"), ("microwave_off", "still")]
+        if f == "j0": return [("microwave_veil", "ghost")]
+        if f == "j2": return [("microwave_d3_0", "still"), ("microwave_d4_0", "still")]
+        if m("q[0-9a-e]"): return [("microwave_veil", "lift"), ("clock", "clock")]
+        slide = ["microwave_sw%d" % i for i in range(6)] + ["microwave_off"]         # the knob from "on" (his picture) to "off"
+        if f == "t510": return [(slide[0], "still")] + [(p, "late") for p in slide[1:]]
+        if f == "t501": return [(slide[-1], "still")] + [(p, "late") for p in slide[-2::-1]]
+    if mid == "cp:water_filter":
+        if f == "j0": return [("water_filter_b0", "still"), ("water_filter_notext", "still")]
+        if f == "j2": return [("water_filter_bfull", "still"), ("water_filter_notext", "still")]
+        if f == "j1": return [("water_filter_b0", "still")]
+        if m("q[01][0-9a-f]"): return [("water_filter_fill", "bar"), ("water_filter_notext", "late")]
+    return None
+# How many pixels of his picture a state picture changes (counted on the pictures as shipped; 10 % room).
+CHANGED = [("cp:teapot", "teapot_w3", 1799), ("cp:teapot", "teapot_w2", 3039), ("cp:teapot", "teapot_w1", 4279), ("cp:teapot", "teapot_w0", 5559),
+           ("cp:teapot", "teapot_f2", 1239), ("cp:teapot", "teapot_f1", 2260), ("cp:teapot", "teapot_f0", 3386),
+           ("cp:coffee", "coffee_p6", 1293), ("cp:coffee", "coffee_p10", 5963), ("cp:coffee", "coffee_p4", 1288), ("cp:coffee", "coffee_p0", 6450)] + \
+          [("cp:teapot", "teapot_h%d" % h, 112 + 105 * (h - 1)) for h in range(1, 10)]
+KNOB = (1694, 864, 1763, 950)                         # his switch's knob in the Microwave picture (x0, y0, x1, y1)
+SWITCH_BOX = (1680, 850, 1859, 955)                   # the whole switch (knob, track and frame)
+# the form buttons that may show a picture (an item) on the painted screen
+PICTURED = {"cp:fridge": set(range(3, 30)), "cp:teapot": {4, 5, 6, 7, 8}, "cp:coffee": set(), "cp:microwave": {4}, "cp:water_filter": set()}
+RESULT_AT = {"cp:teapot": (594, 139), "cp:microwave": (1146, 706)}       # a pixel inside the result slot of the picture
+# Mojang's own pictures the file may use (both looked up once in Mojang's bedrock-samples: they exist as .png).
+# Any other picture must be in this pack - so a misspelt name fails here, with or without internet.
+MOJANG_PICTURES = {"textures/ui/white_background", "textures/ui/focus_border_white"}
+# WHAT IS PAINTED WHERE, measured by eye on Cam's pictures (pixels of the picture as shipped): a tap there must
+# press this form button. (A spot wired to the wrong number would pass every other check.)
+PROBES = {
+    "cp:teapot": [((50, 139), 9, "the water tank"), ((116, 139), 9, "the water bucket slot"), ((113, 259), 10, "the flames"),
+                  ((184, 258), 10, "the slot beside the flames"), ((268, 260), 10, "LOW MED HI"), ((385, 139), 3, "the arrow"),
+                  ((493, 139), 1, "the EMPTY MUG slot"), ((594, 139), 4, "the TEA OUTPUT slot"), ((202, 99), 5, "BASE"),
+                  ((277, 99), 6, "FLAVOR"), ((202, 175), 7, "SWEET"), ((277, 175), 8, "ADD-IN")],
+    "cp:microwave": [((1694, 633), 3, "START"), ((1694, 774), 5, "STOP"), ((1694, 901), 6, "the redstone button and the switch"),
+                     ((1146, 706), 4, "the glowing result slot"), ((431, 705), 1, "the dish slot"), ((1696, 435), 1, "30s / 1m / DEFROST"),
+                     ((779, 706), 3, "the arrow")],
+    "cp:coffee": [((829, 314), 4, "the POWER meter"), ((432, 325), 3, "the machine"), ((161, 339), 1, "the INGREDIENTS list"),
+                  ((662, 313), 3, "the OUTPUT slot")],
+    "cp:fridge": [((54, 88), 3, "the first shelf"), ((534, 88), 11, "the last shelf of row 1"), ((54, 148), 12, "the first shelf of row 2"),
+                  ((534, 208), 29, "the last shelf")],
+    "cp:water_filter": [((218, 403), 3, "the water bucket slot"), ((731, 416), 3, "the filter"), ((1246, 403), 3, "the filtered water slot"),
+                        ((536, 779), 3, "the Filtering... bar")],
+}
+STRIP = {"cp:fridge": [0, 1, 2, "X"], "cp:teapot": [0, 1, 2, 3, "X"], "cp:coffee": [0, 1, 2, 3, "X"], "cp:microwave": [0, 1, 2, 3, "X"],
+         "cp:water_filter": [1, 3, "X"]}                           # the strip's buttons from left to right
+# titles that are NOT painted screens: Minecraft's own form must stay for them
+OTHER_TITLES = [S + "eCooking Plus", "Blender", "Recipe Book", "Oven", "COFFEE  MACHINE", "Teapot", "Fridge", "", "Shop",
+                S + "c" + S + "p" + S + "u" + S + "i", S + "c" + S + "p" + S + "u" + S + "i" + S + "6" + S + "r" + S + "rX",
+                S + "c" + S + "p" + S + "u" + S + "i" + S + "1" + "Fridge", S + "c" + S + "p" + S + "u" + S + "i" + S + "1" + S + "0" + S + "r"]
+
+def jsonc(text):
+    """Mojang's UI files have // and /* */ comments and trailing commas."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\": out.append(text[i + 1]); i += 2; continue
+            if ch == '"': in_str = False
+            i += 1; continue
+        if ch == '"': in_str = True; out.append(ch); i += 1; continue
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n": i += 1
+            continue
+        if text.startswith("/*", i):
+            i = text.index("*/", i) + 2; continue
+        out.append(ch); i += 1
+    return json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
+
+def fetch(folder):
+    os.makedirs(folder, exist_ok=True)
+    def get(rel):
+        req = urllib.request.Request(RAW + rel, headers={"User-Agent": "Mozilla/5.0"})
+        return urllib.request.urlopen(req, timeout=60).read()
+    defs = get("ui/_ui_defs.json"); open(os.path.join(folder, "_ui_defs.json"), "wb").write(defs)
+    for rel in jsonc(defs.decode("utf-8-sig"))["ui_defs"]:
+        dst = os.path.join(folder, os.path.basename(rel))
+        if not os.path.exists(dst): open(dst, "wb").write(get(rel))
+    print("fetched", len(os.listdir(folder)), "files into", folder)
+
+def load_vanilla(folder):
+    ns, raw, docs = {}, [], {}
+    for fn in sorted(os.listdir(folder)):
+        if not fn.endswith(".json") or fn.startswith("_"): continue
+        text = open(os.path.join(folder, fn), encoding="utf-8-sig").read(); raw.append(text)
+        try: d = jsonc(text)
+        except Exception: continue
+        if isinstance(d, dict) and "namespace" in d:
+            docs[d["namespace"]] = d
+            ns.setdefault(d["namespace"], {}).update({k.split("@")[0]: (k, v) for k, v in d.items() if k != "namespace"})
+    return ns, "\n".join(raw), docs
+
+# ---------- the little language of "source_property_name" ----------
+TOKEN = re.compile(r"\s*(\(|\)|'[^']*'|#[a-z_]+|not\b|and\b|or\b|=|-)")
+def parse(text):
+    toks, i = [], 0
+    while i < len(text):
+        m = TOKEN.match(text, i)
+        if not m:
+            if text[i:].strip() == "": break
+            raise ValueError("cannot read %r at %d" % (text, i))
+        toks.append(m.group(1)); i = m.end()
+    pos = [0]
+    def peek(): return toks[pos[0]] if pos[0] < len(toks) else None
+    def take(): pos[0] += 1; return toks[pos[0] - 1]
+    def atom():
+        t = take()
+        if t == "(":
+            e = either()
+            if take() != ")": raise ValueError("missing ) in %r" % text)
+            return e
+        if t == "not": return ("not", atom())
+        if t.startswith("'"): return ("str", t[1:-1])
+        if t.startswith("#"): return ("var", t)
+        raise ValueError("unexpected %r in %r" % (t, text))
+    def minus():
+        e = atom()
+        while peek() == "-": take(); e = ("-", e, atom())
+        return e
+    def equal():
+        e = minus()
+        if peek() == "=": take(); e = ("=", e, minus())
+        return e
+    def both():
+        e = equal()
+        while peek() == "and": take(); e = ("and", e, equal())
+        return e
+    def either():
+        e = both()
+        while peek() == "or": take(); e = ("or", e, both())
+        return e
+    e = either()
+    if pos[0] != len(toks): raise ValueError("left over in %r" % text)
+    return e
+def value(e, env):
+    k = e[0]
+    if k == "str": return e[1]
+    if k == "var": return env[e[1]]
+    if k == "not": return not value(e[1], env)
+    if k == "-": return value(e[1], env).replace(value(e[2], env), "")
+    if k == "=": return value(e[1], env) == value(e[2], env)
+    if k == "and": return value(e[1], env) and value(e[2], env)
+    if k == "or": return value(e[1], env) or value(e[2], env)
+def names(e): return {e[1]} if e[0] == "var" else set().union(*[names(x) for x in e[1:] if isinstance(x, tuple)]) if e[0] != "str" else set()
+
+# ---------- walking a UI document ----------
+def controls_of(el):
+    for c in el.get("controls", []) if isinstance(el, dict) else []:
+        for k, v in c.items(): yield k, v
+
+def walk(name, el, parent=None, path=""):
+    """yield (path, key, element, parent element) for an element and everything nested in it"""
+    yield path + "/" + name.split("@")[0], name, el, parent
+    for k, v in controls_of(el):
+        yield from walk(k, v, el, path + "/" + name.split("@")[0])
+
+# ---------- a small layout engine for the subset this file uses ----------
+ANCH = {"top_left": (0, 0), "top_middle": (.5, 0), "top_right": (1, 0), "left_middle": (0, .5), "center": (.5, .5),
+        "right_middle": (1, .5), "bottom_left": (0, 1), "bottom_middle": (.5, 1), "bottom_right": (1, 1)}
+
+def term(expr, parent, own_other, axis):
+    """one size / offset entry -> pixels. parent = parent's size on this axis, own_other = own size on the other axis"""
+    if isinstance(expr, (int, float)): return float(expr)
+    total, sign = 0.0, 1
+    for tok in expr.replace("-", " - ").replace("+", " + ").split():
+        if tok in "+-": sign = 1 if tok == "+" else -1; continue
+        m = re.fullmatch(r"([0-9.]+)(px|%x|%y|%)?", tok)
+        if not m: raise ValueError("size term I do not know: %r in %r" % (tok, expr))
+        v, unit = float(m.group(1)), m.group(2)
+        if unit in (None, "px"): px = v
+        elif unit == "%": px = v / 100 * parent
+        else:
+            if own_other is None: raise ValueError("%r needs the other side first" % expr)
+            px = v / 100 * own_other
+        total += sign * px
+    return total
+
+def box_size(el, pw, ph):
+    size = el.get("size", ["100%", "100%"])
+    dep_w = isinstance(size[0], str) and "%y" in size[0]
+    dep_h = isinstance(size[1], str) and "%x" in size[1]
+    lim = lambda key, w, h: (term(el[key][0], pw, h, 0), term(el[key][1], ph, w, 1)) if key in el else None
+    def clamp(w, h):
+        mx, mn = lim("max_size", w, h), lim("min_size", w, h)
+        if mx: w, h = min(w, mx[0]), min(h, mx[1])
+        if mn: w, h = max(w, mn[0]), max(h, mn[1])
+        return w, h
+    if dep_w:
+        h = term(size[1], ph, None, 1); w = term(size[0], pw, h, 0)
+    elif dep_h:
+        w = term(size[0], pw, None, 0); w, _ = clamp(w, 1e9); h = term(size[1], ph, w, 1)
+    else:
+        w, h = term(size[0], pw, None, 0), term(size[1], ph, None, 1)
+    return clamp(w, h)
+
+class Layout:
+    def __init__(self, doc): self.doc = {k.split("@")[0]: (k, v) for k, v in doc.items() if k != "namespace"}; self.out = []; self.ns = doc["namespace"]
+    def resolve(self, key, el):
+        """merge an own-namespace base ("x@server_form.y") into the instance; report the outermost foreign base"""
+        base, cur = (key.split("@") + [None])[1], dict(el)
+        while base and base.startswith(self.ns + ".") and base.split(".", 1)[1] in self.doc:
+            bk, bv = self.doc[base.split(".", 1)[1]]
+            merged = dict(bv); merged.update(cur); cur = merged; base = (bk.split("@") + [None])[1]
+        return cur, base
+    def place(self, key, el, px, py, pw, ph, ctx, stack=None):
+        el, base = self.resolve(key, el)
+        ctx = dict(ctx)
+        if "collection_name" in el: ctx["holder"] = el.get("type"); ctx["collection"] = el["collection_name"]
+        if "collection_index" in el: ctx["index"] = el["collection_index"]; ctx["index_in"] = ctx.get("holder"); ctx["index_of"] = ctx.get("collection")
+        when = [b["source_property_name"] for b in el.get("bindings", []) if b.get("target_property_name") == "#visible"]
+        ctx["when"] = ctx.get("when", ()) + tuple(when)
+        ctx["layer"] = ctx.get("layer", 0) + (el.get("layer") or 0)
+        w, h = box_size(el, pw, ph)
+        if stack is not None: x, y = stack                      # a stack_panel puts its children one after another
+        else:
+            af, at = ANCH[el.get("anchor_from", "center")], ANCH[el.get("anchor_to", "center")]
+            off = el.get("offset", [0, 0])
+            x = px + af[0] * pw - at[0] * w + term(off[0], pw, None, 0)
+            y = py + af[1] * ph - at[1] * h + term(off[1], ph, None, 1)
+        self.out.append(dict(path=ctx["path"] + "/" + key.split("@")[0], key=key, el=el, base=base, x=x, y=y, w=w, h=h, index=ctx.get("index"),
+                             index_in=ctx.get("index_in"), index_of=ctx.get("index_of"), when=ctx["when"], layer=ctx["layer"], order=len(self.out)))
+        ctx["path"] += "/" + key.split("@")[0]
+        cx, cy = x, y
+        for k, v in controls_of(el):
+            if el.get("type") == "stack_panel":
+                self.place(k, v, x, y, w, h, ctx, stack=(cx, cy))
+                last = self.out_last_direct(ctx["path"], k)
+                if el.get("orientation") == "horizontal": cx += last["w"]
+                else: cy += last["h"]
+            else: self.place(k, v, x, y, w, h, ctx)
+    def out_last_direct(self, path, k):
+        want = path + "/" + k.split("@")[0]
+        return [b for b in self.out if b["path"] == want][-1]
+
+# ---------- animations: the value of an "alpha" / a "clip_ratio" at a moment ----------
+def ease(kind, x):
+    if kind in (None, "linear"): return x
+    if kind == "out_cubic": return 1 - (1 - x) ** 3
+    raise ValueError("easing the checker does not know: %r" % kind)
+
+def alpha_at(doc_by_name, ref, t):
+    """ref = 1.0 or "@server_form.name"; t = seconds since the screen's pieces were made"""
+    if not isinstance(ref, str): return float(ref if ref is not None else 1.0)
+    name, val, guard = ref.lstrip("@").split(".", 1)[1], None, 0
+    while name is not None:
+        guard += 1
+        if guard > 20: raise ValueError("animation chain without an end: " + ref)
+        a = doc_by_name[name][1]; d = float(a.get("duration", 0))
+        if a["anim_type"] == "alpha":
+            if t < d or (d == 0 and "next" not in a): return a["from"] + (a["to"] - a["from"]) * (ease(a.get("easing"), min(t, d) / d) if d else 1)
+            val = a["to"]
+        elif a["anim_type"] == "wait":
+            if t < d: return val
+        else: raise ValueError("animation type the checker does not know in an alpha: " + a["anim_type"])
+        if t < d: return val
+        t -= d
+        nxt = a.get("next"); name = nxt.lstrip("@").split(".", 1)[1] if nxt else None
+    return val
+
+def clip_at(doc_by_name, ref, t):
+    """the part of a picture that is cut away (0 = nothing, 1 = all of it) at t; ref = a number or "@server_form.name" """
+    if not isinstance(ref, str): return float(ref or 0.0)
+    a = doc_by_name[ref.lstrip("@").split(".", 1)[1]][1]
+    if a.get("anim_type") != "clip" or "next" in a: raise ValueError("not a plain clip animation: " + ref)
+    d = float(a["duration"])
+    if d <= 0: raise ValueError("a clip animation without a length: " + ref)
+    return a["from"] + (a["to"] - a["from"]) * ease(a.get("easing"), min(max(t, 0.0), d) / d)
+
+def title_of(scr, flags): return scr["mark"] + "".join(S + f[0] + "".join(S + HEX[v] for v in f[1:]) for f in flags) + scr["name"]
+
+def base_holds(mid):
+    """everything a machine can hold when a title is made (a little more than the script can reach is fine)"""
+    if mid == "cp:fridge": yield {}
+    elif mid == "cp:teapot":
+        for w in range(5):
+            for h in range(10):
+                idle = -(-3 * h // 9)                                # the fire now: 0 out, 1 LOW (heat 1-3), 2 MED, 3 HI
+                for run in (0, 2): yield dict(water=w, heat=h, flames=idle, run=run)
+                for tier in (1, 2, 3):                               # running: the flames are the fire it brews on
+                    for k in range(TEA_STEPS): yield dict(water=w, heat=h, flames=tier, run=1, tier=tier, step=k)
+    elif mid == "cp:coffee":
+        for p in range(11): yield dict(bars=p)
+    elif mid == "cp:microwave":
+        for on in (1, 0):                                        # switched off: empty, a finished dish still inside - or (should
+            for run in (0, 2): yield dict(on=on, run=run)        # the two ever meet) a run going on
+            for k in range(MW_SECS): yield dict(on=on, run=1, step=k)
+    elif mid == "cp:water_filter":
+        for run in (0, 2): yield dict(run=run)
+        for k in range(WF_STEPS): yield dict(run=1, step=k)
+
+def flags_for(mid, hold, F):
+    """the title flags for what a machine holds (the script's order: gauges, run, step, moves)"""
+    out = [(F[w], hold[w]) for w in ("water", "heat", "flames", "bars", "on") if w in hold]
+    if "run" in hold:
+        out.append((F["run"], hold["run"]))
+        if hold["run"] == 1:
+            digits = [hold["step"]] if mid == "cp:microwave" else [hold["step"] // 16, hold["step"] % 16]
+            out.append(tuple([F["step"]] + ([hold["tier"]] if mid == "cp:teapot" else []) + digits))
+    for w in ("water", "heat", "flames", "bars", "on"):
+        if w in hold.get("moves", {}): out.append((F["move"], MOVE_KIND[w], hold["moves"][w], hold[w]))
+    return out
+
+def machine_titles(mid, scr, F, moves="some"):
+    """every title the script can send for a machine: (title, what the machine holds).
+    moves: "none" = only the titles without a move; "some" = also every single move on every state, and every
+    set of moves at once on the states that do not run or have only just started (the rest would be the same
+    pieces again: a move's piece depends on nothing but its own flag)"""
+    for hold in base_holds(mid):
+        yield title_of(scr, flags_for(mid, hold, F)), hold
+        if moves == "none": continue
+        parts = [w for w in ("water", "heat", "flames", "bars", "on") if w in hold]
+        full = hold.get("run") != 1 or hold.get("step") == 0
+        for combo in itertools.product(*[[None] + moves_into(w, hold[w]) for w in parts]):
+            n = sum(1 for c in combo if c is not None)
+            if n == 0 or (n > 1 and not full): continue
+            h2 = dict(hold); h2["moves"] = dict((w, c) for w, c in zip(parts, combo) if c is not None)
+            yield title_of(scr, flags_for(mid, h2, F)), h2
+
+def expected_flags(mid, hold, F):
+    """the flags that must have a piece showing for what the machine holds (written down by hand, see PAINTED)"""
+    want = set()
+    for what in ("water", "heat", "flames", "bars", "on"):
+        if what in hold and hold[what] != PAINTED[what]: want.add(S + F[what] + S + HEX[hold[what]])
+    if "run" in hold:
+        if hold["run"] != 1 or mid == "cp:water_filter": want.add(S + F["run"] + S + HEX[hold["run"]])
+        if hold["run"] == 1:
+            digits = [hold["step"]] if mid == "cp:microwave" else [hold["step"] // 16, hold["step"] % 16]
+            want.add(S + F["step"] + "".join(S + HEX[v] for v in ([hold["tier"]] if mid == "cp:teapot" else []) + digits))
+    for what, old in hold.get("moves", {}).items():
+        want.add(S + F["move"] + S + HEX[MOVE_KIND[what]] + S + HEX[old] + S + HEX[hold[what]])
+    return want
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not args: print(__doc__); return 2
+    opt = lambda name: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+    png, states_dir, frames_dir, other = opt("--png"), opt("--states"), opt("--frames"), opt("--json")
+    vdir = [a for a in args if a not in (png, states_dir, frames_dir, other)][0]
+    if "--fetch" in sys.argv:
+        try: fetch(vdir)
+        except Exception as e: print("Could not download Mojang's menu files (no internet here?): %s" % e); return 2
+    if not os.path.isdir(vdir) or len([f for f in os.listdir(vdir) if f.endswith(".json")]) < 100:
+        print("%s does not hold Mojang's menu files (about 200 .json files). Run again with --fetch to download them." % vdir); return 2
+    z = zipfile.ZipFile(ADDON)
+    doc = json.loads(z.read("CookingPlus_RP/ui/server_form.json").decode("utf-8"))
+    if other: doc = json.loads(open(other, encoding="utf-8").read())      # check another copy of the file (used to test this checker)
+    zip_names = set(z.namelist())
+    script = z.read("CookingPlus_BP/scripts/cp_ui.js").decode("utf-8")
+    screens = json.loads(script[script.index("UI_SCREENS = ") + 13:].rstrip().rstrip(";"))
+    F = json.loads(re.search(r"UI_FLAG = (\{.*?\});", script).group(1))
+    vns, vraw, vdocs = load_vanilla(vdir)
+    by_name = {k.split("@")[0]: (k, v) for k, v in doc.items() if k != "namespace"}
+    bad, notes = [], []
+    def fail(msg):
+        bad.append(msg)
+        if len(bad) <= 60: print("  FAIL", msg)
+        elif len(bad) == 61: print("  ... (more problems, not printed)")
+    def part(title, fn):
+        n = len(bad)
+        try: more = fn()
+        except Exception as e: fail("%s: the check itself broke: %s | %s" % (title, e, traceback.format_exc().strip().splitlines()[-2].strip())); more = None
+        print("%-4s %s%s" % ("ok" if len(bad) == n else "BAD", title, (" - " + more) if more else ""))
+    print("Mojang's files: %d namespaces | ours: %d elements" % (len(vns), len(doc) - 1))
+    from PIL import Image, ImageChops, ImageStat
+    pictures = {}
+    def picture(tex):
+        if tex not in pictures: pictures[tex] = Image.open(io.BytesIO(z.read("CookingPlus_RP/" + tex + ".png"))).convert("RGBA")
+        return pictures[tex]
+
+    # ---- 1. words ----
+    def words():
+        known = set(re.findall(r'"([^"\n]+)"\s*:', vraw)); strings = set(re.findall(r'"([^"\n]*)"', vraw))
+        def scan(o, where, element_names=False):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if element_names: scan(v, where + "/" + k); continue
+                    if k.startswith("$"):
+                        if k.split("|")[0] not in vraw: fail("variable Mojang never uses: %s at %s" % (k, where))
+                    elif k not in known: fail("property Mojang never uses: %r at %s" % (k, where))
+                    if k == "controls":
+                        for c in v: scan(c, where, element_names=True)
+                    elif k in ("type", "anchor_from", "anchor_to", "orientation", "binding_type", "renderer", "binding_condition", "anim_type", "easing", "clip_direction") and isinstance(v, str):
+                        if v not in strings: fail("%s value Mojang never uses: %r at %s" % (k, v, where))
+                    else: scan(v, where + "/" + k)
+            elif isinstance(o, list):
+                for v in o: scan(v, where)
+            elif isinstance(o, str):
+                for name in re.findall(r"#[a-z_]+", o):
+                    if name not in vraw: fail("binding name Mojang never uses: %s at %s" % (name, where))
+                for name in re.findall(r"button\.[a-z_]+", o):
+                    if name not in vraw: fail("button id Mojang never uses: %s at %s" % (name, where))
+        scan({k: v for k, v in doc.items() if k != "namespace"}, "", element_names=True)
+    part("1. every word is one Mojang's own files use", words)
+
+    # ---- 2. references, pictures, and the parts taken over from Mojang's form file ----
+    own = set(by_name)
+    def exists(ref):
+        ref = ref.lstrip("@")
+        if "." not in ref: return False
+        ns, el = ref.split(".", 1)
+        return (ns == doc["namespace"] and el in own) or el in vns.get(ns, {})
+    def texture_ok(t):
+        """a picture of this pack, or one of the two Mojang pictures written down by hand (MOJANG_PICTURES)"""
+        return any((("CookingPlus_RP/" + t + ext) in zip_names) for ext in (".png", ".tga", ".jpg")) or t in MOJANG_PICTURES
+    def refs():
+        for top, tv in doc.items():
+            if top == "namespace": continue
+            if "anim_type" in tv:
+                if "next" in tv and not exists(tv["next"]): fail("animation %s goes on to something that does not exist: %s" % (top, tv["next"]))
+                if tv["anim_type"] not in ("alpha", "wait", "clip"): fail("animation %s is of a kind this pack does not use: %s" % (top, tv["anim_type"]))
+                if tv["anim_type"] != "wait" and not all(isinstance(tv.get(k), (int, float)) and 0 <= tv[k] <= 1 for k in ("from", "to")): fail("animation %s does not go from a number to a number (0..1)" % top)
+                if not isinstance(tv.get("duration"), (int, float)) or tv["duration"] < 0: fail("animation %s has no length" % top)
+                continue
+            for path, key, el, parent in walk(top, tv):
+                if "@" in key and not exists(key.split("@")[1]): fail("builds on something that does not exist: %s" % key)
+                for k, v in el.items():
+                    if isinstance(v, str) and v.startswith("@") and not exists(v): fail("%s of %s names something that does not exist: %s" % (k, path, v))
+                    if isinstance(v, str) and v.startswith("@") and exists(v):       # an animation must be of the kind its property needs
+                        kind = (by_name.get(v.lstrip("@").split(".", 1)[1]) or (None, {}))[1].get("anim_type")
+                        if k in ("alpha", "clip_ratio") and kind != {"alpha": "alpha", "clip_ratio": "clip"}[k]: fail("%s of %s is run by a %s animation (%s)" % (k, path, kind, v))
+                        if k not in ("alpha", "clip_ratio"): fail("%s of %s is an animation; only alpha and clip_ratio are, in this pack" % (k, path))
+                    if k.startswith("$") and isinstance(v, str) and re.fullmatch(r"[a-z_0-9]+\.[a-z_0-9]+", v) and not v.startswith(("button.", "textures")):
+                        if not exists(v): fail("%s names an element that does not exist: %s" % (k, v))
+                for v in (el.get("control_ids") or {}).values():
+                    if not exists(v): fail("factory makes something that does not exist: %s" % v)
+                if "texture" in el and not texture_ok(el["texture"]): fail("picture not found: %s (%s)" % (el["texture"], path))
+                # a rule ("view" binding) reads properties from the element it sits on: each name it uses must be bound
+                # right there (the game gives an unbound name the value "" - every state piece would stay hidden)
+                bound = set()
+                for b in el.get("bindings", []):
+                    if b.get("binding_type") != "view":
+                        bound.add(b.get("binding_name_override") or b.get("binding_name"))
+                for b in el.get("bindings", []):
+                    if "source_property_name" in b:
+                        try: used = names(parse(b["source_property_name"]))
+                        except Exception as e: fail("a rule the checker cannot read at %s: %s" % (path, e)); continue
+                        if "source_control_name" not in b and not used <= bound:
+                            fail("%s: its rule reads %s, which is not bound on that element" % (path, sorted(used - bound)))
+                for word in ("visible", "enabled"):
+                    if el.get(word) is False: fail("%s is written down as %s: false" % (path, word))
+        # the two things this file replaces in Mojang's server_form.json must still be what Mojang's file has
+        van = vdocs["server_form"]
+        v_fac = list(controls_of(van["main_screen_content"]))[0]; o_fac = list(controls_of(doc["main_screen_content"]))[0]
+        if v_fac[0] != o_fac[0] or v_fac[1].get("control_ids") != o_fac[1].get("control_ids") or v_fac[1].get("type") != o_fac[1].get("type"):
+            fail("main_screen_content no longer matches Mojang's (factory %s %s)" % (v_fac[0], v_fac[1].get("control_ids")))
+        v_key = [k for k in van if k.split("@")[0] == "long_form"][0]
+        inner = [v for k, v in controls_of(doc["long_form"]) if k == v_key]
+        if len(inner) != 1: fail("Minecraft's own form (%s) is not inside our long_form exactly once" % v_key)
+        else:
+            for k, v in van[v_key].items():
+                if inner[0].get(k) != v: fail("Minecraft's own form was changed: %s is %r, Mojang has %r" % (k, inner[0].get(k), v))
+            extra = set(inner[0]) - set(van[v_key]) - {"bindings"}
+            if extra: fail("Minecraft's own form got extra properties: %s" % sorted(extra))
+        if not any(k.split("@")[0] == "third_party_server_screen" for k in van): fail("Mojang's file has no third_party_server_screen any more")
+    part("2. everything it builds on exists; Minecraft's own form is still Mojang's", refs)
+
+    # ---- 3 + 4. buttons and layout ----
+    L = Layout(doc)
+    sizes = [(320, 200), (376, 250), (427, 240), (480, 270), (512, 384), (568, 320), (640, 360), (683, 384), (854, 480)]
+    root_el = L.resolve("cpui@server_form.cpui_root", {})[0]
+    panels = {}                                                  # machine id -> (key, element) of its screen panel
+    def which():
+        for key, scr in controls_of(root_el):
+            rules = [parse(b["source_property_name"]) for b in scr.get("bindings", []) if b.get("target_property_name") == "#visible"]
+            mine = [m for m, s in screens.items() if rules and all(value(r, {"#title_text": title_of(s, [])}) for r in rules)]
+            if len(mine) != 1: fail("screen %s is not shown for exactly one machine (%s)" % (key, mine)); continue
+            panels[mine[0]] = (key, scr)
+        for m, e in EXPECT.items():
+            if m not in screens: fail("the script has no painted screen for " + m); continue
+            s = screens[m]
+            if m not in panels: fail("no screen panel for " + m)
+            if s["mark"] != S + "c" + S + "p" + S + "u" + S + "i" + S + str(e["n"]) + S + "r": fail("%s: the title marker is %r" % (m, s["mark"]))
+            if s["name"].replace(S + "r", "") != e["name"] or e["name"] in s["name"]: fail("%s: the name part of the title is %r" % (m, s["name"]))
+            if s["x0"] + len(s["extras"]) != e["buttons"]: fail("%s: the script sends %d buttons, expected %d" % (m, s["x0"] + len(s["extras"]), e["buttons"]))
+        if set(screens) != set(EXPECT): fail("painted screens in the script: %s, expected %s" % (sorted(screens), sorted(EXPECT)))
+        for m, want in LIVE.items():                                 # what the script counts with = what this checker counts with
+            got = json.loads(json.dumps((screens.get(m) or {}).get("live")))
+            for mv in ((got or {}).get("moves") or {}).values():      # (the order of the pairs says nothing)
+                if isinstance(mv.get("pairs"), list): mv["pairs"] = sorted(mv["pairs"])
+            if got != want: fail("%s: the script's table of the live parts is %s, expected %s" % (m, got, want))
+        for m in set(screens) - set(LIVE):
+            if screens[m].get("live"): fail("%s: the script has live parts the checker does not know: %s" % (m, screens[m]["live"]))
+    part("3a. five screens, each shown for its own title marker", which)
+
+    def is_button(b): return (b["base"] or "") in ("common.button", "common_buttons.light_text_button")
+    drawn = [0]
+    def layout():
+        small = {}
+        for sw, sh in sizes:
+            L.out = []
+            msc = doc["main_screen_content"]; fac = list(controls_of(msc))[0][1]
+            w0, h0 = box_size(msc, sw, sh); w1, h1 = box_size(fac, w0, h0)
+            L.place("long_form", doc["long_form"], (sw - w1) / 2, (sh - h1) / 2, w1, h1, {"path": ""})
+            for mid, (scr_key, _) in panels.items():
+                e, s = EXPECT[mid], screens[mid]
+                boxes = [b for b in L.out if b["path"].startswith("/long_form/cpui/" + scr_key + "/")]
+                pic = [b for b in boxes if b["path"].endswith("/pic")][0]; art = [b for b in boxes if b["path"].endswith("/art")][0]
+                bar = [b for b in boxes if b["path"].endswith("/bar")][0]
+                buttons = [b for b in boxes if is_button(b)]
+                tex_size = picture("textures/ui/cpui/" + e["bg"]).size
+                taps = [b for b in buttons if b["el"].get("$pressed_button_name") == "button.form_button_click"]
+                exits = [b for b in buttons if b["el"].get("$pressed_button_name") == "button.menu_exit"]
+                for b in buttons:
+                    tag = "%s %dx%d %s" % (scr_key, sw, sh, b["path"].split(scr_key)[1])
+                    if b not in taps and b not in exits: fail("a button that neither presses a form button nor closes: " + tag)
+                    if b["w"] < 6 or b["h"] < 6: fail("tap spot smaller than 6 pixels (%.1f x %.1f): %s" % (b["w"], b["h"], tag))
+                    elif min(b["w"], b["h"]) < 10: small[tag.split(" ", 2)[0] + " " + tag.split(" ", 2)[2]] = min(small.get(tag.split(" ", 2)[0] + " " + tag.split(" ", 2)[2], 99), min(b["w"], b["h"]))
+                    if b["x"] < -0.5 or b["y"] < -0.5 or b["x"] + b["w"] > sw + 0.5 or b["y"] + b["h"] > sh + 0.5:
+                        fail("off the screen: %s at %.1f,%.1f %.1fx%.1f" % (tag, b["x"], b["y"], b["w"], b["h"]))
+                    if any(names(parse(w)) == {"#title_text"} for w in b["when"][2:]): fail("a tap spot that comes and goes with the machine's state: " + tag)
+                    if (sw, sh) != sizes[0]: continue                # the rest does not depend on the screen size
+                    for ctl in ("default_control", "hover_control", "pressed_control"):
+                        if b["base"] == "common.button" and b["el"].get(ctl) not in [k.split("@")[0] for k, _ in controls_of(b["el"])]: fail("button without its %s: %s" % (ctl, tag))
+                for b in taps:
+                    tag = "%s %s" % (scr_key, b["path"].split(scr_key)[1])
+                    if (sw, sh) != sizes[0]: continue
+                    if b["index"] is None: fail("a form-button spot without a button number: " + tag); continue
+                    if b["index_in"] not in ("stack_panel", "collection_panel", "grid") or b["index_of"] != "form_buttons":
+                        fail("button number set outside a panel that holds the form's buttons (%s / %s): %s" % (b["index_in"], b["index_of"], tag))
+                    if not (0 <= b["index"] < e["buttons"]): fail("button number %s is not one the script sends (0..%d): %s" % (b["index"], e["buttons"] - 1, tag))
+                    if {"binding_type": "collection_details", "binding_collection_name": "form_buttons", "binding_condition": "always"} not in b["el"].get("bindings", []):
+                        fail("a form-button spot without the collection_details binding (its press would not say which button): " + tag)
+                for i, a in enumerate(buttons):
+                    for b in buttons[i + 1:]:
+                        if min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) > 0.5 and min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) > 0.5:
+                            fail("two tap spots overlap on %s at %dx%d: %s and %s" % (scr_key, sw, sh, a["path"].split(scr_key)[1], b["path"].split(scr_key)[1]))
+                on_pic = {b["index"] for b in taps if b["path"].startswith(pic["path"] + "/")}
+                on_bar = {b["index"] for b in taps if b["path"].startswith(bar["path"] + "/")}
+                if (sw, sh) == sizes[0]:
+                    if on_pic != e["pic"]: fail("%s: the picture has tap spots for buttons %s, expected %s" % (scr_key, sorted(on_pic), sorted(e["pic"])))
+                    if on_bar != e["strip"]: fail("%s: the strip has buttons %s, expected %s" % (scr_key, sorted(on_bar), sorted(e["strip"])))
+                    if not [b for b in exits if b["path"].startswith(bar["path"] + "/")]: fail("%s: no X in the strip" % scr_key)
+                    in_bar = sorted([b for b in buttons if b["path"].startswith(bar["path"] + "/")], key=lambda b: b["x"])
+                    order = [b["index"] if b in taps else "X" for b in in_bar]
+                    if order != STRIP[mid]: fail("%s: the strip reads %s from left to right, expected %s" % (scr_key, order, STRIP[mid]))
+                    for (qx, qy), want, what in PROBES[mid]:           # the painted thing at this pixel -> this form button
+                        ux, uy = pic["x"] + qx * pic["w"] / float(tex_size[0]), pic["y"] + qy * pic["h"] / float(tex_size[1])
+                        hit = [b for b in taps + exits if b["path"].startswith(pic["path"] + "/") and b["x"] <= ux < b["x"] + b["w"] and b["y"] <= uy < b["y"] + b["h"]]
+                        got = [b["index"] if b in taps else "X" for b in hit]
+                        if got != [want]: fail("%s: a tap on %s (pixel %d,%d) presses %s, expected button %d" % (scr_key, what, qx, qy, got or "nothing", want))
+                    if art["el"]["texture"] != "textures/ui/cpui/" + e["bg"]: fail("%s shows the picture %s, expected %s" % (scr_key, art["el"]["texture"], e["bg"]))
+                    # icons: an image bound to a form button's picture must sit in a holder with a button number
+                    icons = [b for b in boxes if any(x.get("binding_name") == "#form_button_texture" for x in b["el"].get("bindings", []))]
+                    for b in icons:
+                        if b["index"] is None or b["index_of"] != "form_buttons" or not (0 <= b["index"] < e["buttons"]): fail("%s: a button picture without a valid button number: %s" % (scr_key, b["path"]))
+                    if len({(b["index"]) for b in icons}) != e["pictures"]: fail("%s: %d buttons can show a picture, expected %d" % (scr_key, len({b["index"] for b in icons}), e["pictures"]))
+                    if {b["index"] for b in icons} != PICTURED[mid]: fail("%s: the buttons that can show a picture are %s, expected %s" % (scr_key, sorted(b["index"] for b in icons), sorted(PICTURED[mid])))
+                    if len(icons) != len(PICTURED[mid]): fail("%s: %d pictures for %d buttons (two pictures of one button would lie over each other)" % (scr_key, len(icons), len(PICTURED[mid])))
+                    for b in icons:
+                        if b["el"].get("alpha") is not None or "clip_ratio" in b["el"]: fail("%s: a button's picture that is see-through or cut by itself: %s" % (scr_key, b["path"]))
+                tex = picture(art["el"]["texture"])
+                if abs(pic["w"] / pic["h"] - tex.size[0] / tex.size[1]) > 0.01: fail("%s: picture would be stretched at %dx%d" % (scr_key, sw, sh))
+                for b in boxes:
+                    if b["path"].startswith(pic["path"] + "/") and (b["x"] < pic["x"] - 0.5 or b["y"] < pic["y"] - 0.5 or b["x"] + b["w"] > pic["x"] + pic["w"] + 0.5 or b["y"] + b["h"] > pic["y"] + pic["h"] + 0.5):
+                        if b["el"].get("type") != "custom": fail("%s: %s sticks out of the picture at %dx%d" % (scr_key, b["path"].split(scr_key)[1], sw, sh))
+                kids = [b for b in boxes if b["path"].startswith(bar["path"] + "/") and b["path"].count("/") == bar["path"].count("/") + 1]
+                if abs(sum(k["w"] for k in kids) - bar["w"]) > 0.5: fail("%s: the strip's buttons add up to %.1f, the strip is %.1f" % (scr_key, sum(k["w"] for k in kids), bar["w"]))
+                if bar["x"] < -0.5 or bar["x"] + bar["w"] > sw + 0.5 or bar["y"] + bar["h"] > sh + 0.5: fail("%s: the strip leaves the screen at %dx%d" % (scr_key, sw, sh))
+                if pic["y"] + pic["h"] > bar["y"] + 0.5: fail("%s: picture and strip overlap at %dx%d" % (scr_key, sw, sh))
+                info = [k for k in kids if k["index"] == 1]
+                if (sw, sh) == sizes[0] and (len(info) != 1 or abs(info[0]["w"] - 8 - s["infoW"]) > 0.5): fail("%s: the info button is %s wide, the script fits its text into %s" % (scr_key, [k["w"] for k in info], s["infoW"]))
+                if png: draw(png, scr_key, sw, sh, tex, pic, taps + exits, kids, s); drawn[0] += 1
+        for tag, v in sorted(small.items()): notes.append("small tap spot (%.1f points on the smallest screen side): %s" % (v, tag))
+        return "%d screens x %d screen sizes%s" % (len(panels), len(sizes), (", drew %d pictures into %s" % (drawn[0], png)) if png else "")
+    part("3b/4. tap spots are real form buttons with the right numbers; nothing leaves the screen or overlaps", layout)
+
+    # ---- 5. the live parts: which pieces show for which title ----
+    native = {}                                                  # machine -> boxes of its picture laid out 1:1 on Cam's picture
+    def flag_of(rule):
+        m = re.fullmatch(r"\(not \(\(#title_text - '([^']+)'\) = #title_text\)\)", rule)
+        return m.group(1) if m else None
+    def lay_native(mid):
+        if mid not in native:
+            scr_key, scr = panels[mid]
+            tex = picture("textures/ui/cpui/" + EXPECT[mid]["bg"]); W, H = tex.size
+            pic_el = dict(dict(controls_of(dict(controls_of(dict(controls_of(scr))["pic_area"]))["pic_fit"]))["pic"])
+            L.out = []
+            for k, v in controls_of(pic_el): L.place(k, v, 0, 0, W, H, {"path": "/pic"})
+            boxes = list(L.out)
+            for b in boxes:                                      # the title rules a box hangs on (its own and those of the panels around it)
+                b["rules"] = [w for w in b["when"] if names(parse(w)) == {"#title_text"}]
+                b["flags"] = [flag_of(w) for w in b["rules"]]
+            native[mid] = (tex, boxes)
+        return native[mid]
+    # A rule of the one shape this file uses, (not ((#title_text - 'FLAG') = #title_text)), is true exactly when the
+    # title holds FLAG. visible() uses that; visible_slow() works the rule out word for word (check 5 compares the two).
+    def visible(b, title): return all(f is not None and f in title for f in b["flags"])
+    def visible_slow(b, title): return all(value(parse(w), {"#title_text": title}) for w in b["rules"])
+    def state_flag(b):
+        """the flag of a state piece: a direct child of the picture that comes and goes with the title"""
+        return b["flags"][0] if b["path"].count("/") == 2 and len(b["flags"]) == 1 else None
+    def pieces_of(boxes, b):
+        """the pictures a state draws: itself if it is a picture, else the pictures in its panel"""
+        return [b] if "texture" in b["el"] else [x for x in boxes if x["path"].startswith(b["path"] + "/") and "texture" in x["el"]]
+    def states_of(mid):
+        tex, boxes = lay_native(mid); out = {}
+        for b in boxes:
+            if state_flag(b): out.setdefault(state_flag(b), []).extend(pieces_of(boxes, b))
+        return out
+    def anim_of(ref): return by_name[ref.lstrip("@").split(".", 1)[1]][1]
+    def how(b):
+        """how a piece is there (see want_pieces), read from the file"""
+        e = b["el"]; al = e.get("alpha")
+        if "clip_ratio" in e or "clip_direction" in e:
+            if not isinstance(e.get("clip_ratio"), str) or e.get("clip_direction") not in ("left", "right", "up", "down") or al is not None: return "?"
+            a = anim_of(e["clip_ratio"])
+            return "bar" if (a["from"] > 0 and a["to"] == 0) else "glide" if (a["from"] == 0 and a["to"] == 1) else "?"
+        if al is None: return "still"
+        if not isinstance(al, str): return "ghost" if abs(al - (1 - GHOST)) < 1e-9 else "?"
+        ends = (round(alpha_at(by_name, al, 0.0), 6), round(alpha_at(by_name, al, 1e6), 6))
+        return {(0.0, 1.0): "late", (round(1 - GHOST, 6), 0.0): "lift", (1.0, 0.0): "fade"}.get(ends, "?")
+    def name_of(b): return b["el"]["texture"].rsplit("/", 1)[1]
+    def frame(mid, title, t, dish=None):
+        """the machine's picture as the file draws it for a title, t seconds after the pieces were made (1:1 on Cam's
+        picture). dish: a picture to put into the result slot (the form button's item - the checker has none of its own)."""
+        tex, boxes = lay_native(mid)
+        im = tex.copy()
+        todo = [b for b in boxes if b["el"].get("texture", "").startswith("textures/ui/cpui/") and not b["el"]["texture"].endswith("_bg") and visible(b, title)]
+        if dish is not None:
+            todo += [dict(b, dish=True) for b in boxes if b["index"] == 4 and any(x.get("binding_name") == "#form_button_texture" for x in b["el"].get("bindings", []))]
+        for b in sorted(todo, key=lambda b: (b["layer"], b["order"])):
+            x, y = int(round(b["x"])), int(round(b["y"]))
+            if b.get("dish"):
+                im.alpha_composite(dish.resize((int(round(b["w"])), int(round(b["h"]))), Image.NEAREST), (x, y)); continue
+            a = alpha_at(by_name, b["el"].get("alpha"), t)
+            if a <= 0: continue
+            p = picture(b["el"]["texture"])
+            if "clip_direction" in b["el"]:                      # clip_ratio = the part that is cut away; clip_direction = the side that stays
+                r = clip_at(by_name, b["el"].get("clip_ratio", 0.0), t); w, h = p.size; d = b["el"]["clip_direction"]
+                if r >= 1: continue
+                box = {"left": (0, 0, w * (1 - r), h), "right": (w * r, 0, w, h), "up": (0, 0, w, h * (1 - r)), "down": (0, h * r, w, h)}[d]
+                box = tuple(int(round(v)) for v in box)
+                if box[2] <= box[0] or box[3] <= box[1]: continue
+                p = p.crop(box); x += box[0]; y += box[1]
+            if a < 1: p = p.copy(); p.putalpha(int(round(255 * a)))
+            im.alpha_composite(p, (x, y))
+        return im
+    def apart(a, b, box=None):
+        """how different two pictures are: the sum of all colour differences (0 = the same picture)"""
+        d = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+        if box: d = d.crop(box)
+        return sum(ImageStat.Stat(d).sum)
+    T = lambda mid, hold: title_of(screens[mid], flags_for(mid, hold, F))
+
+    def live():
+        holder = dict(controls_of(doc["long_form"]))
+        van = [v for k, v in holder.items() if k.split("@")[0] == "long_form"][0]; ours = [v for k, v in holder.items() if k.split("@")[0] == "cpui"][0]
+        show = lambda el, t: all(value(parse(b["source_property_name"]), {"#title_text": t}) for b in el.get("bindings", []) if b.get("target_property_name") == "#visible")
+        for t in OTHER_TITLES:
+            if not show(van, t) or show(ours, t): fail("for the ordinary title %r Minecraft's own form shows: %s, our screens show: %s" % (t, show(van, t), show(ours, t)))
+        total = slow = 0
+        for mid, (scr_key, scr) in panels.items():
+            tex, boxes = lay_native(mid)
+            for b in boxes:
+                if None in b["flags"]: fail("%s: a piece with a title rule of another shape: %s %s" % (scr_key, b["path"], b["rules"]))
+                if len(b["flags"]) > 1: fail("%s: a state inside a state: %s" % (scr_key, b["path"]))
+                if b["flags"] and b["path"].count("/") == 2 and not pieces_of(boxes, b): fail("%s: a state that draws nothing: %s" % (scr_key, b["path"]))
+            flags = states_of(mid)
+            for f, ps in sorted(flags.items()):                      # every flag draws exactly what is written down by hand
+                want = want_pieces(mid, f.replace(S, ""))
+                got = sorted((name_of(p), how(p)) for p in ps)
+                if want is None: fail("%s: pieces for a flag the checker does not know: %s %s" % (mid, f.replace(S, ""), got)); continue
+                if ("clock", "clock") in want:
+                    digits = [g for g in got if re.fullmatch(r"microwave_d[34]_\d", g[0])]
+                    if not digits or any(h not in ("still", "late") for _, h in digits): fail("%s, flag %s: the running clock's digits are %s" % (mid, f.replace(S, ""), digits))
+                    got = [g for g in got if g not in digits]; want = [w for w in want if w[0] != "clock"]
+                if got != sorted(want): fail("%s, flag %s: draws %s, expected %s" % (mid, f.replace(S, ""), got, sorted(want)))
+            seen, all_flags = set(), sorted(flags)
+            state_boxes = [b for b in boxes if state_flag(b)]
+            for title, hold in machine_titles(mid, screens[mid], F):
+                total += 1
+                if "moves" not in hold or total % 11 == 0:           # worked out word for word (all titles without a move, a part of the others)
+                    slow += 1
+                    if show(van, title) or not show(ours, title): fail("%s: for its title %r Minecraft's own form shows: %s, our screens show: %s" % (mid, title, show(van, title), show(ours, title)))
+                    for other, (ok, oscr) in panels.items():
+                        if show(oscr, title) != (other == mid): fail("the title of %s (%r) %s the screen of %s" % (mid, title, "does not show" if other == mid else "also shows", other))
+                    if total % 5 == 0 or "moves" in hold:
+                        for b in state_boxes:
+                            if visible(b, title) != visible_slow(b, title): fail("%s: the checker's two ways to read the rule of %s disagree for %r" % (mid, b["path"], title)); break
+                elif screens[mid]["mark"] not in title: fail("%s: a title without its marker: %r" % (mid, title))
+                got = {f for f in all_flags if f in title}; want = expected_flags(mid, hold, F)
+                seen |= got
+                if got != want: fail("%s holding %s: the picture shows the pieces of %s, expected %s" % (mid, hold, sorted(x.replace(S, "") for x in got), sorted(x.replace(S, "") for x in want)))
+            never = set(all_flags) - seen
+            if never: fail("%s: pieces that no title ever shows: %s" % (mid, sorted(x.replace(S, "") for x in never)))
+            # the result slot: one picture of the dish (form button 4), and over it nothing but the veil
+            if mid in RESULT_AT:
+                qx, qy = RESULT_AT[mid]
+                over = [b for b in boxes if b["el"].get("texture", "").startswith("textures/ui/cpui/") and not b["el"]["texture"].endswith("_bg") and b["x"] <= qx < b["x"] + b["w"] and b["y"] <= qy < b["y"] + b["h"]]
+                dish = [b for b in boxes if any(x.get("binding_name") == "#form_button_texture" for x in b["el"].get("bindings", [])) and b["x"] <= qx < b["x"] + b["w"] and b["y"] <= qy < b["y"] + b["h"]]
+                taps = [b for b in boxes if is_button(b) and b["x"] <= qx < b["x"] + b["w"] and b["y"] <= qy < b["y"] + b["h"]]
+                if len(dish) != 1 or dish[0]["index"] != 4: fail("%s: the result slot shows %d pictures of button %s, expected one of button 4" % (mid, len(dish), [b["index"] for b in dish]))
+                if {name_of(b) for b in over} != {mid[3:] + "_veil"}: fail("%s: over the result slot lie %s, expected only the veil" % (mid, sorted({name_of(b) for b in over})))
+                for b in over:
+                    if dish and not (dish[0]["layer"] < b["layer"]): fail("%s: the veil %s is under the dish" % (mid, b["path"]))
+                    if taps and not all(b["layer"] < t["layer"] for t in taps): fail("%s: the veil %s is over the slot's tap button" % (mid, b["path"]))
+                    if (round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])) != (round(taps[0]["x"]), round(taps[0]["y"]), round(taps[0]["w"]), round(taps[0]["h"])) if taps else True:
+                        fail("%s: the veil %s does not lie exactly on the result slot" % (mid, b["path"]))
+        return "%d titles (%d of them worked out word for word)" % (total, slow)
+    part("5. for every title the script can send, exactly the right pieces show", live)
+
+    # ---- 6. the clockwork: the picture over time ----
+    def top_piece(pieces, t):
+        """the picture name of the top-most piece that is showing at t (None = Cam's picture itself)"""
+        vis = [b for b in pieces if alpha_at(by_name, b["el"].get("alpha"), t) >= 0.5]
+        return max(vis, key=lambda b: (b["layer"], b["order"]))["el"]["texture"].rsplit("/", 1)[1] if vis else None
+    def clockwork():
+        n = 0
+        # An animation counts from the moment its piece is made. With disable_anim_fast_forward it counts from the first
+        # drawn frame instead (later). So: never on a piece that tells the time; always on a move after a press.
+        animated = in_pics = 0
+        for key, el in doc.items():
+            if not isinstance(el, dict) or "anim_type" in el: continue
+            for path, k, e, parent in walk(key, el):
+                if not isinstance(e, dict): continue
+                moving = [p for p in ("alpha", "clip_ratio") if isinstance(e.get(p), str)]
+                animated += bool(moving)
+                if len(moving) > 1: fail("%s: two animations on one piece" % path)
+                if moving and e.get("type") != "image": fail("%s: an animation on a %s (Mojang's own are on images)" % (path, e.get("type")))
+                if not moving and "disable_anim_fast_forward" in e: fail("%s: disable_anim_fast_forward on a piece without an animation" % path)
+                if "clip_direction" in e and (e.get("clip_pixelperfect") is not False or e.get("keep_ratio") is not False): fail("%s: a cut picture without clip_pixelperfect false / keep_ratio false (it would move in steps, or not fill its place)" % path)
+        for mid in panels:
+            tex, boxes = lay_native(mid)
+            for b in boxes:
+                e = b["el"]
+                if not any(isinstance(e.get(p), str) for p in ("alpha", "clip_ratio")): continue
+                in_pics += 1
+                move = any((f or "").startswith(S + F["move"]) for f in b["flags"])
+                if move and e.get("disable_anim_fast_forward") is not True: fail("%s: %s is a move after a press, but it may be half over before the first frame (no disable_anim_fast_forward)" % (mid, b["path"]))
+                if not move and "disable_anim_fast_forward" in e: fail("%s: %s tells the time, but counts from the first drawn frame (disable_anim_fast_forward): it would be late" % (mid, b["path"]))
+        if animated != in_pics: fail("%d animated pieces in the file, but %d in the five machine pictures" % (animated, in_pics))
+        if not animated: fail("no timed piece found at all")
+        behind = 0.0
+        for mid in ("cp:teapot", "cp:microwave", "cp:water_filter"):
+            tex, boxes = lay_native(mid); states = states_of(mid)
+            dark = [b for b in boxes if b["el"].get("texture", "").endswith("microwave_dark")]
+            for title, hold in machine_titles(mid, screens[mid], F, moves="none"):
+                if hold.get("run") != 1: continue
+                k = hold["step"]
+                fl = [f for f in expected_flags(mid, hold, F) if f.startswith(S + F["step"])][0]
+                mine = states.get(fl, [])
+                if mid == "cp:teapot": total, steps = TEA_SECS[hold["tier"]], TEA_STEPS
+                elif mid == "cp:water_filter": total, steps = WF_SECS, WF_STEPS
+                else: total, steps = float(MW_SECS), MW_SECS
+                start = k * total / steps                            # the earliest the machine can be when this title is sent
+                left = total - start
+                veils = [b for b in mine if how(b) == "lift"]
+                words = [b for b in mine if name_of(b) == "water_filter_notext"]      # the cover of "Filtering..."
+                if mid != "cp:water_filter":                         # the dish: a ghost while it runs, solid once it is done
+                    if len(veils) != 1: fail("%s %s: %d veils over the dish in the running state" % (mid, hold, len(veils))); continue
+                    al = lambda t: alpha_at(by_name, veils[0]["el"]["alpha"], t)
+                    a0, a1, a2 = al(0.0), al(max(0.0, left - 0.002)), al(left + 0.21)
+                    if abs(a0 - (1 - GHOST)) > 1e-6 or abs(a1 - (1 - GHOST)) > 1e-6 or a2 > 1e-6: fail("%s %s: the veil over the dish is at %.2f / %.2f while it runs and %.2f when done" % (mid, hold, a0, a1, a2))
+                    if words: fail("%s %s: a Water Filter piece on another screen" % (mid, hold))
+                else:                                                # "Filtering..." stays while it filters and goes when the bar is full
+                    if veils: fail("%s %s: a veil on a screen without a result slot" % (mid, hold))
+                    if len(words) != 1 or how(words[0]) != "late": fail("%s %s: %d covers for the word Filtering..." % (mid, hold, len(words))); continue
+                    al = lambda t: alpha_at(by_name, words[0]["el"].get("alpha"), t)
+                    if al(0) != 0 or al(max(0.0, left - 0.002)) != 0 or al(left + LAG) < 0.99: fail("%s %s: the word Filtering... is covered at %.2f / %.2f while it filters and %.2f when done" % (mid, hold, al(0), al(max(0.0, left - 0.002)), al(left + LAG)))
+                rest = [b for b in mine if b not in veils and b not in words]
+                if mid != "cp:microwave":                            # the bar: uncovered from the left, evenly, exactly as far as the machine is
+                    if len(rest) != 1 or how(rest[0]) != "bar": fail("%s %s: the running state draws %s, expected one bar" % (mid, hold, [(name_of(b), how(b)) for b in rest])); continue
+                    e = rest[0]["el"]; a = anim_of(e["clip_ratio"])
+                    if e["clip_direction"] != "left": fail("%s %s: the bar keeps its %s side (it must fill from the left)" % (mid, hold, e["clip_direction"]))
+                    if a.get("easing") not in (None, "linear"): fail("%s %s: the bar does not move evenly (%s)" % (mid, hold, a.get("easing")))
+                    t = 0.0
+                    while t <= left + 1.0:
+                        n += 1
+                        got, now = 1 - clip_at(by_name, e["clip_ratio"], t), min(1.0, (start + t) / total)
+                        if got > now + 1e-9: fail("%s %s, %.2f s after the screen opened: the bar is at %.4f, the machine only at %.4f" % (mid, hold, t, got, now)); break
+                        if got < now - 0.002: fail("%s %s, %.2f s after the screen opened: the bar is at %.4f, the machine already at %.4f" % (mid, hold, t, got, now)); break
+                        t += 0.02
+                    behind = max(behind, total / steps)              # (the title says the step the run is IN: up to one step behind)
+                    continue
+                d3 = [b for b in rest if re.search(r"/microwave_d3_\d$", b["el"]["texture"])]; d4 = [b for b in rest if re.search(r"/microwave_d4_\d$", b["el"]["texture"])]
+                if len(d3) + len(d4) != len(rest): fail("%s %s: a piece in the running state that is no clock digit" % (mid, hold))
+                for b in d3 + d4:                                    # each digit must sit on its own digit place
+                    place = 2 if b in d3 else 3
+                    if (round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])) != DIGIT_AT[place] + DIGIT_SIZE: fail("%s %s: %s is not on digit place %d" % (mid, hold, b["el"]["texture"], place + 1)); break
+                if hold["on"] == 0:                                  # switched off: the dark clock lies over every digit
+                    if len(dark) != 1 or any(b["layer"] >= dark[0]["layer"] for b in d3 + d4): fail("%s %s: a digit of the running clock shows through the switched-off clock" % (mid, hold))
+                    continue
+                def machine(t): return "%02d" % max(0, MW_SECS - int(start + t + 1e-9))
+                def shown(t):
+                    a, b = top_piece(d3, t), top_piece(d4, t)
+                    return ("1" if a is None else a[-1]) + ("5" if b is None else b[-1])
+                t = 0.0
+                while t <= left + 1.0:
+                    n += 1
+                    now, then = machine(t), machine(max(0.0, t - LAG))
+                    got = shown(t)
+                    if got not in (now, then): fail("%s %s, %.2f s after the screen opened: the picture shows %s, the machine is at %s" % (mid, hold, t, got, now)); break
+                    t += 0.02
+        # A run begins as the waiting picture and ends as the finished one, pixel for pixel.
+        def quiet(mid, run): return dict({"cp:teapot": dict(water=3, heat=8, flames=3), "cp:microwave": dict(on=1), "cp:water_filter": {}}[mid], run=run)
+        for mid in ("cp:teapot", "cp:microwave", "cp:water_filter"):
+            tiers = (1, 2, 3) if mid == "cp:teapot" else (None,)
+            steps = MW_SECS if mid == "cp:microwave" else TEA_STEPS if mid == "cp:teapot" else WF_STEPS
+            idle, done = frame(mid, T(mid, quiet(mid, 0)), 0.0), frame(mid, T(mid, quiet(mid, 2)), 0.0)
+            if apart(idle, done) == 0: fail("%s: waiting and finished look the same" % mid)
+            for tier in tiers:
+                total = TEA_SECS[tier] if tier else float(MW_SECS) if mid == "cp:microwave" else WF_SECS
+                for k in sorted({0, 1, steps // 2, steps - 1}):
+                    run = quiet(mid, 1); run["step"] = k
+                    if tier: run["tier"] = tier; run["flames"] = tier
+                    base_idle = dict(quiet(mid, 0)); base_done = dict(quiet(mid, 2))
+                    if tier: base_idle["flames"] = tier; base_done["flames"] = tier
+                    f_idle, f_done = frame(mid, T(mid, base_idle), 0.0), frame(mid, T(mid, base_done), 0.0)
+                    left = total - k * total / steps
+                    end = frame(mid, T(mid, run), left + 0.5)
+                    n += 1
+                    if apart(end, f_done) != 0: fail("%s (%s): a run opened at step %d does not end as the finished picture (difference at %s)" % (mid, tier, k, ImageChops.difference(end.convert("RGB"), f_done.convert("RGB")).getbbox()))
+                    if k == 0:
+                        first = frame(mid, T(mid, run), 0.0)
+                        cover = [b for b in lay_native(mid)[1] if b["el"].get("texture", "").endswith("water_filter_notext")]
+                        if mid == "cp:water_filter":                 # (the waiting Water Filter has no "Filtering..." - leave those words out)
+                            x, y, w, h = [int(round(cover[0][c])) for c in "xywh"]
+                            for im in (first, f_idle): im.paste((0, 0, 0, 255), (x, y, x + w, y + h))
+                        if apart(first, f_idle) != 0: fail("%s (%s): a run does not begin as the waiting picture (difference at %s)" % (mid, tier, ImageChops.difference(first.convert("RGB"), f_idle.convert("RGB")).getbbox()))
+                    if 0 < k < steps - 1 and mid != "cp:microwave":   # in between it is neither
+                        mid_way = frame(mid, T(mid, run), 0.0)
+                        if apart(mid_way, f_idle) == 0 or apart(mid_way, f_done) == 0: fail("%s (%s): at step %d the bar looks empty or full" % (mid, tier, k))
+        return "%d moments; a bar is at most %.2f s behind (one step of the title)" % (n, behind)
+    part("6. bars and clock over time: never ahead of the machine, never more than a blink behind", clockwork)
+
+    # ---- 7. the small pictures themselves ----
+    def pieces_check():
+        import statistics
+        n = 0
+        for mid in panels:
+            tex, boxes = lay_native(mid); W, H = tex.size
+            seen = {}
+            for b in boxes:
+                t = b["el"].get("texture")
+                if not t or not t.startswith("textures/ui/cpui/") or t.endswith("_bg"): continue
+                im = picture(t); n += 1
+                x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+                if max(abs(v - round(v)) for v in (x, y, w, h)) > 0.02 * max(1, W / 1000): fail("%s: %s does not sit on whole pixels of the picture (%.2f, %.2f, %.2f x %.2f)" % (mid, t, x, y, w, h)); continue
+                x, y, w, h = round(x), round(y), round(w), round(h)
+                if (w, h) != im.size: fail("%s: %s is %dx%d but is drawn %dx%d on the picture" % (mid, t, im.size[0], im.size[1], w, h)); continue
+                if t in seen and seen[t] != (x, y): fail("%s: %s is drawn at two different places" % (mid, t))
+                seen[t] = (x, y)
+                if im.getextrema()[3][0] < 255: fail("%s: %s has see-through pixels" % (mid, t))
+                if how(b) in ("bar", "glide"): continue             # a filling / a band that is cut by the game: checks 6 and 8 look at it whole
+                here = tex.crop((x, y, x + w, y + h))
+                ring = [(i, j) for i in range(w) for j in (0, h - 1)] + [(i, j) for j in range(h) for i in (0, w - 1)]
+                same = sum(1 for p in ring if im.getpixel(p)[:3] == here.getpixel(p)[:3]) / len(ring)
+                if same < 0.97: fail("%s: the edge of %s differs from Cam's picture around it (%.0f%% the same) - a box would show" % (mid, t, same * 100))
+        # each family goes one way: more water / heat / power / progress = more of the picture changed
+        def changed(mid, name):
+            tex, boxes = lay_native(mid)
+            b = [b for b in boxes if b["el"].get("texture", "").endswith("/" + name)]
+            if not b: return None
+            im = picture(b[0]["el"]["texture"]); here = tex.crop((round(b[0]["x"]), round(b[0]["y"]), round(b[0]["x"]) + im.size[0], round(b[0]["y"]) + im.size[1]))
+            a, c = im.convert("RGB").tobytes(), here.convert("RGB").tobytes()
+            return sum(1 for i in range(0, len(a), 3) if a[i:i + 3] != c[i:i + 3])
+        def family(mid, fmt, values, what):
+            got = [changed(mid, fmt % v) for v in values]
+            if None in got: fail("%s: a picture of the family %s is missing (%s)" % (mid, fmt, [fmt % v for v, g in zip(values, got) if g is None])); return
+            if any(b <= a for a, b in zip(got, got[1:])) or got[0] <= 0: fail("%s: %s do not go one way: pixels changed %s" % (mid, what, got))
+        family("cp:teapot", "teapot_w%d", [3, 2, 1, 0], "the tank pictures (less water = more of the tank changed)")
+        family("cp:teapot", "teapot_h%d", list(range(1, 10)), "the heat bar pictures")
+        family("cp:teapot", "teapot_f%d", [2, 1, 0], "the flame pictures (fewer flames = more changed)")
+        family("cp:coffee", "coffee_p%d", [6, 7, 8, 9, 10], "the POWER pictures above 5 bars")
+        family("cp:coffee", "coffee_p%d", [4, 3, 2, 1, 0], "the POWER pictures below 5 bars")
+        # how much of his picture each one changes, counted once on the shipped pictures and written down here: a
+        # picture under a wrong name (the tank of 1 cup as "3 cups") or a bar of the wrong length fails
+        for mid, name, want in CHANGED:
+            got = changed(mid, name)
+            if got is None or abs(got - want) > 0.1 * want: fail("%s: %s changes %s pixels of his picture, expected about %d" % (mid, name, got, want))
+        # the Microwave's switch on its way: his own knob, pixel for pixel, a bit further in every picture
+        swt, swboxes = lay_native("cp:microwave")
+        knob = swt.convert("RGB").crop(KNOB)
+        at = []
+        for i in range(7):
+            name = "microwave_sw%d" % i if i < 6 else "microwave_off"
+            b = [b for b in swboxes if b["el"].get("texture", "").endswith("/" + name)]
+            if not b: fail("cp:microwave: the switch has no picture %s" % name); continue
+            im = picture(b[0]["el"]["texture"]).convert("RGB"); ox, oy = KNOB[0] - round(b[0]["x"]), KNOB[1] - round(b[0]["y"])
+            found = [dx for dx in range(0, 120) if ox + dx + knob.size[0] <= im.size[0] and im.crop((ox + dx, oy, ox + dx + knob.size[0], oy + knob.size[1])).tobytes() == knob.tobytes()]
+            if len(found) != 1: fail("cp:microwave: %s does not show his knob exactly once (%s)" % (name, found)); continue
+            at.append(found[0])
+        if len(at) == 7:
+            steps = [b - a for a, b in zip(at, at[1:])]
+            if at[0] != 0 or min(steps) < 1 or max(steps) - min(steps) > 1: fail("cp:microwave: the knob stands at %s in the seven pictures of the switch (expected even steps from 0)" % at)
+            if changed("cp:microwave", "microwave_sw0") != 0: fail("cp:microwave: the first picture of the switch is not his own, untouched")
+        # the clock: every digit piece lights exactly the bars of its number; the dark clock lights none
+        tex, boxes = lay_native("cp:microwave")
+        art = tex.convert("RGB")
+        def bar_lit(im, ox, oy, name):                               # the middle 7 x 7 pixels of a bar: bright green = lit
+            cx, cy = BAR_AT[name]
+            g = [im.getpixel((ox + cx + i, oy + cy + j))[1] for i in range(-3, 4) for j in range(-3, 4)]
+            return "lit" if min(g) > 180 else "dark" if max(g) < 125 else "unclear (%d..%d)" % (min(g), max(g))
+        for k, digits in ((1, "0"), (2, "1"), (3, "5")):             # (the checker's own numbers, tried on his picture first)
+            for name in "abcdefg":
+                if bar_lit(art, DIGIT_AT[k][0], DIGIT_AT[k][1], name) != ("lit" if name in BARS[int(digits)] else "dark"): fail("the checker cannot read bar %s of his own %s" % (name, digits))
+        names = {b["el"]["texture"].rsplit("/", 1)[1] for b in boxes if "texture" in b["el"]}
+        for v in list(range(10)) + ["3_0"]:
+            name = "microwave_d4_%d" % v if v != "3_0" else "microwave_d3_0"; digit = 0 if v == "3_0" else v
+            if name not in names: fail("cp:microwave: the clock has no piece %s" % name); continue
+            im = picture("textures/ui/cpui/" + name).convert("RGB")
+            if im.size != DIGIT_SIZE: fail("cp:microwave: %s is %s, a digit place is %s" % (name, im.size, DIGIT_SIZE)); continue
+            for bar in "abcdefg":
+                got = bar_lit(im, 0, 0, bar)
+                if got != ("lit" if bar in BARS[digit] else "dark"): fail("cp:microwave: %s (the digit %d): bar %s is %s" % (name, digit, bar, got))
+            lo, hi = art.crop((944, 323, 1350, 482)).getextrema(), im.getextrema()
+            if any(h[0] < l[0] or h[1] > l[1] for l, h in zip(lo, hi)): fail("cp:microwave: %s has a colour his clock does not have" % name)
+        inner = lambda im: im.crop((8, 8, DIGIT_SIZE[0] - 8, DIGIT_SIZE[1] - 8)).tobytes()
+        place = lambda k: art.crop(DIGIT_AT[k] + (DIGIT_AT[k][0] + DIGIT_SIZE[0], DIGIT_AT[k][1] + DIGIT_SIZE[1]))
+        own = {"microwave_d4_0": place(1), "microwave_d3_0": place(1), "microwave_d4_1": place(2), "microwave_d4_5": place(3),
+               "microwave_d4_2": place(3).transpose(Image.FLIP_LEFT_RIGHT)}
+        for name, his in own.items():                                # the digits he painted (and the 2 = his 5 in a mirror) are his own pixels
+            if name in names and inner(picture("textures/ui/cpui/" + name).convert("RGB")) != inner(his): fail("cp:microwave: %s is not his own digit, pixel for pixel" % name)
+        if changed("cp:microwave", "microwave_d4_5") != 0: fail("cp:microwave: the '5' piece is not Cam's own untouched 5")
+        dark = [b for b in boxes if b["el"].get("texture", "").endswith("microwave_dark")]
+        if len(dark) != 1: fail("cp:microwave: %d pieces for the switched-off clock" % len(dark))
+        else:
+            im = picture(dark[0]["el"]["texture"]).convert("RGB"); ox, oy = round(dark[0]["x"]), round(dark[0]["y"])
+            for k in range(4):
+                for bar in "abcdefg":
+                    if bar_lit(im, DIGIT_AT[k][0] - ox, DIGIT_AT[k][1] - oy, bar) != "dark": fail("cp:microwave: switched off, but bar %s of digit %d is %s" % (bar, k + 1, bar_lit(im, DIGIT_AT[k][0] - ox, DIGIT_AT[k][1] - oy, bar)))
+            for x, y in DOTS_AT:
+                if im.getpixel((x - ox, y - oy))[1] > 70: fail("cp:microwave: switched off, but a dot of the clock is still lit")
+            lo, hi = art.crop((944, 323, 1350, 482)).getextrema(), im.getextrema()
+            if any(h[0] < l[0] or h[1] > l[1] for l, h in zip(lo, hi)): fail("cp:microwave: the switched-off clock has a colour his clock does not have")
+        # the Water Filter's "Filtering..." cover: nothing written on it any more
+        wtex, wboxes = lay_native("cp:water_filter")
+        cov = [b for b in wboxes if b["el"].get("texture", "").endswith("water_filter_notext")]
+        if not cov: fail("cp:water_filter: no cover for the word Filtering...")
+        else:
+            im = picture(cov[0]["el"]["texture"]).convert("RGB"); lo_hi = im.getextrema()
+            if any(hi - lo > 14 for lo, hi in lo_hi): fail("cp:water_filter: the cover of Filtering... is not plain (%s)" % (lo_hi,))
+            here = wtex.convert("RGB").crop((round(cov[0]["x"]), round(cov[0]["y"]), round(cov[0]["x"]) + im.size[0], round(cov[0]["y"]) + im.size[1]))
+            if min(lo for lo, hi in here.getextrema()) > 100: fail("cp:water_filter: the cover of Filtering... does not lie over the words")
+        return "%d pieces" % n
+    part("7. every small picture sits 1:1 on Cam's picture with a seamless edge; each family goes one way", pieces_check)
+
+    # ---- 8. the moves after a press ----
+    def moves():
+        n = 0
+        quiet = {"cp:teapot": dict(water=2, heat=5, flames=2, run=0), "cp:coffee": dict(bars=5), "cp:microwave": dict(on=1, run=0)}
+        for mid, base in quiet.items():
+            for what in [w for w in ("water", "heat", "flames", "bars", "on") if w in base]:
+                pairs = [(old, v) for v in RANGE[what] for old in moves_into(what, v)]
+                for old, v in pairs:
+                    new = dict(base); new[what] = v
+                    was = dict(new); was[what] = old
+                    moving = dict(new); moving["moves"] = {what: old}
+                    secs = MOVE_SECS[what]
+                    f_old, f_new = frame(mid, T(mid, was), 0.0), frame(mid, T(mid, new), 0.0)
+                    box = SWITCH_BOX if what == "on" else None       # (the Microwave's clock goes dark / lights up at once: look at the switch)
+                    tag = "%s, %s %d -> %d" % (mid, what, old, v)
+                    if apart(f_old, f_new, box) == 0: fail("%s: before and after look the same" % tag); continue
+                    seq = [frame(mid, T(mid, moving), secs * i / 8.0) for i in range(9)] + [frame(mid, T(mid, moving), secs + 0.012)]
+                    n += 1
+                    if apart(seq[0], f_old, box) != 0: fail("%s: the move does not start as the old picture (difference at %s)" % (tag, ImageChops.difference(seq[0].convert("RGB"), f_old.convert("RGB")).getbbox()))
+                    if apart(seq[-1], f_new) != 0: fail("%s: the move does not end as the new picture (difference at %s)" % (tag, ImageChops.difference(seq[-1].convert("RGB"), f_new.convert("RGB")).getbbox()))
+                    to_new = [apart(f, f_new, box) for f in seq]; from_old = [apart(f, f_old, box) for f in seq]
+                    if any(b > a for a, b in zip(to_new, to_new[1:])): fail("%s: on its way it goes back (distance to the new picture: %s)" % (tag, [int(x) for x in to_new]))
+                    if what != "on" and any(b < a for a, b in zip(from_old, from_old[1:])): fail("%s: on its way it goes back (distance from the old picture: %s)" % (tag, [int(x) for x in from_old]))
+                    if len(set(to_new)) < 6: fail("%s: it jumps instead of moving (only %d different pictures on the way)" % (tag, len(set(to_new))))
+                    # nothing outside the gauge itself may change while it moves
+                    edge = ImageChops.difference(f_old.convert("RGB"), f_new.convert("RGB")).getbbox() if box is None else box
+                    for f in seq[1:-1]:
+                        bb = ImageChops.difference(f.convert("RGB"), f_new.convert("RGB")).getbbox()
+                        if bb and (bb[0] < edge[0] or bb[1] < edge[1] or bb[2] > edge[2] or bb[3] > edge[3]): fail("%s: the move touches pixels outside the gauge (%s, the gauge is %s)" % (tag, bb, edge)); break
+        want = sum(len([1 for v in RANGE[w] for old in moves_into(w, v)]) for w in MOVE_KIND)
+        if n != want: fail("%d moves looked at, %d written down" % (n, want))
+        return "%d moves, 10 pictures of each" % n
+    part("8. a press that changes a gauge: the move starts as the old picture, ends as the new one, goes one way", moves)
+
+    # ---- 9. the words that keep the screen steady ----
+    def steady():
+        n = 0
+        for key, el in doc.items():
+            if not isinstance(el, dict) or "anim_type" in el: continue
+            for path, k, e, parent in walk(key, el):
+                binds = e.get("bindings", []) if isinstance(e, dict) else []
+                if not any(b.get("binding_collection_name") == "form_buttons" for b in binds): continue
+                n += 1                                               # this piece reads a form button: all its readings and rules are "always"
+                for b in binds:
+                    if b.get("binding_condition") != "always": fail("%s reads a form button, but %s is not read 'always' (it could stay empty when the screen opens)" % (path, b.get("binding_name") or b.get("binding_type")))
+        strip = by_name.get("cpui_bar_btn", (None, {}))[1]
+        if strip.get("$button_binding_condition") != "always": fail("the strip's buttons read their words with %r, expected 'always'" % strip.get("$button_binding_condition"))
+        if strip.get("$button_text_binding_type") != "collection" or strip.get("$button_text_grid_collection_name") != "form_buttons": fail("the strip's buttons do not read the form's buttons")
+        if not n: fail("no piece reads a form button")
+        slide = doc.get("third_party_server_screen")
+        if slide != {"$transition_time_push": 0, "$transition_time_pop": 0}: fail("the form's sliding in and out is not switched off (third_party_server_screen is %r)" % (slide,))
+        base = [k for k in vdocs["server_form"] if k.split("@")[0] == "third_party_server_screen"]
+        if base != ["third_party_server_screen@common.base_screen"]: fail("Mojang's form screen is no longer built on common.base_screen (%s)" % base)
+        # every animation Mojang's base screen plays when a screen comes or goes must take its length from one of
+        # the two variables set to 0 here (else something would still slide or fade)
+        base_el = vns.get("common", {}).get("base_screen", (None, {}))[1]
+        played = list(base_el.get("$screen_animations|default", [])) + list(base_el.get("$background_animations|default", []))
+        if len(played) < 4: fail("Mojang's base screen no longer lists its screen animations (%s)" % played)
+        for ref in played:
+            name, length, guard = ref.lstrip("@").split(".", 1)[1], None, 0
+            while name and length is None and guard < 10:
+                guard += 1
+                k, v = vns.get("common", {}).get(name, (None, {}))
+                length = v.get("duration"); name = k.split("@")[1].split(".", 1)[1] if k and "@" in k else None
+            if length not in ("$transition_time_push", "$transition_time_pop"): fail("Mojang's screen animation %s takes its length from %r, not from the two variables set to 0" % (ref, length))
+        return "%d pieces read a form button, all 'always'; the form appears in place" % n
+    part("9. every reading of a form button is 'always'; the form does not slide in and out", steady)
+
+    dish_name = "CookingPlus_RP/textures/items/cp_tea.png"
+    dish = Image.open(io.BytesIO(z.read(dish_name))).convert("RGBA") if dish_name in zip_names else None
+    if states_dir:
+        def render():
+            os.makedirs(states_dir, exist_ok=True)
+            made = 0
+            for mid in panels:
+                tex, boxes = lay_native(mid)
+                picks = {}
+                for title, hold in machine_titles(mid, screens[mid], F, moves="none"):
+                    key = None
+                    if mid == "cp:teapot":
+                        if hold["run"] == 0 and (hold["water"], hold["heat"]) in ((4, 9), (2, 5), (0, 0), (3, 1)): key = "idle_w%d_h%d" % (hold["water"], hold["heat"])
+                        elif hold["run"] == 2 and (hold["water"], hold["heat"]) == (3, 8): key = "done"
+                        elif hold["run"] == 1 and (hold["water"], hold["heat"]) == (3, 9) and hold["tier"] == 3 and hold["step"] in (0, 16): key = "run_step%02d" % hold["step"]
+                    elif mid == "cp:coffee": key = "power%02d" % hold["bars"] if hold["bars"] in (0, 3, 5, 7, 10) else None
+                    elif mid == "cp:microwave": key = ("off" if not hold["on"] and hold["run"] == 0 else None if not hold["on"] else "idle" if hold["run"] == 0 else "done" if hold["run"] == 2 else "run_sec%02d" % hold["step"] if hold["step"] in (0, 7) else None)
+                    elif mid == "cp:water_filter": key = "idle" if hold["run"] == 0 else "done" if hold["run"] == 2 else "run_step%02d" % hold["step"] if hold["step"] in (0, 16) else None
+                    else: key = "page"
+                    if key: picks[key] = (title, hold)
+                for key, (title, hold) in sorted(picks.items()):
+                    times = [0.0] if hold.get("run") != 1 else [0.0, 1.2, 2.6, 6.0, 11.0, 15.5] if mid == "cp:microwave" else [0.0, 0.7, 1.4, 3.4]
+                    for t in times:
+                        im = frame(mid, title, t, dish if hold.get("run") is not None and mid in RESULT_AT else None)
+                        k = 700 / im.size[0]
+                        im.convert("RGB").resize((700, round(im.size[1] * k)), Image.LANCZOS).save(os.path.join(states_dir, "%s_%s%s.png" % (mid[3:], key, "" if len(times) == 1 else "_t%04.1f" % t)))
+                        made += 1
+            return "%d pictures in %s" % (made, states_dir)
+        part("drawing the states", render)
+
+    if frames_dir:
+        def strips():
+            """one strip of pictures per moving part: what the file draws at each moment (time under each picture)"""
+            from PIL import ImageDraw
+            os.makedirs(frames_dir, exist_ok=True)
+            made = [0]
+            def strip(name, mid, hold, times, box, tile_w, with_dish=False):
+                tiles = [frame(mid, T(mid, hold), t, dish if with_dish else None).crop(box).convert("RGB") for t in times]
+                w, h = tiles[0].size; k = tile_w / float(w); tw, th = int(round(w * k)), int(round(h * k))
+                sheet = Image.new("RGB", ((tw + 4) * len(tiles) + 4, th + 22), (36, 36, 36)); d = ImageDraw.Draw(sheet)
+                for i, (tile, t) in enumerate(zip(tiles, times)):
+                    sheet.paste(tile.resize((tw, th), Image.NEAREST if k >= 1 else Image.LANCZOS), (4 + i * (tw + 4), 4))
+                    d.text((6 + i * (tw + 4), th + 8), "%.2f s" % t, fill=(255, 255, 255))
+                sheet.save(os.path.join(frames_dir, name + ".png")); made[0] += 1
+            spread = lambda secs, count: [secs * i / float(count - 1) for i in range(count)]
+            tea = dict(water=3, heat=9, flames=3)
+            strip("teapot_brew_HI", "cp:teapot", dict(tea, run=1, tier=3, step=0), spread(3.25, 14), (300, 90, 640, 215), 170, True)
+            strip("teapot_brew_LOW_opened_halfway", "cp:teapot", dict(tea, flames=1, heat=2, run=1, tier=1, step=16), spread(4.75, 14), (300, 90, 640, 215), 170, True)
+            strip("teapot_water_4_to_3", "cp:teapot", dict(tea, water=3, run=0, moves={"water": 4}), spread(0.4, 9), (15, 55, 90, 225), 110)
+            strip("teapot_water_0_to_4", "cp:teapot", dict(tea, water=4, run=0, moves={"water": 0}), spread(0.4, 9), (15, 55, 90, 225), 110)
+            strip("teapot_heat_3_to_6", "cp:teapot", dict(water=3, heat=6, flames=2, run=0, moves={"heat": 3, "flames": 1}), spread(0.4, 9), (70, 215, 325, 300), 255)
+            strip("teapot_heat_6_to_5", "cp:teapot", dict(water=3, heat=5, flames=2, run=0, moves={"heat": 6}), spread(0.4, 9), (70, 215, 325, 300), 255)
+            strip("coffee_power_5_to_4", "cp:coffee", dict(bars=4, moves={"bars": 5}), spread(0.3, 9), (785, 200, 875, 515), 90)
+            strip("coffee_power_5_to_7", "cp:coffee", dict(bars=7, moves={"bars": 5}), spread(0.3, 9), (785, 200, 875, 515), 90)
+            strip("microwave_switch_off", "cp:microwave", dict(on=0, run=0, moves={"on": 1}), spread(0.24, 9), (1660, 840, 1880, 965), 220)
+            strip("microwave_switch_on", "cp:microwave", dict(on=1, run=0, moves={"on": 0}), spread(0.24, 9), (1660, 840, 1880, 965), 220)
+            strip("microwave_clock", "cp:microwave", dict(on=1, run=1, step=0), [float(i) for i in range(16)] + [15.3], (930, 310, 1365, 495), 150)
+            strip("microwave_dish", "cp:microwave", dict(on=1, run=1, step=12), spread(3.4, 9), (1000, 560, 1290, 850), 150, True)
+            strip("water_filter_run", "cp:water_filter", dict(run=1, step=0), spread(3.25, 14), (60, 680, 1010, 890), 240)
+            return "%d strips in %s" % (made[0], frames_dir)
+        part("drawing the moving parts frame by frame", strips)
+
+    for n in sorted(set(notes)): print("  note:", n)
+    print("RESULT:", "ALL CHECKS PASSED" if not bad else "%d PROBLEM(S)" % len(bad))
+    return 1 if bad else 0
+
+def draw(folder, key, sw, sh, tex, pic, taps, kids, s, k=3):
+    from PIL import Image, ImageDraw
+    os.makedirs(folder, exist_ok=True)
+    im = Image.new("RGB", (sw * k, sh * k), (70, 110, 70)); d = ImageDraw.Draw(im, "RGBA")
+    im.paste(tex.convert("RGB").resize((max(1, round(pic["w"] * k)), max(1, round(pic["h"] * k))), Image.LANCZOS), (round(pic["x"] * k), round(pic["y"] * k)))
+    for b in taps:
+        bar = "/bar/" in b["path"]
+        col = (198, 198, 198) if bar else (255, 60, 60) if b["index"] is None else (0, 200, 255) if "cpui_slot" in b["key"] else (0, 255, 0) if b["index"] == 3 else (255, 200, 0) if b["index"] >= s["x0"] and s["kind"] != "store" else (255, 0, 255)
+        d.rectangle([b["x"] * k, b["y"] * k, (b["x"] + b["w"]) * k, (b["y"] + b["h"]) * k], outline=col + (255,), fill=col + ((255,) if bar else (70,)), width=2)
+        d.text((b["x"] * k + 3, b["y"] * k + 2), "X" if b["index"] is None else str(b["index"]), fill=(0, 0, 0, 255) if bar else (255, 255, 255, 255))
+    im.save(os.path.join(folder, "%s_%dx%d.png" % (key.replace("cpui_", ""), sw, sh)))
+
+if __name__ == "__main__":
+    sys.exit(main())

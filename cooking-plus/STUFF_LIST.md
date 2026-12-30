@@ -1,0 +1,321 @@
+# Cooking Plus - everything the mod adds
+
+Everything here is NOT vanilla Minecraft. Taken straight from the mod file (19 blocks + 286 items = 305 things).
+The name after the dash is what you type in commands, like `/give @s cp:taco`.
+
+## Machines (blocks you place and tap) (10)
+
+- Blender - `cp:blender`
+- Coffee Machine - `cp:coffee`
+- Fridge - `cp:fridge`
+- Hot Plate - `cp:hot_plate`
+- Microwave - `cp:microwave`
+- Oven - `cp:oven`
+- Teapot - `cp:teapot`
+- Toaster - `cp:toaster`
+- Vending Machine - `cp:vending`
+- Water Filter - `cp:water_filter`
+
+## Other blocks (9)
+
+- Bowl - `cp:bowl`
+- Cocoa Leaves - `cp:cocoa_leaves`
+- Cocoa Log - `cp:cocoa_log`
+- Drinking Glass - `cp:drinking_glass`
+- Hanging Cocoa Pod - `cp:cocoa_pod_block`
+- Mug - `cp:mug`
+- Plate - `cp:plate`
+- Sauce Boat - `cp:sauce_boat`
+- Serving Tray - `cp:serving_tray`
+
+## Ingredients, sauces and tools (not eaten) (26)
+
+- Acorn - `cp:acorn`
+- BBQ Sauce - `cp:bbq_sauce`
+- Black Pepper - `cp:black_pepper`
+- Cast Iron Teapot - `cp:teapot_cast_iron`
+- Ceramic Teapot - `cp:teapot_ceramic`
+- Chia Seeds - `cp:chia_seeds`
+- Cocoa Pod - `cp:cocoa_pod`
+- Cocoa Powder - `cp:cocoa_powder`
+- Cooking Oil - `cp:cooking_oil`
+- Copper Teapot - `cp:teapot_copper`
+- Cut Cocoa Pod - `cp:cocoa_pod_cut`
+- Dough - `cp:dough`
+- Egg - `cp:egg`
+- Flour - `cp:flour`
+- Hot Sauce - `cp:hot_sauce`
+- Ketchup - `cp:ketchup`
+- Machete - `cp:machete`
+- Mayonnaise - `cp:mayo_jar`
+- Mustard - `cp:mustard`
+- Olive Oil - `cp:olive_oil`
+- Pasta - `cp:pasta`
+- Pink Salt - `cp:pink_salt`
+- Salt - `cp:salt`
+- Soy Sauce - `cp:soy_sauce`
+- Strawberry Jam - `cp:strawberry_jam`
+- Yeast - `cp:yeast`
+
+## Foods and drinks (you can eat or drink these) (260)
+
+- Aether Fruit Pie - `cp:aether_pie`
+- Amethyst Truffle - `cp:amethyst_truffle`
+- Apple - `cp:apple`
+- Apple Core - `cp:apple_core`
+- Apple Juice - `cp:apple_juice`
+- Apricot - `cp:apricot`
+- Artichoke - `cp:artichoke`
+- Asparagus - `cp:asparagus`
+- Axolotl Gummies - `cp:axolotl_gummy`
+- Bagel - `cp:bagel`
+- Baguette - `cp:baguette`
+- Bamboo Shoot Ramen - `cp:bamboo_ramen`
+- Banana - `cp:banana`
+- Banana Bunch - `cp:banana_bunch`
+- Beef Stew - `cp:beef_stew`
+- Berry Tea Bag - `cp:berry_tea`
+- Bilberry - `cp:bilberry`
+- Biscuit - `cp:biscuit`
+- Bitten Apple - `cp:apple_bitten`
+- Bitten Popsicle - `cp:popsicle_bitten`
+- Black Grapes - `cp:black_grapes`
+- Black Tea Bag - `cp:black_tea`
+- Blackberry - `cp:blackberry`
+- Blackcurrant - `cp:blackcurrant`
+- Blueberries - `cp:blueberries`
+- Boiled Egg - `cp:boiled_egg`
+- Bok Choy - `cp:bok_choy`
+- Bone Broth - `cp:bone_broth`
+- Bread Loaf - `cp:bread_loaf`
+- Breadfruit - `cp:breadfruit`
+- Broccoli - `cp:broccoli`
+- Brownie - `cp:brownie`
+- Brussels Sprout - `cp:brussels_sprout`
+- Burrito - `cp:burrito`
+- Butter - `cp:butter`
+- Button Mushroom - `cp:button_mushroom`
+- Cabbage - `cp:cabbage`
+- Cactus Flower Tea - `cp:cactus_tea`
+- Candy Cane - `cp:candy_cane`
+- Carrot - `cp:carrot`
+- Cauliflower - `cp:cauliflower`
+- Caviar - `cp:caviar`
+- Celery - `cp:celery`
+- Chai Tea Bag - `cp:chai_tea`
+- Chamomile Tea Bag - `cp:chamomile_tea`
+- Chanterelle Mushroom - `cp:chanterelle`
+- Cheese - `cp:cheese`
+- Cheese Slice - `cp:cheese_slice`
+- Cheese Wedge - `cp:cheese_wedge`
+- Cheese Wheel - `cp:cheese_wheel`
+- Cheeseburger - `cp:cheeseburger`
+- Cheesecake - `cp:cheesecake`
+- Cherries - `cp:cherries`
+- Cherry Pie - `cp:cherry_pie`
+- Chestnut - `cp:chestnut`
+- Chicken Drumstick - `cp:chicken_drumstick`
+- Chicken Noodle Soup - `cp:chicken_noodle_soup`
+- Chicken Nuggets - `cp:chicken_nuggets`
+- Chili - `cp:chili`
+- Chocolate Donut - `cp:chocolate_donut`
+- Cinnamon Roll - `cp:cinnamon_roll`
+- Citrus Tea Bag - `cp:citrus_tea`
+- Clam - `cp:clam`
+- Coconut - `cp:coconut`
+- Coconut Half - `cp:coconut_half`
+- Coffee - `cp:coffee_cup`
+- Cola - `cp:cola`
+- Cooked Bacon - `cp:bacon_cooked`
+- Cooked Shrimp - `cp:cooked_shrimp`
+- Coral Fruit Snack - `cp:coral_snack`
+- Corn - `cp:corn`
+- Corn Cob - `cp:corn_cob`
+- Corn Dog - `cp:corn_dog`
+- Corn Kernels - `cp:corn_kernels`
+- Crab - `cp:crab`
+- Cracked Coconut - `cp:coconut_cracked`
+- Cranberry - `cp:cranberry`
+- Cremini Mushroom - `cp:cremini_mushroom`
+- Crimson Fungus Pastry - `cp:crimson_pastry`
+- Croissant - `cp:croissant`
+- Cucumber - `cp:cucumber`
+- Curry - `cp:curry`
+- Date - `cp:date`
+- Deviled Eggs - `cp:deviled_eggs`
+- Dragon Fruit - `cp:dragon_fruit`
+- Dragon Scale Jerky - `cp:dragon_jerky`
+- Dumplings - `cp:dumplings`
+- Durian - `cp:durian`
+- Edamame - `cp:edamame`
+- Eggplant - `cp:eggplant`
+- Elderberry - `cp:elderberry`
+- Empanada - `cp:empanada`
+- Ender Doughnut - `cp:ender_doughnut`
+- Enoki Mushroom - `cp:enoki`
+- Falafel - `cp:falafel`
+- Fennel - `cp:fennel`
+- Fig - `cp:fig`
+- Filtered Water Bucket - `cp:filtered_water_bucket`
+- Flan - `cp:flan`
+- French Fries - `cp:fries`
+- Fried Egg - `cp:fried_egg`
+- Fried Fish - `cp:fried_fish`
+- Fried Rice - `cp:fried_rice`
+- Fruit Punch - `cp:fruit_punch`
+- Garlic - `cp:garlic`
+- Garlic Bread - `cp:garlic_bread`
+- Gingerbread Man - `cp:gingerbread_man`
+- Glow Squid Ink Noodles - `cp:squid_noodles`
+- Glowing Stardust Shake - `cp:stardust_shake`
+- Golden Apple - `cp:golden_apple`
+- Golden Raspberry - `cp:golden_raspberry`
+- Gooseberry - `cp:gooseberry`
+- Grapefruit - `cp:grapefruit`
+- Grapes - `cp:grapes`
+- Green Beans - `cp:green_beans`
+- Green Tea Bag - `cp:green_tea`
+- Guava - `cp:guava`
+- Half Pizza - `cp:pizza_half`
+- Halved Orange - `cp:orange_halved`
+- Hamburger - `cp:hamburger`
+- Honeycomb - `cp:honey`
+- Honeycomb Cracker - `cp:honeycomb_cracker`
+- Hot Chocolate - `cp:hot_chocolate`
+- Hot Dog - `cp:hot_dog`
+- Ice Cream Cone - `cp:ice_cream_cone`
+- Jackfruit - `cp:jackfruit`
+- Kale - `cp:kale`
+- Kebab - `cp:kebab`
+- Kiwi - `cp:kiwi`
+- Lapis Lollipop - `cp:lapis_lollipop`
+- Lasagna - `cp:lasagna`
+- Lavender Tea Bag - `cp:lavender_tea`
+- Leek - `cp:leek`
+- Lemon - `cp:lemon`
+- Lemonade - `cp:lemonade`
+- Lettuce - `cp:lettuce`
+- Lime - `cp:lime`
+- Limeade - `cp:limeade`
+- Lingonberry - `cp:lingonberry`
+- Lobster - `cp:lobster`
+- Lychee - `cp:lychee`
+- Mac and Cheese - `cp:mac_and_cheese`
+- Macarons - `cp:macarons`
+- Magma Cream Tart - `cp:magma_tart`
+- Mandarin - `cp:mandarin`
+- Mango - `cp:mango`
+- Mangosteen - `cp:mangosteen`
+- Maple Syrup - `cp:maple_syrup`
+- Matcha Tea Bag - `cp:matcha_tea`
+- Melted Popsicle - `cp:popsicle_melted`
+- Milkshake - `cp:milkshake`
+- Mint Tea Bag - `cp:mint_tea`
+- Moon Cheese Wheel - `cp:moon_cheese`
+- Morel Mushroom - `cp:morel`
+- Muffin - `cp:muffin`
+- Mushroom Bread - `cp:mushroom_bread`
+- Mycelium Muffin - `cp:mycelium_muffin`
+- Nachos - `cp:nachos`
+- Nectarine - `cp:nectarine`
+- Neptune's Taco - `cp:neptunes_taco`
+- Nether Wart Stew - `cp:nether_stew`
+- Obsidian Cake Slice - `cp:obsidian_cake`
+- Okra - `cp:okra`
+- Omelette - `cp:omelette`
+- Onion Rings - `cp:onion_rings`
+- Orange - `cp:orange`
+- Oyster - `cp:oyster`
+- Paella - `cp:paella`
+- Pancakes - `cp:pancakes`
+- Papaya - `cp:papaya`
+- Parsnip - `cp:parsnip`
+- Passion Fruit - `cp:passion_fruit`
+- Pea Pod - `cp:pea_pod`
+- Peach - `cp:peach`
+- Pear - `cp:pear`
+- Peeled Banana - `cp:peeled_banana`
+- Peeled Orange - `cp:orange_peeled`
+- Peeled Tangerine - `cp:tangerine_peeled`
+- Persimmon - `cp:persimmon`
+- Pierogi - `cp:pierogi`
+- Pine Nuts - `cp:pine_nuts`
+- Pineapple - `cp:pineapple`
+- Pizza (Slice Gone) - `cp:pizza_bite`
+- Pizza Slice - `cp:pizza_slice`
+- Plum - `cp:plum`
+- Pomegranate - `cp:pomegranate`
+- Popcorn - `cp:popcorn`
+- Popsicle - `cp:popsicle`
+- Portobello Mushroom - `cp:portobello_mushroom`
+- Potato Chips - `cp:potato_chips`
+- Pretzel - `cp:pretzel`
+- Prickly Pear - `cp:prickly_pear`
+- Prismarine Pretzel - `cp:prismarine_pretzel`
+- Pumpkin Seeds - `cp:pumpkin_seeds`
+- Pumpkin Spice Shake - `cp:pumpkin_shake`
+- Quesadilla - `cp:quesadilla`
+- Quiche Slice - `cp:quiche`
+- Quince - `cp:quince`
+- Radish - `cp:radish`
+- Rainbow Sushi Roll - `cp:rainbow_sushi`
+- Rambutan - `cp:rambutan`
+- Ramen - `cp:ramen`
+- Raspberry - `cp:raspberry`
+- Raw Bacon - `cp:bacon_raw`
+- Red Bell Pepper - `cp:bell_pepper`
+- Red Grapes - `cp:red_grapes`
+- Red Onion - `cp:red_onion`
+- Redcurrant - `cp:redcurrant`
+- Rhubarb - `cp:rhubarb`
+- Roast Chicken - `cp:roast_chicken`
+- S'more - `cp:smore`
+- Salad - `cp:salad`
+- Salmon - `cp:salmon`
+- Samosa - `cp:samosa`
+- Sandwich - `cp:sandwich`
+- Scallops - `cp:scallops`
+- Scrambled Eggs - `cp:scrambled_eggs`
+- Sea Pickle Pasta - `cp:sea_pickle_pasta`
+- Seafood Boil - `cp:seafood_boil`
+- Seaweed Salad - `cp:seaweed_salad`
+- Shredded Cheese - `cp:shredded_cheese`
+- Shredded Coconut - `cp:shredded_coconut`
+- Shrimp - `cp:shrimp`
+- Sliced Tomato - `cp:tomato_sliced`
+- Sliders - `cp:sliders`
+- Slime Jello - `cp:slime_jello`
+- Smoothie - `cp:smoothie`
+- Spaghetti and Meatballs - `cp:spaghetti_meatballs`
+- Spider Eye Kebab - `cp:spider_kebab`
+- Spinach - `cp:spinach`
+- Squid - `cp:squid`
+- Star Fruit - `cp:star_fruit`
+- Strawberry - `cp:strawberry`
+- Strawberry Donut - `cp:strawberry_donut`
+- Strawberry Popsicle - `cp:popsicle_strawberry`
+- Sugar Cube - `cp:sugar_cube`
+- Sunflower Seeds - `cp:sunflower_seeds`
+- Sushi Rolls - `cp:sushi`
+- Sweet Potato - `cp:sweet_potato`
+- Taco - `cp:taco`
+- Tea - `cp:tea`
+- Toast - `cp:toast`
+- Toaster Pastry - `cp:toaster_pastry`
+- Tomato - `cp:tomato`
+- Tomato Sauce - `cp:tomato_sauce`
+- Tomato Soup - `cp:tomato_soup`
+- Tomed Sandwich - `cp:tome_sandwich`
+- Truffle - `cp:truffle`
+- Turnip - `cp:turnip`
+- Turtle Egg Omelet - `cp:turtle_omelet`
+- Void-Berry Jam - `cp:voidberry_jam`
+- Volcanic Curry Bowl - `cp:volcanic_curry`
+- Waffle - `cp:waffle`
+- Warped Fungus Tart - `cp:warped_tart`
+- Watercress - `cp:watercress`
+- Watermelon - `cp:watermelon`
+- Whole Pizza - `cp:pizza_whole`
+- Yam - `cp:yam`
+- Yellow Onion - `cp:onion`
+- Zucchini - `cp:zucchini`

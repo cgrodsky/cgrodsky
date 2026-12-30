@@ -3,3 +3,6 @@ cooking-plus/build/CookingPlus_BP/
 cooking-plus/build/CookingPlus_RP/
 __pycache__/
 cooking-plus/prototypes/tests/*_built.js
+# the stock sound files Cam picked (Pixabay): their licence does not allow passing the plain files on,
+# so only the converted ones in cooking-plus/build/sounds/ are kept here - see SOURCES.md in that folder
+cooking-plus/assets/uploads/sounds/*.mp3

@@ -1,17 +1,17 @@
 import { world, system } from "@minecraft/server";
 import * as mc from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
+import { UI_BTN, UI_FLAG, UI_SCREENS } from "./cp_ui.js";      // made by build/cp_ui.py: the painted machine screens
 
 // Step a block's cp:anim state through 0..4 repeatedly to play the animation.
-const animating = new Set();        // location keys with a chain in progress (don't stack)
+const animating = new Map();        // location key -> steps still to play. A second call makes the running chain longer, it never starts a second one.
 function locKey(block) { const l = block.location; return `${l.x},${l.y},${l.z}`; }
 
 function animate(block, cycles) {
-    const k = locKey(block);
-    if (animating.has(k)) return;   // a chain is already running on this block
-    animating.add(k);
+    const k = locKey(block), total = (cycles || 4) * 5;
+    if (animating.has(k)) { if (animating.get(k) < total) animating.set(k, total); return; }
+    animating.set(k, total);
     const dim = block.dimension, loc = { x: block.location.x, y: block.location.y, z: block.location.z };
-    const total = (cycles || 4) * 5;
     let step = 0;
     function stop() {
         animating.delete(k);
@@ -22,10 +22,12 @@ function animate(block, cycles) {
         if (!b || !b.typeId || !b.typeId.startsWith("cp:")) { animating.delete(k); return; }
         try { b.setPermutation(b.permutation.withState("cp:anim", step % 5)); } catch (e) {}
         step++;
-        if (step < total) system.runTimeout(tick, 3); else stop();
+        const left = (animating.get(k) || 0) - 1;
+        if (left > 0) { animating.set(k, left); system.runTimeout(tick, 3); } else stop();
     }
     tick();
 }
+function stopAnimation(block) { const k = locKey(block); if (animating.has(k)) animating.set(k, 1); }   // the next step is the last one
 
 function invOf(player) {
     const c = player.getComponent("minecraft:inventory");
@@ -37,12 +39,29 @@ function alive(x) {
     try { const v = x.isValid; return typeof v === "function" ? v.call(x) === true : v !== false; } catch (e) { return false; }
 }
 
-// Give an item to a player, spawning any overflow so nothing is lost.
+// Give an item to a player, spawning any overflow so nothing is lost. One stack at a time: the game cuts an
+// ItemStack down to the item's stack size without saying so (2 milk buckets would come back as 1).
 function giveItem(player, typeId, count) {
     try {
         const inv = invOf(player);
-        const left = inv.addItem(new mc.ItemStack(typeId, count || 1));
-        if (left) player.dimension.spawnItem(left, player.location);
+        let n = count || 1;
+        while (n > 0) {
+            const stack = new mc.ItemStack(typeId, 1), k = Math.min(n, stack.maxAmount || 1);
+            stack.amount = k; n -= k;
+            const left = inv ? inv.addItem(stack) : stack;
+            if (left) player.dimension.spawnItem(left, player.location);
+        }
+    } catch (e) {}
+}
+// The same for a machine that was broken: its things drop where it stood.
+function dropAt(dim, loc, typeId, count) {
+    try {
+        let n = count || 1;
+        while (n > 0) {
+            const stack = new mc.ItemStack(typeId, 1), k = Math.min(n, stack.maxAmount || 1);
+            stack.amount = k; n -= k;
+            dim.spawnItem(stack, { x: loc.x + 0.5, y: loc.y + 0.5, z: loc.z + 0.5 });
+        }
     } catch (e) {}
 }
 
@@ -62,12 +81,15 @@ function countItem(container, typeId) {
 }
 
 // Remove `need` of an item from a container, across stacks. Returns leftover not removed.
-function removeItem(container, typeId, need) {
+// took (optional): gets [item id, how many] of what was REALLY taken (the Fridge's Egg where the recipe says Egg),
+// so that a machine that is stopped or broken can give exactly that back.
+function removeItem(container, typeId, need, took) {
     for (let i = 0; i < container.size && need > 0; i++) {
         const it = container.getItem(i);
         if (!it || (it.typeId !== typeId && it.typeId !== TWIN[typeId])) continue;
         const take = Math.min(it.amount, need);
         need -= take;
+        if (took) { const t = took.find((x) => x[0] === it.typeId); if (t) t[1] += take; else took.push([it.typeId, take]); }
         if (it.amount === take) container.setItem(i);          // clear slot
         else { it.amount -= take; container.setItem(i, it); }
     }
@@ -94,14 +116,6 @@ function craft(player, recipe) {
         player.sendMessage("§cYou need: §f" + missing.map(([id, n]) => `${n}x ${pretty(id)}`).join(", "));
         return false;
     }
-    if (recipe.cmd) {                                              // output given via command (items ItemStack can't build, e.g. potions)
-        let ok = false;
-        try { player.runCommand(recipe.cmd); ok = true; } catch (e) { ok = false; }
-        if (!ok) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return false; }
-        for (const [id, n] of recipe.inputs) removeItem(c, id, n);
-        player.sendMessage(`§aMade §f${recipe.name || pretty(recipe.out)}§a!`);
-        return true;
-    }
     try { new mc.ItemStack(recipe.out, recipe.n || 1); }           // validate output BEFORE consuming inputs (no silent loss on a bad id)
     catch (e) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return false; }
     for (const [id, n] of recipe.inputs) removeItem(c, id, n);
@@ -115,55 +129,552 @@ function craft(player, recipe) {
 // — they used generated art (2D tree, basket wicker), not Cam's own images. Restore from git
 // (commit 3f252fe) if Cam sends textures. Fruit now comes from the Fridge/Vending/recipes + creative.
 
-// title MUST be the plain machine name ("Teapot", "Fridge", "Water Filter",
-// "Coffee Machine") — the JSON-UI server_form override matches that exact string
-// to paint Cam's GUI image as the menu background. No color codes in the title.
+// Pictures for menu buttons and painted slots. A Cooking Plus item's picture is always at
+// textures/items/cp_<name>. The vanilla ones were checked against Mojang's 1.26.70 pack.
+const VANILLA_ICON = {
+    "minecraft:sugar": "textures/items/sugar",            "minecraft:cocoa_beans": "textures/items/dye_powder_brown",
+    "minecraft:kelp": "textures/items/kelp",              "minecraft:fern": "textures/blocks/fern_carried",
+    "minecraft:dandelion": "textures/blocks/flower_dandelion", "minecraft:allium": "textures/blocks/flower_allium",
+    "minecraft:cactus": "textures/blocks/cactus_side",
+};
+function iconOf(id) {
+    if (!id) return undefined;
+    return id.startsWith("cp:") ? "textures/items/cp_" + id.slice(3) : VANILLA_ICON[id];
+}
+// One menu button for a recipe / handout, with the picture of what it gives.
+function addButton(form, text, id) {
+    const ic = iconOf(id);
+    if (ic) form.button(text, ic); else form.button(text);
+}
+function itemOf(o) { return o.give || (o.recipe && o.recipe.out); }
+// "Hot Dog §8(bread+pork+ketchup)" -> name "Hot Dog", needs "bread+pork+ketchup"
+function labelOf(o) {
+    const m = /^(.*?)\s*(?:§8)?\((.*)\)$/.exec(o.t);
+    return m ? { name: m[1], needs: m[2] } : { name: o.t, needs: "" };
+}
+function missing(player, recipe) {
+    const c = invOf(player);
+    return c ? recipe.inputs.filter(([id, n]) => countItem(c, id) < n) : [];
+}
+// "Need: Bread Loaf, Porkchop" for a painted screen's info line (px wide). The names follow the button's own
+// colour (§r), so they stay readable when the button turns green under the mouse. If the line is too long to
+// show whole, the recipe's short text takes its place in red ("bread+pork+ketchup"): nothing is cut off.
+function needNote(miss, o, px) {
+    const full = "§4Need:§r " + miss.map(([id, n]) => (n > 1 ? n + " " : "") + pretty(id)).join(", ");
+    const short = labelOf(o).needs;
+    return (textWidth(full) <= (px || 9999) || !short) ? full : "§4" + short;
+}
+// How wide a text is in Minecraft's font, in menu pixels (colour codes take no room), and a cut that fits.
+// The painted screens' info button shows two lines; a longer line would push the second one out of sight.
+const NARROW = { i: 2, l: 3, t: 4, I: 4, f: 5, k: 5, " ": 4, "!": 2, ".": 2, ",": 2, ":": 2, ";": 2, "'": 3, "|": 2,
+                 "(": 5, ")": 5, "[": 4, "]": 4, "*": 5, '"': 5, "<": 5, ">": 5, "@": 7, "~": 7 };
+function textWidth(t) {
+    let w = 0;
+    for (let i = 0; i < t.length; i++) { if (t[i] === "§") { i++; continue; } w += NARROW[t[i]] || 6; }
+    return w;
+}
+function fitText(t, px) {
+    if (textWidth(t) <= px) return t;
+    let cut = t;
+    while (cut.length > 1 && textWidth(cut + "...") > px) cut = cut.slice(0, -1);
+    return cut.replace(/§$/, "") + "...";
+}
+// Do what a menu entry stands for: make the recipe, or hand the item out. Says how it went: ok, and one short
+// line (the painted screens show it; the chat gets the same messages as always).
+function makeNow(player, o, px) {
+    const name = labelOf(o).name;
+    if (o.recipe) {
+        const miss = missing(player, o.recipe);
+        if (craft(player, o.recipe)) return { ok: true, note: `§2Made§r ${o.recipe.n > 1 ? o.recipe.n + "x " : ""}${name}!` };
+        return { ok: false, note: miss.length ? needNote(miss, o, px) : "§4That did not work." };
+    }
+    giveItem(player, o.give, o.n || 1);
+    player.sendMessage(`§aHere's your ${pretty(o.give)}!`);
+    return { ok: true, note: `§2Took:§r ${name}` };
+}
+function useOption(player, o, px) { return makeNow(player, o, px).note; }
+
+// A plain Minecraft list. Its title must NOT start with the painted-screen marker (see build/cp_ui.py),
+// or the resource pack would paint a machine picture over it.
 function menu(player, title, body, options) {
     const f = new ActionFormData().title(title).body(body || "");
-    for (const o of options) f.button(o.t);
+    for (const o of options) addButton(f, o.t, itemOf(o));
     system.run(() => {
         if (!alive(player)) return;                                // the player left in the meantime (show() throws then)
         f.show(player).then((r) => {
             if (r.canceled || r.selection === undefined) return;
             const o = options[r.selection];
             if (!o || o.t === "Close") return;
-            if (o.recipe) craft(player, o.recipe);                 // real recipe: consume inputs -> output
-            else if (o.give) { giveItem(player, o.give, o.n || 1); player.sendMessage(`§aHere's your ${pretty(o.give)}!`); }
+            if (o.recipe || o.give) useOption(player, o);          // real recipe: consume inputs -> output; handout: give it
             else if (o.book) showCookbook(player);
             else player.sendMessage(`§aCooking Plus: §f${o.t} §7— coming soon!`);
         }).catch(() => {});
     });
 }
 
-// v0.8 EXACT UI: machines that have one of Cam's painted GUI images.
-const GUI_MACHINES = new Set(["cp:teapot","cp:fridge","cp:water_filter","cp:coffee","cp:microwave"]);
-// Open a machine. For GUI machines: show Cam's PNG as the WHOLE menu (the server_form.json override
-// hides Minecraft's box/title/buttons for a machine-name title and paints the image, with one
-// invisible full-image tap-zone = button index 0). Tapping the art opens the recipe picker, whose
-// title has NO machine name so it stays a normal list. Non-GUI machines keep the plain list.
-function openMachine(player, mid, skipImage) {
+// ================= what a machine holds (v0.20.3) =================
+// The Teapot's water and heat, the Coffee Machine's power, the Microwave's switch and whatever a machine is
+// busy with belong to the BLOCK, not to the player: one world dynamic property per machine, named after its
+// place. No property = a machine as Cam painted it (tank full, fire on HI, 5 power bars, switched on, empty).
+//   st.w   Teapot: cups of water (a Water Bucket fills the tank)      st.h   Teapot: heat (a Coal gives 3, a tea uses 1)
+//   st.p   Coffee Machine: power bars (Redstone Dust gives 2, a drink uses 1)      st.on  Microwave: the switch
+//   st.job what a timed machine is busy with: { out, n, name: the recipe's name on the screen, took: what was
+//          taken from the player, t0: start, ms: how long, by: who started it, tier: the fire it started on,
+//          fin: the run's end was booked }
+// Time is the real clock (Date.now), so a run goes on while the menu is closed and across a world reload.
+const HEX = "0123456789abcdef";
+const TIER = ["OFF", "LOW", "MED", "HI"];
+const WORKING = { "cp:teapot": "Brewing...", "cp:microwave": "Cooking...", "cp:water_filter": "Filtering..." };   // the plain list
+// A painted screen stays open while the machine runs, and its picture shows how far it is (the clock, the bars).
+// The words beside the picture cannot change while it is open, so they say nothing that is only true for a
+// moment: no "Cooking...", no seconds - they stay right when the run ends under the open screen.
+const WHEN_READY = { "cp:teapot": "Ready when the bar is full", "cp:microwave": "Ready at 00:00", "cp:water_filter": "Ready when the bar is full" };
+const NOT_YET = { "cp:teapot": "§4Wait§r until the bar is full", "cp:microwave": "§4Wait§r until it says 00:00", "cp:water_filter": "§4Wait§r until the bar is full" };   // TAKE pressed too early
+const LIVE_MACHINES = new Set(Object.keys(UI_SCREENS).filter((mid) => UI_SCREENS[mid].live));
+function tierOf(h, live) { return h > 0 ? Math.ceil(3 * h / live.heat) : 0; }     // the Teapot's fire: 0 out, 1 LOW, 2 MED, 3 HI
+function whereOf(block) { const l = block.location; return { dim: block.dimension.id, x: l.x, y: l.y, z: l.z }; }
+function stateKey(w) { return `cpm:${w.dim}|${w.x},${w.y},${w.z}`; }
+function blockAt(w) { try { return world.getDimension(w.dim).getBlock({ x: w.x, y: w.y, z: w.z }); } catch (e) { return undefined; } }
+// Is that machine still standing there? (Broken, blown up or in an unloaded chunk: no.)
+function machineAt(mid, w) { try { const b = blockAt(w); return !!b && b.typeId === mid; } catch (e) { return false; } }
+function loadState(mid, w) {
+    let st = null;
+    try { const raw = world.getDynamicProperty(stateKey(w)); if (typeof raw === "string") st = JSON.parse(raw); } catch (e) {}
+    if (!st || typeof st !== "object" || st.m !== mid) st = { m: mid };
+    const live = (UI_SCREENS[mid] && UI_SCREENS[mid].live) || {};
+    const num = (v, hi, start) => (Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.floor(v))) : start);
+    if (mid === "cp:teapot") { st.w = num(st.w, live.water, live.water); st.h = num(st.h, live.heat, live.heat); }
+    if (mid === "cp:coffee") st.p = num(st.p, live.bars, live.start);
+    if (mid === "cp:microwave") st.on = st.on === 0 ? 0 : 1;
+    const j = st.job;
+    if (j && !(typeof j.out === "string" && Array.isArray(j.took) && Number.isFinite(j.t0) && Number.isFinite(j.ms))) delete st.job;
+    return st;
+}
+function saveState(w, st) { try { world.setDynamicProperty(stateKey(w), JSON.stringify(st)); } catch (e) {} }
+function clearState(w) { try { world.setDynamicProperty(stateKey(w), undefined); } catch (e) {} }
+// Bring a machine up to date with the clock. Returns 0 = nothing in it, 1 = running, 2 = done (the result waits).
+function settle(mid, w, st) {
+    const job = st.job;
+    if (!job) return 0;
+    if (job.fin) return 2;                                           // its end is booked: done, whatever the clock says now
+    const now = Date.now();
+    if (now < job.t0) { job.t0 = now; saveState(w, st); }             // the clock was set back: count from now
+    if (now - job.t0 < job.ms) return 1;
+    job.fin = 1;                                                     // just finished: book what the run used up
+    if (mid === "cp:teapot") st.h = Math.max(0, st.h - 1);
+    saveState(w, st);
+    return 2;
+}
+// What a run is called on the screen: the recipe's own name ("Green Tea"; the item itself is a "Green Tea Bag").
+function jobName(job) { return (typeof job.name === "string" && job.name) || pretty(job.out); }
+function secsLeft(job) { return Math.max(1, Math.ceil((job.ms - (Date.now() - job.t0)) / 1000)); }
+function soundAt(w, id, volume) {
+    try { world.getDimension(w.dim).playSound(id, { x: w.x + 0.5, y: w.y + 0.5, z: w.z + 0.5 }, volume ? { volume } : undefined); } catch (e) {}
+}
+function stopSoundNear(w, id) {
+    try {
+        for (const p of world.getDimension(w.dim).getPlayers({ location: { x: w.x, y: w.y, z: w.z }, maxDistance: 48 })) {
+            try { p.runCommand("stopsound @s " + id); } catch (e) {}
+        }
+    } catch (e) {}
+}
+function beep(player) { try { player.playSound("cp.microwave_button"); } catch (e) {} }
+
+// Start a timed machine: take the ingredients now, the result waits in the machine when the time is up.
+// Returns nothing when it started, else one short line saying why not.
+function startRun(player, mid, w, st, o, px) {
+    const live = UI_SCREENS[mid].live, recipe = o.recipe, c = invOf(player);
+    if (!recipe || !c) return "§4That did not work.";
+    if (mid === "cp:microwave" && !st.on) return "§4It is off.§r Tap the switch";
+    if (mid === "cp:teapot" && st.w < 1) return "§4No water!§r Tap the tank";
+    if (mid === "cp:teapot" && st.h < 1) return "§4No heat!§r Tap the fire";
+    const miss = missing(player, recipe);
+    if (miss.length) {
+        player.sendMessage("§cYou need: §f" + miss.map(([id, n]) => `${n}x ${pretty(id)}`).join(", "));
+        return needNote(miss, o, px);
+    }
+    try { new mc.ItemStack(recipe.out, 1); }                         // a bad id must not cost the ingredients
+    catch (e) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return "§4That did not work."; }
+    const took = [];
+    for (const [id, n] of recipe.inputs) removeItem(c, id, n, took);
+    const tier = mid === "cp:teapot" ? tierOf(st.h, live) : 1;
+    const ms = 1000 * live.secs[mid === "cp:teapot" ? tier - 1 : 0];
+    st.job = { out: recipe.out, n: recipe.n || 1, name: labelOf(o).name, took, t0: Date.now(), ms, by: player.id, tier };
+    if (mid === "cp:teapot") st.w -= 1;
+    saveState(w, st);
+    if (mid === "cp:microwave") soundAt(w, "cp.microwave_run");     // Cam's sound: 15 s of hum, then the beeps
+    else if (mid === "cp:teapot") soundAt(w, "random.fizz", 0.5);
+    else soundAt(w, "bucket.empty_water");
+    const block = blockAt(w);
+    if (block && MACHINE_META[mid].anim) animate(block, Math.ceil(ms / 750));   // one round of the block's animation = 15 ticks
+    ringWhenDone(mid, w, st.job.t0, Math.ceil(ms / 50) + 2, 0);
+    return undefined;
+}
+// More fire under a tea that is brewing: the part still to go takes the time of the new fire. The flames and the
+// bar on the screen follow by themselves - both are drawn from the job.
+function hurry(mid, w, st, live) {
+    const job = st.job, tier = tierOf(st.h, live);
+    if (!job || job.fin || tier <= job.tier) return;
+    const now = Date.now(), ms = 1000 * live.secs[tier - 1];
+    const done = Math.max(0, Math.min(1, (now - job.t0) / job.ms));    // how much of the tea is brewed already
+    const t0 = Math.round(now - done * ms);
+    job.t0 = t0 === job.t0 ? t0 - 1 : t0; job.ms = ms; job.tier = tier;   // never the old start: the older timer must not ring too
+    const left = Math.max(0, job.t0 + ms - now);
+    ringWhenDone(mid, w, job.t0, Math.ceil(left / 50) + 2, 0);       // (the older timer sees another t0 and does nothing)
+    const b = blockAt(w);                                            // the block's own animation ends with the tea: one step = 3 ticks
+    if (b && animating.has(locKey(b))) animating.set(locKey(b), Math.max(1, Math.ceil(left / 150)));
+}
+// When the time is up: a "ding" at the machine (the Microwave's own beeps are part of its sound) and a line
+// for the player who started it. Lost on a world reload - the result waits in the machine all the same.
+function ringWhenDone(mid, w, t0, ticks, tries) {
+    system.runTimeout(() => {
+        try {
+            if (!machineAt(mid, w)) return;
+            const st = loadState(mid, w);
+            if (!st.job || st.job.t0 !== t0) return;                 // stopped, taken or started again by now
+            if (settle(mid, w, st) !== 2) {                          // not yet (the clock was set back, or a tick early): come back when it is
+                const left = st.job.ms - (Date.now() - st.job.t0);
+                if (tries < 4) ringWhenDone(mid, w, st.job.t0, Math.max(5, Math.ceil(left / 50) + 2), tries + 1);
+                return;
+            }
+            if (mid !== "cp:microwave") soundAt(w, "random.orb", 0.6);
+            const p = world.getEntity(st.job.by);
+            if (p && alive(p)) p.onScreenDisplay.setActionBar(`§a${jobName(st.job)} is ready!`);
+        } catch (e) {}
+    }, ticks);
+}
+// Take the finished thing out of a machine. Returns the line for the info button.
+function takeResult(player, w, st) {
+    const job = st.job;
+    delete st.job; saveState(w, st);                                 // first: whatever happens next, it is handed out once
+    try { new mc.ItemStack(job.out, 1); }
+    catch (e) { for (const [id, n] of job.took) giveItem(player, id, n); return "§4That did not work."; }
+    giveItem(player, job.out, job.n);
+    for (const [id, n] of job.took) if (id === "minecraft:milk_bucket") giveItem(player, "minecraft:bucket", n);   // the empty buckets
+    const many = job.n > 1 ? job.n + "x " : "";
+    player.sendMessage(`§aMade §f${many}${pretty(job.out)}§a!`);
+    try { player.playSound("random.pop"); } catch (e) {}
+    return `§2Made§r ${many}${jobName(job)}!`;
+}
+// Stop a running machine: everything that went in comes back.
+function stopRun(player, w, st) {
+    const job = st.job;
+    delete st.job; saveState(w, st);
+    for (const [id, n] of job.took) giveItem(player, id, n);
+    stopSoundNear(w, "cp.microwave_run");
+    const b = blockAt(w); if (b) stopAnimation(b);
+}
+// A machine was broken, blown up or replaced: what it held drops where it stood (the finished dish, or the
+// ingredients if it was still running), and its place is forgotten.
+function spill(dim, loc) {
+    const w = { dim: dim.id, x: loc.x, y: loc.y, z: loc.z };
+    let mid = null;
+    try { const raw = world.getDynamicProperty(stateKey(w)); if (typeof raw === "string") mid = JSON.parse(raw).m; } catch (e) {}
+    if (!mid) { clearState(w); return; }
+    const st = LIVE_MACHINES.has(mid) ? loadState(mid, w) : {};
+    clearState(w);
+    const job = st.job;
+    if (!job) return;
+    let out = !!job.fin || Date.now() - job.t0 >= job.ms;
+    if (out) { try { new mc.ItemStack(job.out, 1); } catch (e) { out = false; } }
+    if (out) {
+        dropAt(dim, loc, job.out, job.n);
+        for (const [id, n] of job.took) if (id === "minecraft:milk_bucket") dropAt(dim, loc, "minecraft:bucket", n);
+    } else for (const [id, n] of job.took) dropAt(dim, loc, id, n);
+    if (mid === "cp:microwave") stopSoundNear(w, "cp.microwave_run");
+}
+// The place of this machine still holds what ANOTHER kind of machine left there (a command swapped the
+// block): that drops out before this machine is used.
+function claim(mid, w) {
+    try {
+        const raw = world.getDynamicProperty(stateKey(w));
+        if (typeof raw === "string" && JSON.parse(raw).m !== mid) spill(world.getDimension(w.dim), w);
+    } catch (e) {}
+}
+// A machine can also go away without a player breaking it: a piston pushes it, a command replaces it (seen on a
+// real 1.26.71 server: a piston does push these blocks, and what they held stayed behind at the old place for
+// good). So every few seconds each place that has something saved is looked at: if that machine no longer
+// stands there - and the place is loaded - what it held drops out there.
+const SWEEP_TICKS = 100;
+system.runInterval(() => {
+    try {
+        for (const id of world.getDynamicPropertyIds()) {
+            const m = /^cpm:(.+)\|(-?\d+),(-?\d+),(-?\d+)$/.exec(id);
+            if (!m) continue;
+            const w = { dim: m[1], x: +m[2], y: +m[3], z: +m[4] };
+            const b = blockAt(w);
+            if (!b) continue;                                        // not loaded now: look again later
+            let tid, mid = null;
+            try { tid = b.typeId; } catch (e) { continue; }
+            try { mid = JSON.parse(world.getDynamicProperty(id)).m; } catch (e) {}
+            if (tid !== mid) spill(world.getDimension(w.dim), w);
+        }
+    } catch (e) {}
+}, SWEEP_TICKS);
+
+// ================= painted machine screens (v0.20.3) =================
+// Five machines open with Cam's picture as the whole menu. It is an ordinary form: the resource pack
+// (ui/server_form.json) draws the picture for its title and ties tap spots on the picture to the form's
+// buttons BY NUMBER. So the buttons below must stay in exactly this order (UI_BTN, from build/cp_ui.py):
+//   0 "<"   1 the info line (opens the full list)   2 ">"   3 the make button
+//   then: a "craft" screen sends the result slot and its ingredient slots (only if the picture has them),
+//         the Fridge ("store") sends the 27 shelves of the page,
+//   last: the screen's live parts (scr.extras: the Teapot's water and fire, the POWER meter, STOP, the switch).
+// The title is  <screen marker> + <flags> + <name>. The flags tell the picture what the machine holds and how
+// far a run is (colour codes again, see FLAGS in build/cp_ui.py): the picture draws the tank, the flames, the
+// power bars, the clock and the bars from them.
+// Every press closes the form; it is opened again at once with the new state. In a world without the
+// resource pack the very same form is a normal list with readable buttons. plain = that list on purpose
+// (sneak + empty hand): a title without the marker, so the resource pack leaves it alone.
+const uiSel = new Map();            // "<player id>|<machine>" -> chosen recipe (craft) / page (store)
+const lastPress = new Map();        // player id -> tick of the last button press in a machine menu
+const uiWorks = new Set();          // players from whom a press on a painted screen has arrived
+const uiHinted = new Set();         // players who were told about the plain list
+function flag(what, ...values) { return "§" + UI_FLAG[what] + values.map((v) => "§" + HEX[v]).join(""); }
+// What the picture shows of a machine's gauges (the numbers that go into the title).
+function gauges(mid, st, phase, live) {
+    if (mid === "cp:teapot") return { water: st.w, heat: st.h, flames: phase === 1 ? st.job.tier : tierOf(st.h, live) };
+    if (mid === "cp:coffee") return { bars: st.p };
+    if (mid === "cp:microwave") return { on: st.on };
+    return {};
+}
+// now = gauges() of this screen. was = gauges() of the screen this one replaces (a press closed it): a gauge
+// that changed is shown moving from its old value to the new one.
+function liveFlags(mid, scr, st, phase, now, was) {
+    const live = scr.live;
+    let f = "";
+    for (const what in now) f += flag(what, now[what]);
+    if (scr.timed) {
+        f += flag("run", phase);
+        if (phase === 1) {                                           // how far it is: the picture goes on from there by itself
+            const k = Math.max(0, Math.min(live.steps - 1, Math.floor((Date.now() - st.job.t0) * live.steps / st.job.ms)));
+            const digits = live.digits === 2 ? [k >> 4, k & 15] : [k];
+            f += mid === "cp:teapot" ? flag("step", st.job.tier, ...digits) : flag("step", ...digits);
+        }
+    }
+    if (was) {
+        for (const what in now) {
+            const move = live.moves && live.moves[what];
+            if (move && was[what] !== undefined && move.pairs.includes(`${was[what]}>${now[what]}`)) f += flag("move", move.kind, was[what], now[what]);
+        }
+    }
+    return f;
+}
+// The words of a live part's button: what pointing at it shows, and what the plain list shows.
+function extraText(mid, what, st, live) {
+    if (what === "water") return `Water: ${st.w} of ${live.water}` + (st.w < live.water ? "\nTap: fill it with a Water Bucket" : "");
+    if (what === "fuel") return `Heat: ${TIER[tierOf(st.h, live)]}` + (st.h <= live.heat - 3 ? "\nTap: add Coal" : "");
+    if (what === "stop") return "STOP";
+    if (mid === "cp:coffee") return `Power: ${st.p} of ${live.bars}` + (st.p < live.bars ? "\nTap: add Redstone Dust" : "");
+    return `Power switch: ${st.on ? "ON" : "OFF"}`;
+}
+// A press on a live part. Returns the line for the info button (false = close the menu).
+function useExtra(player, mid, w, st, phase, what) {
+    const live = UI_SCREENS[mid].live, c = invOf(player);
+    if (!c) return undefined;
+    if (what === "water") {
+        if (st.w >= live.water) return "The tank is full.";
+        const id = ["minecraft:water_bucket", "cp:filtered_water_bucket"].find((x) => countItem(c, x) > 0);
+        if (!id) return "§4Need:§r Water Bucket";
+        removeItem(c, id, 1); giveItem(player, "minecraft:bucket", 1);
+        st.w = live.water; saveState(w, st); soundAt(w, "bucket.empty_water");
+        return "§2Filled§r the tank.";
+    }
+    if (what === "fuel") {
+        if (st.h > live.heat - 3) return "Hot enough already.";
+        const id = ["minecraft:coal", "minecraft:charcoal"].find((x) => countItem(c, x) > 0);
+        if (!id) return "§4Need:§r Coal";
+        removeItem(c, id, 1);
+        st.h = Math.min(live.heat, st.h + 3);
+        if (phase === 1) hurry(mid, w, st, live);                    // a tea is brewing: the rest of it goes faster
+        saveState(w, st); soundAt(w, "fire.ignite");
+        return `§2Heat:§r ${TIER[tierOf(st.h, live)]}`;
+    }
+    if (what === "power" && mid === "cp:coffee") {
+        if (st.p >= live.bars) return "Power is full.";
+        if (countItem(c, "minecraft:redstone") < 1) return "§4Need:§r Redstone Dust";
+        removeItem(c, "minecraft:redstone", 1);
+        st.p = Math.min(live.bars, st.p + 2); saveState(w, st); soundAt(w, "random.click");
+        return `§2Power:§r ${st.p} of ${live.bars}`;
+    }
+    if (what === "power") {                                          // the Microwave's switch
+        beep(player);
+        st.on = st.on ? 0 : 1;
+        if (!st.on && phase === 1) { stopRun(player, w, st); return "§4Off.§r Items are back."; }   // stopRun saves
+        saveState(w, st);
+        return st.on ? "§2Switched on." : "§4Switched off.";
+    }
+    if (what === "stop") {
+        beep(player);
+        if (phase === 0) return false;                               // nothing in it: STOP closes the menu
+        if (phase === 2) return "§2Ready!§r Tap TAKE";
+        stopRun(player, w, st);
+        return "§4Stopped.§r Items are back.";
+    }
+    return undefined;
+}
+// The make button (or the result slot) of a craft screen. Returns the line for the info button.
+function pressMake(player, mid, w, st, phase, o, px, plain) {
+    const scr = UI_SCREENS[mid];
+    if (!scr.timed) {                                                // the Coffee Machine: made at once, one power bar per drink
+        if (st.p < 1) return "§4No power!§r Tap POWER";
+        const made = makeNow(player, o, px);
+        if (made.ok) { st.p -= 1; saveState(w, st); soundAt(w, "cp.coffee_pour"); }   // Cam's sound
+        return made.note;
+    }
+    let note;
+    if (phase === 1) note = plain ? `§4Not done:§r ${secsLeft(st.job)} s left` : NOT_YET[mid];
+    else if (phase === 2) note = takeResult(player, w, st);
+    else note = startRun(player, mid, w, st, o, px);
+    if (mid === "cp:microwave" && (phase !== 0 || note !== undefined)) beep(player);   // (a start has the click of its own sound)
+    return note;
+}
+// A button press arrived: for a moment after it the player is back in the world (the next screen is on its
+// way). A click in that moment must not break the machine or use the thing in the hand - see the guards below.
+function pressed(player, painted) {
+    try { const t = system.currentTick; lastPress.set(player.id, t); machineTap.set(player.id, t); } catch (e) {}
+    if (!painted || uiWorks.has(player.id)) return;
+    uiWorks.add(player.id);
+    try { player.setDynamicProperty("cp:ui_ok", true); } catch (e) {}
+}
+// A painted screen was closed without a single press, and no press has ever come from this player: maybe the
+// picture does not work on that device. Say once how to get the plain list.
+function closedHint(player, r) {
+    try {
+        if (uiWorks.has(player.id) || uiHinted.has(player.id)) return;
+        if (r.cancelationReason !== undefined && String(r.cancelationReason) !== "UserClosed") return;   // "busy": it was never on screen
+        if (player.getDynamicProperty("cp:ui_ok") === true) { uiWorks.add(player.id); return; }
+        uiHinted.add(player.id);
+        player.sendMessage("§7Menu not working? Sneak and tap the machine with an empty hand for a simple list.");
+    } catch (e) {}
+}
+function openPainted(player, mid, w, note, plain, was) {
+    const scr = UI_SCREENS[mid], list = RECIPES[mid] || [];
+    if (!scr || !list.length || !alive(player) || !machineAt(mid, w)) return;
+    const key = `${player.id}|${mid}`, store = scr.kind === "store", live = scr.live;
+    const st = loadState(mid, w), shown = scr.timed ? settle(mid, w, st) : 0, job = shown ? st.job : null;
+    const now = gauges(mid, st, shown, live);
+    const count = store ? Math.ceil(list.length / scr.slots) : list.length;   // pages / recipes to step through
+    const at = (((uiSel.get(key) || 0) % count) + count) % count;
+    uiSel.set(key, at);
+    const px = plain ? 184 : scr.infoW;
+    const two = (a, b) => fitText(a, px) + "\n" + fitText(b, px);
+    const blank = plain ? "§8-" : "";                                // an empty slot: no button on the picture, a dash in the plain list
+    const f = new ActionFormData()
+        .title(plain ? "§eCooking Plus" : scr.mark + liveFlags(mid, scr, st, shown, now, was) + scr.name)
+        .body(plain ? `§l${MACHINE_META[mid].title}§r\n${MACHINE_META[mid].body}` : "");
+    const shelf = [];                                                // store: what each shelf of this page holds
+    const slot = [];                                                 // craft: which ingredient sits in which painted slot
+    f.button("<");
+    if (store) {
+        f.button(two(`Page ${at + 1} of ${count}`, note || "tap a food, or here for a list"));
+        f.button(">");
+        for (let i = 0; i < scr.slots; i++) {
+            const o = list[at * scr.slots + i];
+            shelf.push(o);
+            if (o) addButton(f, labelOf(o).name, itemOf(o)); else f.button(blank);
+        }
+    } else {
+        const o = list[at], L = labelOf(o);
+        const name = job ? jobName(job) : L.name;                    // busy: the screen shows what is in the machine
+        let line = note;
+        if (!line) {
+            const miss = (!shown && o.recipe) ? missing(player, o.recipe) : [];
+            line = shown === 1 ? (plain ? WORKING[mid] : WHEN_READY[mid]) : shown === 2 ? "§2Ready!§r Tap TAKE" : miss.length ? needNote(miss, o, px) : L.needs;
+        }
+        f.button(two(name, line));
+        f.button(">");
+        f.button(shown === 1 && plain ? "WAIT" : shown ? "TAKE" : scr.make);   // (painted: TAKE from the start - a press too early says "not done")
+        if (scr.out) addButton(f, name, job ? job.out : itemOf(o));  // the result slot of the picture
+        if (scr.ings) {                                              // the ingredient slots of the picture
+            for (let i = 0; i < scr.ings; i++) slot.push(null);
+            for (const inp of (job ? job.took : (o.recipe ? o.recipe.inputs : []))) {
+                let s = scr.ingSlot[inp[0]];
+                if (s === undefined || slot[s]) s = scr.ingOrder.find((x) => !slot[x]);
+                if (s !== undefined) slot[s] = inp;                  // more ingredients than slots: the info line names them all
+            }
+            for (const inp of slot) {
+                if (inp) addButton(f, (inp[1] > 1 ? inp[1] + "x " : "") + pretty(inp[0]), inp[0]); else f.button(blank);
+            }
+        }
+    }
+    for (const x of scr.extras) f.button(extraText(mid, x, st, live));
+    try {
+        f.show(player).then((r) => {
+            if (r.canceled || r.selection === undefined) { if (!plain) closedHint(player, r); return; }
+            pressed(player, !plain);
+            if (!alive(player) || !machineAt(mid, w)) return;        // the machine is gone: nothing happens, no new screen
+            const i = r.selection, again = (n) => openPainted(player, mid, w, n, plain, now);   // (now = what this screen showed)
+            claim(mid, w);                                           // (a command may have swapped the machine while the screen was open)
+            const cur = loadState(mid, w), phase = scr.timed ? settle(mid, w, cur) : 0;   // read again: someone else may have used it meanwhile
+            const busy = phase === 1 ? (scr.extras.includes("stop") ? "§4Busy:§r wait or stop it" : "§4Busy:§r please wait")
+                : phase === 2 ? "§4First§r tap TAKE" : null;
+            if (i >= scr.x0) {
+                // STOP and the switch end a run only if THIS screen showed that very run. (On a screen opened before
+                // someone else pressed START, STOP still means "close": it must not hand their things to this player.)
+                if (mid === "cp:microwave" && phase === 1 && !(job && cur.job.t0 === job.t0)) again();
+                else { const n = useExtra(player, mid, w, cur, phase, scr.extras[i - scr.x0]); if (n !== false) again(n); }
+            }
+            else if (i === UI_BTN.prev || i === UI_BTN.next) { if (!busy) uiSel.set(key, at + (i === UI_BTN.prev ? -1 : 1)); again(busy || undefined); }
+            else if (i === UI_BTN.info) { if (busy) again(busy); else pickFromList(player, mid, w, plain); }
+            else if (store) { const o = shelf[i - UI_BTN.store0]; again(o ? useOption(player, o, px) : undefined); }
+            else if (i === UI_BTN.make || i === UI_BTN.out) {
+                // the screen showed another state than the machine has now (someone else took or started it): only show it
+                if (phase !== shown && !(shown === 1 && phase === 2)) again();
+                else again(pressMake(player, mid, w, cur, phase, list[at], px, plain));
+            } else {                                                 // an ingredient slot: say how many of it the player has
+                const inp = slot[i - UI_BTN.ing0], c = invOf(player);
+                if (!inp || !c || phase) { again(); return; }
+                const have = countItem(c, inp[0]);
+                again(`${have >= inp[1] ? "§2" : "§4"}${pretty(inp[0])}:§r ${have} of ${inp[1]}`);
+            }
+        }).catch(() => {});
+    } catch (e) {}
+}
+// The full list of a painted machine (the info line opens it). Picking an entry goes back to the picture:
+// a recipe becomes the chosen one there (the make button makes it), a Fridge food is handed out at once.
+function pickFromList(player, mid, w, plain) {
+    const scr = UI_SCREENS[mid], meta = MACHINE_META[mid], list = RECIPES[mid] || [];
+    if (!alive(player) || !machineAt(mid, w)) return;
+    const store = scr.kind === "store";
+    const f = new ActionFormData().title("§eCooking Plus").body(`§l${meta.title}§r\n${meta.body}`);
+    for (const o of list) addButton(f, o.t, itemOf(o));
+    f.button("§9📖 Recipe Book");
+    f.button("Back");
+    try {
+        f.show(player).then((r) => {
+            const i = (r.canceled || r.selection === undefined) ? -1 : r.selection;
+            if (i >= 0) pressed(player, false);
+            if (!alive(player) || !machineAt(mid, w)) return;
+            if (i === list.length) { showCookbook(player); return; }
+            const o = list[i], key = `${player.id}|${mid}`;
+            if (!o) { if (!(plain && store)) openPainted(player, mid, w, undefined, plain); return; }   // Back, or the list was closed: the picture again
+            if (store) {
+                uiSel.set(key, Math.floor(i / scr.slots));
+                const note = useOption(player, o);
+                if (plain) pickFromList(player, mid, w, true); else openPainted(player, mid, w, note);
+            } else { uiSel.set(key, i); openPainted(player, mid, w, undefined, plain); }
+        }).catch(() => {});
+    } catch (e) {}
+}
+
+// Open a machine: the painted screen if it has one, else the plain list. Sneak + empty hand on a painted
+// machine gives the same menu as a plain list (a way in that needs nothing from the resource pack).
+function openMachine(player, mid, plain, block) {
     const meta = MACHINE_META[mid];
     if (!meta) return;
+    const scr = UI_SCREENS[mid];
+    if (scr) {
+        const w = whereOf(block);
+        claim(mid, w);
+        if (plain && scr.kind === "store") pickFromList(player, mid, w, true);   // the Fridge: the whole list at once
+        else openPainted(player, mid, w, undefined, plain);
+        return;
+    }
     const opts = (RECIPES[mid] || []).slice();
     opts.push({ t: "§9📖 Recipe Book", book: true });
     opts.push({ t: "Close" });
-    const gui = GUI_MACHINES.has(mid);
-    // non-GUI machine, OR sneak+tap fallback on a GUI machine -> go straight to the recipe list
-    // (the sneak fallback guarantees machines stay usable even if the invisible tap-zone needs tuning)
-    if (!gui || skipImage) {
-        if (gui) menu(player, "§eCooking Plus", `§l${meta.title}§r\n${meta.body}`, opts);
-        else menu(player, meta.title, meta.body, opts);
-        return;
-    }
-    // GUI machine: Cam's PNG IS the whole menu; tapping the art (invisible button 0) opens the list
-    const entry = new ActionFormData().title(meta.title).body("").button("");
-    system.run(() => {
-        if (!alive(player)) return;                                // the player left in the meantime
-        entry.show(player).then((r) => {
-            if (r.canceled || r.selection === undefined) return;
-            menu(player, "§eCooking Plus", `§l${meta.title}§r\n${meta.body}`, opts);
-        }).catch(() => {});
-    });
+    menu(player, meta.title, meta.body, opts);
 }
 
 const lastTap = new Map();          // debounce the multi-fire-per-click (MCPE-182172)
@@ -174,8 +685,7 @@ const lastTap = new Map();          // debounce the multi-fire-per-click (MCPE-1
 // Base ingredients come from the Fridge (pantry) or creative; processed items
 // (flour, dough, butter, cheese, sauce, pasta) are themselves craftable below,
 // so the whole tree is self-consistent. Every id here is validated by build QA.
-// name: what the chat calls a result that is handed out by command (the Water Filter's potion is "Clean Water", not "Potion")
-function rcp(label, out, inputs, n, cmd) { return { t: label, recipe: { out, inputs, n: n || 1, cmd, name: cmd ? label.replace(/ §8.*$/, "") : undefined } }; }
+function rcp(label, out, inputs, n) { return { t: label, recipe: { out, inputs, n: n || 1 } }; }
 function gv(label, give) { return { t: label, give }; }
 const MACHINE_META = {
     "cp:blender":      { title: "Blender",         body: "§7Blend, grind or juice:",         anim: 5 },
@@ -299,7 +809,7 @@ const RECIPES = {
         rcp("Quesadilla \u00a78(dough+cheese+pepper)", "cp:quesadilla", [["cp:dough", 1], ["cp:shredded_cheese", 1], ["cp:bell_pepper", 1]]),
         rcp("Empanada \u00a78(dough+chicken+onion)", "cp:empanada", [["cp:dough", 1], ["minecraft:chicken", 1], ["cp:onion", 1]]),
         rcp("Tome Sandwich \u00a78(2 bread+cheese+beef)", "cp:tome_sandwich", [["cp:bread_loaf", 2], ["cp:cheese_slice", 1], ["minecraft:beef", 1]]),
-        rcp("Crimson Pastry \u00a78(dough+crimson fungus+sugar)", "cp:crimson_pastry", [["cp:dough", 1], ["minecraft:crimson_fungus", 1], ["minecraft:sugar", 1]]),
+        rcp("Crimson Pastry \u00a78(dough + crimson fungus + sugar)", "cp:crimson_pastry", [["cp:dough", 1], ["minecraft:crimson_fungus", 1], ["minecraft:sugar", 1]]),
         rcp("Warped Tart \u00a78(dough+warped fungus+sugar)", "cp:warped_tart", [["cp:dough", 1], ["minecraft:warped_fungus", 1], ["minecraft:sugar", 1]]),
         rcp("Golden Apple \u00a78(apple + 2 gold ingots)", "cp:golden_apple", [["cp:apple", 1], ["minecraft:gold_ingot", 2]]),
         rcp("Prismarine Pretzel \u00a78(dough + prismarine shard)", "cp:prismarine_pretzel", [["cp:dough", 1], ["minecraft:prismarine_shard", 1]]),
@@ -322,7 +832,7 @@ const RECIPES = {
         rcp("Chocolate Donut §8(dough+sugar+cocoa)", "cp:chocolate_donut", [["cp:dough", 1], ["minecraft:sugar", 1], ["cp:cocoa_powder", 1]]),
         rcp("Whole Pizza §8(dough+sauce+cheese)",    "cp:pizza_whole",     [["cp:dough", 1], ["cp:tomato_sauce", 1], ["cp:cheese_wedge", 1]]),
         rcp("Pizza Slice §8(dough+sauce+cheese slice)","cp:pizza_slice",   [["cp:dough", 1], ["cp:tomato_sauce", 1], ["cp:cheese_slice", 1]], 2),
-        rcp("Lasagna §8(pasta+sauce+cheese wedge)",  "cp:lasagna",         [["cp:pasta", 1], ["cp:tomato_sauce", 1], ["cp:cheese_wedge", 1]]),
+        rcp("Lasagna §8(pasta + sauce + cheese wedge)", "cp:lasagna",         [["cp:pasta", 1], ["cp:tomato_sauce", 1], ["cp:cheese_wedge", 1]]),
         rcp("Cheesecake §8(cheese wheel+sugar+dough)","cp:cheesecake",     [["cp:cheese_wheel", 1], ["minecraft:sugar", 1], ["cp:dough", 1]]),
         rcp("Cherry Pie §8(cherries+dough+sugar)",   "cp:cherry_pie",      [["cp:cherries", 1], ["cp:dough", 1], ["minecraft:sugar", 1]]),
         rcp("Brownie §8(cocoa + sugar + flour)",     "cp:brownie",         [["cp:cocoa_powder", 1], ["minecraft:sugar", 1], ["cp:flour", 1]]),
@@ -349,9 +859,7 @@ const RECIPES = {
         rcp("Cactus Flower Tea §8(cactus + sugar)",  "cp:cactus_tea",      [["minecraft:cactus", 1], ["minecraft:sugar", 1]]),
         rcp("Hot Chocolate §8(cocoa + sugar)",       "cp:hot_chocolate",   [["minecraft:cocoa_beans", 1], ["minecraft:sugar", 1]]),
     ],
-    "cp:fridge": [
-        rcp("Strawberry Popsicle \u00a78(strawberry + sugar)", "cp:popsicle_strawberry", [["cp:strawberry", 1], ["minecraft:sugar", 1]]),
-        rcp("Slime Jello \u00a78(slime ball + sugar)", "cp:slime_jello", [["minecraft:slime_ball", 1], ["minecraft:sugar", 1]]),
+    "cp:fridge": [                           // the free food first, then what the Fridge puts together (a full page of 27 starts with food)
         gv("Tomato",       "cp:tomato"),       gv("Lettuce",      "cp:lettuce"),
         gv("Cucumber",     "cp:cucumber"),     gv("Onion",        "cp:onion"),
         gv("Garlic",       "cp:garlic"),       gv("Corn",         "cp:corn"),
@@ -406,6 +914,8 @@ const RECIPES = {
         gv("Lobster", "cp:lobster"),   gv("Oyster", "cp:oyster"),
         gv("Salmon", "cp:salmon"),   gv("Scallops", "cp:scallops"),
         gv("Squid", "cp:squid"),   gv("Fresh Egg", "cp:egg"),
+        rcp("Strawberry Popsicle \u00a78(strawberry + sugar)", "cp:popsicle_strawberry", [["cp:strawberry", 1], ["minecraft:sugar", 1]]),
+        rcp("Slime Jello \u00a78(slime ball + sugar)", "cp:slime_jello", [["minecraft:slime_ball", 1], ["minecraft:sugar", 1]]),
         rcp("Salad §8(lettuce+tomato+cucumber)",     "cp:salad",         [["cp:lettuce", 1], ["cp:tomato", 1], ["cp:cucumber", 1]]),
         rcp("Sandwich §8(bread+cheese slice+lettuce)","cp:sandwich",     [["cp:bread_loaf", 1], ["cp:cheese_slice", 1], ["cp:lettuce", 1]]),
         rcp("Seaweed Salad §8(3 kelp)",              "cp:seaweed_salad", [["minecraft:kelp", 3]]),
@@ -419,7 +929,7 @@ const RECIPES = {
         rcp("Milkshake §8(milk + sugar)",            "cp:milkshake",       [["minecraft:milk_bucket", 1], ["minecraft:sugar", 1]]),
     ],
     "cp:water_filter": [
-        rcp("Clean Water §8(charcoal)",              "minecraft:potion",   [["minecraft:charcoal", 1]], 1, "give @s potion 1 0"),
+        rcp("Filtered Water §8(water bucket)",       "cp:filtered_water_bucket", [["minecraft:water_bucket", 1]]),
     ],
     "cp:vending": [
         rcp("Machete §8(5 emeralds)", "cp:machete", [["minecraft:emerald", 5]]),
@@ -450,7 +960,7 @@ function showCookbook(player) {
         for (const o of list) {
             if (o.recipe) {
                 const ins = o.recipe.inputs.map(([id, n]) => `${n > 1 ? n + "x " : ""}${pretty(id)}`).join(" + ");
-                body += `§f${o.recipe.name || pretty(o.recipe.out)} §8= §7${ins}\n`;
+                body += `§f${pretty(o.recipe.out)} §8= §7${ins}\n`;
             } else if (o.give) {
                 body += `§f${pretty(o.give)} §8(free)\n`;
             }
@@ -516,9 +1026,12 @@ system.runInterval(() => {
 }, 20);
 
 // If a hot plate is broken while cooking, give the raw food back instead of voiding it.
+// A broken Teapot, Microwave or Water Filter drops what was in it (see spill).
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
     try {
-        if (!ev.brokenBlockPermutation || ev.brokenBlockPermutation.type.id !== "cp:hot_plate") return;
+        const id = ev.brokenBlockPermutation && ev.brokenBlockPermutation.type.id;
+        if (LIVE_MACHINES.has(id)) { spill(ev.dimension, ev.block.location); return; }
+        if (id !== "cp:hot_plate") return;
         const l = ev.block.location, key = grillKey(ev.dimension.id, l);
         const grills = loadGrills(), g = grills[key];
         if (!g) return;
@@ -526,12 +1039,31 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
         delete grills[key]; saveGrills(grills);
     } catch (e) {}
 });
+try {                                    // the same for a machine that is blown up
+    world.afterEvents.blockExplode.subscribe((ev) => {
+        try { if (LIVE_MACHINES.has(ev.explodedBlockPermutation.type.id)) spill(ev.dimension, ev.block.location); } catch (e) {}
+    });
+} catch (e) {}
+// A machine put down is a new machine (as painted). Should its place still hold something from a machine that
+// went away unseen a moment ago (a piston, a command - see the sweep above), that drops out first.
+world.afterEvents.playerPlaceBlock.subscribe((ev) => {
+    try { if (LIVE_MACHINES.has(ev.block.typeId)) spill(ev.dimension, ev.block.location); } catch (e) {}
+});
 
 // Blocks whose tap belongs to the script: the nine machines, the hot plate and the cocoa pod.
 // (Plates, mugs, the log and the other decoration blocks stay ordinary blocks.)
 const TAP_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
     "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block"]);
 const machineTap = new Map();            // player id -> tick of the last tap a machine took from that player
+// After a button press in a machine menu the player is back in the world for a moment, until the next screen
+// is there. In Creative a fast second click in that moment would break the machine: not for half a second.
+const PRESS_GUARD_TICKS = 10;
+world.beforeEvents.playerBreakBlock.subscribe((ev) => {
+    try {
+        const t = lastPress.get(ev.player.id);
+        if (t !== undefined && Math.abs(system.currentTick - t) <= PRESS_GUARD_TICKS && TAP_BLOCKS.has(ev.block.typeId)) ev.cancel = true;
+    } catch (e) {}
+});
 
 // The BEFORE event is the one the game sends for EVERY tap on a block. The "after" event only comes when the
 // tap did something by itself (a block was placed, a bucket poured), so with it a tap with an empty hand or
@@ -544,6 +1076,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     let tid, sneaking = false;
     try { tid = block.typeId; sneaking = player.isSneaking === true; } catch (e) { return; }
     if (!TAP_BLOCKS.has(tid)) return;
+    if (ev.cancel) return;                   // another add-on (land protection) already refused this tap: the machine stays shut
     if (sneaking && ev.itemStack) return;    // sneak + something in the hand: build against the machine like any other block
     ev.cancel = true;                        // on every event, also while the button is held
     try { machineTap.set(player.id, system.currentTick); } catch (e) {}   // the held item must not be used by this tap (see the itemUse guard)
@@ -555,7 +1088,7 @@ function tapMachine(block, player, tid, sneaking) {
     try { if (block.typeId !== tid) return; } catch (e) { return; }    // the block was swapped in the meantime
     const dk = `${player.id}:${block.typeId}:${locKey(block)}`;
     const now = Date.now(), last = lastTap.get(dk) || 0;
-    if (now - last < 300) return;            // collapse the 3-7 fires of one click
+    if (now >= last && now - last < 300) return;   // collapse the 3-7 fires of one click (a clock set back must not lock the block)
     lastTap.set(dk, now);
     if (block.typeId === "cp:hot_plate") {   // griddle: tap with raw food -> cook it; tap empty-handed -> toggle glow
         system.run(() => { try {
@@ -590,14 +1123,14 @@ function tapMachine(block, player, tid, sneaking) {
             const loc = { x: block.location.x + 0.5, y: block.location.y + 1.1, z: block.location.z + 0.5 };  // pop out the top, not inside the block
             const drop = machete ? "cp:cocoa_pod_cut" : "cp:cocoa_pod";
             block.dimension.spawnItem(new mc.ItemStack(drop, 1), loc);
-            if (machete) { try { block.dimension.playSound("mob.sheep.shear", block.location); } catch (e) {} }
+            if (machete) { try { block.dimension.playSound("cp.knife_cut", block.location); } catch (e) {} }   // Cam's sound (one of his six chops)
         } catch (e) {} });
         return;
     }
     const meta = MACHINE_META[tid];
     if (!meta) return;
     if (meta.anim) animate(block, meta.anim);
-    openMachine(player, tid, sneaking);      // sneak + empty hand: skip the painted picture, straight to the list
+    openMachine(player, tid, sneaking, block);   // sneak + empty hand: the plain list instead of the painted screen
 }
 
 // ================= food powers + combo meals (v0.5) =================
@@ -624,6 +1157,7 @@ const FOOD_FX = {
     "cp:cola":          [["speed", 300, 0]],
     "cp:limeade":       [["speed", 200, 0]],
     "cp:hot_chocolate": [["regeneration", 140, 0], ["fire_resistance", 300, 0]],
+    "cp:filtered_water_bucket": [["regeneration", 100, 0]],        // as in Cam's own Water Filter add-on: Regeneration for 5 seconds
     // --- hot comfort dishes: healing ---
     "cp:tomato_soup":          [["regeneration", 160, 0]],
     "cp:chicken_noodle_soup":  [["regeneration", 200, 0], ["saturation", 60, 0]],
@@ -799,6 +1333,9 @@ world.beforeEvents.itemUse.subscribe((ev) => {
         if (aimsAtMachine(p)) ev.cancel = true;
     } catch (e) {}
 });
-world.afterEvents.playerLeave.subscribe((ev) => { try { machineTap.delete(ev.playerId); } catch (e) {} });
+world.afterEvents.playerLeave.subscribe((ev) => {
+    try { machineTap.delete(ev.playerId); lastPress.delete(ev.playerId); uiWorks.delete(ev.playerId); uiHinted.delete(ev.playerId); } catch (e) {}
+    try { for (const k of [...uiSel.keys()]) if (k.startsWith(ev.playerId + "|")) uiSel.delete(k); } catch (e) {}
+});
 
 console.log("[CookingPlus] loaded");

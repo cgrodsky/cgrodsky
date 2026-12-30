@@ -103,6 +103,31 @@ controls (plain stone, sneaking, a mob in front of / touching / behind the machi
 long after the tap). v0.20 fails 17 of them, v0.20.1 fails 2 (a villager and an armor stand that touch
 the machine), v0.20.2 none.
 
+`play/painted_menus.js` (since v0.20.3, 29 cases) checks the painted machine screens: it presses their
+buttons BY NUMBER, the way the tap spots on the pictures do, and checks what the next screen says and
+what lands in the backpack (take from the Fridge, turn its pages, an empty shelf; brew at the Teapot,
+pick from its list, tap an ingredient slot; Microwave, Coffee Machine, Water Filter; the plain list by
+sneaking; a machine without a picture; the exact shape of every title; the one-time chat hint; a press
+after the machine was removed; a player who leaves). One part runs with `real: true`: the hook then
+also hands every form to the real engine, to see that it accepts them.
+
+`play/live_machines.js` (since v0.20.3, 28 cases) checks the live parts with three players: a whole
+brew (water, heat, the time per fire, the "ding"), the tank and the fire being filled, the Coffee
+Machine's power, the Microwave's 15 seconds with STOP and the switch, the Water Filter and drinking its
+bucket, breaking / blowing up / replacing a busy machine (what drops), the guard against breaking the
+machine with the click that pressed a menu button, two players at one machine.
+
+`play/reload.js` (since v0.20.3; pass `2` as the fourth argument: the server is started twice on the
+same world) uses five machines, stops the server and checks after the second start that everything they
+held is still there (water, heat, power, a waiting bucket, a dish that was cooking, a long cook).
+
+For all of them, `hook.js` (appended to a COPY of the pack script) answers `form.show()` from a queue and
+reports forms, chat lines, sounds, action-bar texts and commands as script events; an answer can be a
+button number, `'busy'`, `'reject'` or `{ i: <number>, wait: <ticks> }`. `lib.js` has `menuKit()` with
+`tap()`, `machine()`, `setMachine()`, `wipe()` and friends.
+What the game DRAWS cannot be seen here - `cooking-plus/tools/ui/check_ui.py` checks the screen file
+against Mojang's own UI files instead and can draw every machine state (see its first lines).
+
 Run at most 3 servers at once on 4 cores. When several start together a chunk at the edge of the test
 floor can still be missing; `lib.js` then starts the scenario again a tick later.
 
@@ -136,6 +161,11 @@ With Beta APIs on, a tester pack can depend on `@minecraft/server-gametest` (`"b
 - `interactWithBlock()` and `interact()` raise NO script tap events - do not use them to test taps.
 - A simulated player cannot answer a form: `form.show()` never resolves for it. To test what a menu
   button does, append a small hook to a COPY of the pack script that answers `show()` from a queue.
+- `form.button("")` (an empty text, used for an empty slot of a painted screen) is accepted, with or
+  without a picture path.
+- Things a simulated player drops or that fall next to it are picked up within a few ticks: count the
+  drops AND the inventory. A block set by script does not raise `playerPlaceBlock` / `playerBreakBlock`;
+  `player.breakBlock()` and `createExplosion()` do raise the break / explode events.
 - Flowing water pushes simulated players; teleport them back before every case.
 - Run controls next to every claim (a lever or crafting table for "the tap did something", plain stone
   for "nothing built in").

@@ -46,8 +46,10 @@ machines; every drink, bucket and ingot has to add up after each step).
 - The block has a real name (`tile.cp:coffee_machine.name`).
 - New: `cp:baguette` (3 wheat on a diagonal, or 1 bread) and `cp:roast_chicken` (creative inventory only).
 - V1.4.1 (the only change after V1.4): menu titles have two spaces between the words (`COFFEE  MACHINE`).
-  The main Cooking Plus pack paints over any menu whose title contains `Coffee Machine`; capitals
-  alone only avoid that if the game's title test is case-sensitive, which could not be confirmed.
+  The main Cooking Plus pack up to v0.20.2 paints over any menu whose title contains `Coffee Machine`;
+  capitals alone only avoid that if the game's title test is case-sensitive, which could not be
+  confirmed. (From v0.20.3 on the main pack paints only its own menus - their titles start with a hidden
+  marker - so this no longer matters with the new pack.)
 
 Still open:
 - Coffee Beans and Flavor Syrup have no survival recipe (creative inventory only).

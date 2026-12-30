@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20.2** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.3** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -78,7 +78,7 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
 - Its manifest dependencies stay `"beta"`.
-- **Version numbers: from now on step only the THIRD number** (`VER` 0.20.2 -> 0.20.3 -> ...), never
+- **Version numbers: from now on step only the THIRD number** (`VER` 0.20.3 -> 0.20.4 -> ...), never
   hand out a number lower than one already handed out, and never two different files with one version.
   How a world finds its pack (measured on a real 1.26.71 server; the game app could not be tested): the
   exact version it was saved with; if that is gone, the smallest higher third number with the same first
@@ -86,21 +86,53 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   WITHOUT the mod and the mod's items are deleted from chests in loaded areas (placed blocks and
   dropped items survive). 0.18 -> 0.19 -> 0.20 were all such steps. With old and new both installed
   the world stays on the old one until its Behavior AND Resource pack are switched.
-- Both pack names carry the version (`Cooking Plus v0.20.2`, from `VTXT` in the build script), so two
+- Both pack names carry the version (`Cooking Plus v0.20.3`, from `VTXT` in the build script), so two
   installed versions can be told apart. Update note to hand over with every file: copy the world first,
   import the new file WITHOUT deleting the old pack, then check in the world's settings that Behavior
   Packs and Resource Packs both show the new name before pressing Play; "pack missing" = do not open.
 - **Check packs on the real engine before shipping:** Mojang's Bedrock Dedicated Server runs offline
   in the sandbox and its content log shows what the game really rejects. How-to + helper scripts:
   `cooking-plus/tools/bds/README.md`. (No screen: it cannot show looks or press menu buttons.)
-  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder> [scenario.js]` play-tests the built
+  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder> [scenario.js] [starts]` play-tests the built
   add-on with a simulated player in about two minutes (default scenario: taps, sneaking, menus opening,
-  eating at machines; `play/held_items.js`: a machine tap never uses the held item).
-- The resource pack's `ui/server_form.json` repaints ANY script form (from any pack) whose title
-  contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (a substring test;
-  whether the game ignores upper/lower case there is NOT confirmed): buttons are hidden and the whole
-  screen is one invisible button. Forms that must stay normal need a title that cannot match either
-  way (the prototypes use CAPITALS plus two spaces between the words: `COFFEE  MACHINE`).
+  eating at machines; `play/held_items.js`: a machine tap never uses the held item;
+  `play/painted_menus.js`: every button of the painted screens; `play/live_machines.js`: the tank, the
+  fire, the power meter, the clock, STOP, the switch, breaking / blowing up / pushing a busy machine;
+  `play/reload.js` with `starts` = 2: what the machines hold survives closing the world).
+- **Painted machine screens (v0.20.3).** `cooking-plus/build/cp_ui.py` (run by the build) writes the
+  resource pack's `ui/server_form.json`, the pieces in `textures/ui/cpui/` (all cut from Cam's five
+  pictures `build/cp_gui_*.png`) and the script table `scripts/cp_ui.js`. The screen is an ordinary
+  `ActionFormData`; the resource pack paints it ONLY when the title starts with the marker
+  `§c§p§u§i§<n>§r` (n: 1 Fridge, 2 Teapot, 3 Coffee Machine, 4 Microwave, 5 Water Filter) - every
+  other form, from any pack, stays Minecraft's own. Rules that must hold together:
+  - Tap spots on the picture are tied to the form's buttons BY NUMBER (`UI_BTN` / `UI_SCREENS[..].x0`
+    in `cp_ui.js`): `openPainted` in `cp_main.js` must send its buttons in exactly that order.
+  - After the marker come FLAGS (`§<letter>§<hex digit>`, table `UI_FLAG`): what the machine holds
+    (water, heat, flames, power bars, switch) and how far a run is. The picture shows a piece for every
+    value that differs from what Cam painted (he painted: tank full, heat bar empty, 3 flames, 5 power
+    bars, switch on, clock 00:15). Things that move while the menu stays open (bars, the clock) are
+    alpha-animation chains that start when the screen opens; every press closes the form and the script
+    opens a new one.
+  - The readable name at the end has `§r` inside its words (`§rT§reapot`), so the v0.20.2 resource
+    pack (which repainted ANY form whose title contained `Teapot`, `Fridge`, ...) cannot match it.
+  - A machine's state belongs to the BLOCK: world dynamic property `cpm:<dimension>|x,y,z`. What the
+    machine holds drops out (and the state is cleared) when a player breaks the block, it explodes, a
+    player places a block there - and, by a sweep every 5 seconds, when the machine is simply no longer
+    standing there (a piston pushed it away, a command replaced it). A block of the SAME kind set there
+    by script or command keeps the saved state.
+  - Sneak + tap with an empty hand opens the same menu as a plain list (needs nothing from the
+    resource pack) - the way in if the picture ever fails on a device.
+  - `python3 cooking-plus/tools/ui/check_ui.py <folder with Mojang's ui files> [--fetch] [--states <dir>]
+    [--png <dir>]` checks the file without a game: words and references against Mojang's files, tap
+    spots, layout at nine screen sizes, the right pieces for every title the script can send (1342),
+    the bars and the clock over time. `--states` draws the machine pictures per state to look at.
+  - NOT confirmed: how a real game client draws all this (no client here). Ask Cam for a screenshot.
+- **Sounds:** Cam's originals stay untouched in `cooking-plus/assets/uploads/sounds/`;
+  `python3 cooking-plus/tools/sounds/make_sounds.py` (needs ffmpeg + numpy) turns them into the mono
+  `.ogg` files in `cooking-plus/build/sounds/` that the build packs (kept in git, so the build itself
+  needs neither). Ids: `cp.microwave_run`, `cp.microwave_button`, `cp.coffee_pour`, `cp.knife_cut`.
+- An item whose picture exists only as a screenshot: `cooking-plus/tools/sprites/filtered_water_from_screenshot.py`
+  reads the pixel grid back out of the screenshot (no redrawing); the screenshot is kept in `assets/uploads/`.
 - `cooking-plus/build/bb_to_geo.py` copies Blockbench coordinates straight into the geo file, so
   models come out mirrored left-to-right compared with Blockbench (see the Blockbench rule below).
   `cooking-plus/prototypes/src/bb_to_geo_exact.py` converts the way Blockbench does.
@@ -193,6 +225,23 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 - **Most vanilla foods (bread, beef, potato, chicken...) have no `minecraft:food` component that scripts
   can see** (1.26.71: only `minecraft:apple` and custom foods do). They all carry the tag
   `minecraft:is_food`: test `stack.hasTag("minecraft:is_food")` as well.
+- **Sounds: Bedrock does not play `.mp3`** - only `.ogg` (Vorbis), `.wav` and `.fsb`. A sound that should
+  come FROM a place must be mono (a stereo file plays at full volume everywhere). They are listed in the
+  resource pack's `sounds/sound_definitions.json` (`"format_version": "1.14.0"`, per id a `category` and
+  `sounds: [{ "name": "sounds/<folder>/<file without ending>", "volume": 1.0 }]`); play with
+  `dimension.playSound(id, location, { volume })` or `player.playSound(id)`; a long one is cut off with
+  `player.runCommand("stopsound @s <id>")` (works on 1.26.71).
+- **`new ItemStack(id, n)` is cut down to the item's stack size without an error** (2 milk buckets come
+  back as 1). Hand out one stack at a time (`giveItem` / `dropAt` in Cooking Plus).
+- **An item dropped next to a player is picked up within a few ticks.** A test that counts drops must
+  count that player's inventory too.
+- **A piston pushes custom blocks** (seen on 1.26.71: a `minecraft:piston` with `facing_direction` 4
+  pushed a machine one block toward +x). Anything a script saved for the block's POSITION stays behind at
+  the old place, and no event says which block went where (`afterEvents.pistonActivate` gives only
+  `piston.getAttachedBlocksLocations()`, the places being left). Sweep for saved data whose block is gone.
+- **World dynamic property names may hold `:`, `|`, `,` and `-`** (`cpm:minecraft:overworld|8,200,-6`
+  works on 1.26.71). `afterEvents.blockExplode`, `afterEvents.playerPlaceBlock` and
+  `beforeEvents.playerBreakBlock` (cancelable) exist there too.
 - **Stable `@minecraft/server` 2.x:** `isValid` is a PROPERTY on Block/Entity/Player (not a method);
   top-level script code runs before the world is ready (subscribing and `system.run*` are fine,
   reading the world is not).

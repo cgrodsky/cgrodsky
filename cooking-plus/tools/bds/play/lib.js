@@ -117,4 +117,82 @@ export function start(run, opts) {
     }, 1);
   });
 }
+
+// ---------- helpers for the machine-menu scenarios (painted_menus.js, live_machines.js) ----------
+// The copy of the pack under test carries hook.js: it answers the menus from a queue and tells us (script
+// events) which menus, chat lines, sounds, action-bar lines and commands the mod sends.
+export const MARK = '\u00a7c\u00a7p\u00a7u\u00a7i';
+export const plain = t => t.replace(/\u00a7./g, '');
+// a painted title = <marker><screen number>§r + <flags> + §r<name with §r inside>.
+// -> { n: 2, flags: "g4h9s3j0", name: "Teapot" }, or null for any other title
+export function paintedTitle(title) {
+  const m = /^\u00a7c\u00a7p\u00a7u\u00a7i\u00a7(\d)\u00a7r((?:\u00a7[g-qs-z](?:\u00a7[0-9a-f])+)*)(\u00a7r.*)$/.exec(title || '');
+  return m ? { n: +m[1], flags: m[2].replace(/\u00a7/g, ''), name: plain(m[3]) } : null;
+}
+export function* waitMs(ms) { const t = Date.now(); while (Date.now() - t < ms) yield 0; }
+
+// T = where the machine under test stands; players = every simulated player (the ones not tapping are parked away)
+export function menuKit(dim, T, players) {
+  const kit = { forms: [], all: [], sounds: [], msgs: [], bars: [], cmds: [], reals: [], state: null };
+  const KEY = 'cpm:' + dim.id + '|' + T.x + ',' + T.y + ',' + T.z;
+  system.afterEvents.scriptEventReceive.subscribe(ev => {
+    try {
+      if (!ev.id.startsWith('cptest:')) return;
+      const d = JSON.parse(ev.message);
+      if (ev.id === 'cptest:form') { kit.forms.push(d); kit.all.push(d); }
+      else if (ev.id === 'cptest:state_is') kit.state = d;
+      else if (ev.id === 'cptest:sound') kit.sounds.push(d);
+      else if (ev.id === 'cptest:msg') kit.msgs.push(d);
+      else if (ev.id === 'cptest:bar') kit.bars.push(d);
+      else if (ev.id === 'cptest:cmd') kit.cmds.push(d);
+      else if (ev.id === 'cptest:real') kit.reals.push(d);
+    } catch (e) { if (ev.id !== 'cptest:state' && ev.id !== 'cptest:dump') out('bad event ' + ev.id + ' ' + e); }
+  });
+  kit.KEY = KEY;
+  kit.clearArea = () => { for (let x = C.x - 3; x <= C.x + 3; x++) for (let z = 5; z <= 11; z++) for (let y = C.y; y <= C.y + 2; y++) dim.setBlockType({ x, y, z }, 'minecraft:air'); };
+  kit.park = (who, i) => who.teleport({ x: C.x + 5.5 + (i || 0), y: C.y, z: 14.5 }, { rotation: { x: 0, y: 0 } });
+  kit.home = who => who.teleport({ x: C.x + 0.5, y: C.y, z: 8.5 }, { rotation: { x: 0, y: 180 } });
+  // what the mod has saved for the machine at T (undefined = nothing: a machine as painted)
+  kit.machine = function* () { kit.state = null; sendEvent('cptest:state', 'machine'); yield 4; return kit.state ? kit.state.machines[KEY] : 'NO ANSWER'; };
+  kit.setMachine = function* (mid, set) { sendEvent('cptest:machine', { mid, w: { dim: dim.id, x: T.x, y: T.y, z: T.z }, set }); yield 3; };
+  kit.wipe = function* () { sendEvent('cptest:machine', { wipe: true }); yield 3; };
+  // move the MOD's clock: clock(-600000) = the device clock was set back 10 minutes; clock(0) = right again.
+  // (The tester's own Date.now stays the real time.)
+  kit.clock = function* (ms) { sendEvent('cptest:clock', { ms }); yield 3; };
+  // a new block of that kind at T, put there by script: the mod is not told, so what the machine held stays
+  kit.place = function* (bid) { kit.clearArea(); yield 2; dim.setBlockType(T, bid); clearDrops(dim); yield 2; };
+  // empty the player's pockets and put these things into the backpack (the hand stays empty)
+  kit.pockets = (who, items) => { const c = cont(who); c.clearAll(); let slot = 9; for (const [id, n] of items) c.setItem(slot++, new ItemStack(id, n)); };
+  // One tap with an empty hand on the block at T; the screens that come up are answered with `answers`
+  // (a button number, { i: number, wait: ticks }, 'busy', 'reject' or 'cancel'); one more 'cancel' ends it.
+  kit.tap = function* (who, answers, o) {
+    o = o || {};
+    players.forEach((p, i) => { if (p !== who) kit.park(p, i); }); kit.home(who); yield 6;
+    who.selectedSlotIndex = 0;
+    sendEvent('cptest:answer', { p: who.name, reset: true, a: answers.concat(['cancel']) });
+    who.lookAtBlock(T); yield 6; who.isSneaking = !!o.sneak; yield 3;
+    for (const a of [kit.forms, kit.sounds, kit.msgs, kit.bars, kit.cmds, kit.reals]) a.length = 0;
+    try { who.startBuild(0); } catch (e) { out('startBuild threw ' + e); }
+    yield 1; try { who.stopBuild(); } catch (e) { }
+    if (o.during) yield* o.during();
+    yield 14 + answers.reduce((n, a) => n + 8 + ((a && a.wait) || 0), 0);
+    who.isSneaking = false; yield 2;
+    const mine = kit.forms.filter(f => f.p === who.name);
+    const res = { n: mine.length, forms: mine, inv: invList(who), sounds: kit.sounds.map(s => s.id + '@' + s.at), msgs: kit.msgs.filter(m => m.p === who.name).map(m => m.m), cmds: kit.cmds.slice(), bars: kit.bars.map(b => b.m) };
+    out('TAP by ' + who.name + (o.sneak ? ' (sneaking)' : '') + ' on ' + st(dim, T) + ' answers=' + j(answers) + ' -> ' + mine.length + ' screens, inv=' + res.inv + ' sounds=' + j(res.sounds));
+    mine.forEach((f, i) => { const pt = paintedTitle(f.title); out('   screen ' + i + ': ' + (pt ? 'PAINTED ' + pt.n + ' [' + pt.flags + '] ' + pt.name : j(f.title)) + ' buttons=' + f.buttons + ' pictures=' + f.pictures + ' b=' + j(f.b)); });
+    return res;
+  };
+  // the old "visit": a new block, fresh pockets, one tap
+  kit.visit = function* (who, bid, items, answers, o) {
+    yield* kit.place(bid); kit.pockets(who, items);
+    const r = yield* kit.tap(who, answers, o);
+    yield 30;                                                 // let the machine's animation finish
+    return r;
+  };
+  kit.info = f => (f && f.b[1]) || '';
+  kit.is = (f, name, flags) => { const pt = f && paintedTitle(f.title); return !!pt && pt.name === name && (flags === undefined || (flags instanceof RegExp ? flags.test(pt.flags) : pt.flags === flags)); };
+  kit.show = r => j({ n: r.n, inv: r.inv, info: r.forms.map(kit.info), titles: r.forms.map(f => { const pt = paintedTitle(f.title); return pt ? pt.name + '[' + pt.flags + ']' : f.title; }), sounds: r.sounds, msgs: r.msgs });
+  return kit;
+}
 export { world, system, ItemStack, GameMode, Direction, gt };

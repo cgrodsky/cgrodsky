@@ -349,3 +349,47 @@ new in v0.20.1. This is the update Cam gets after v0.20.
   front", so a bare "use" is not blocked there (the normal order - tap, then use - still is, by the
   4-tick rule). Blue and brown eggs (from chickens in cold / warm places) are not taken where a recipe
   asks for an egg; the Fridge hands out eggs for free.
+
+## v0.20.3 (Dec 30) - the circled parts of the menus are real now
+
+Cam marked parts of his five menu pictures with red circles: "Make everything that shows that is circled
+actually show up, not just the highlighted stuff". Up to v0.20.2 the pictures were one flat image with
+tap spots; the tank, the flames, the power meter, the clock and the bars never changed. Now they do.
+Every piece that shows is cut from Cam's own pictures (nothing drawn new).
+
+- **Teapot.** The tank holds 4 cups: a tea uses one, tapping the tank or the bucket slot with a Water
+  Bucket (or a Filtered Water Bucket) fills it, the empty bucket comes back. The fire holds 9 heat: a tea
+  uses one, tapping the flames / the slot / LOW MED HI with Coal or Charcoal adds 3. LOW, MED, HI is the
+  speed: 9, 6 or 3 seconds per tea. The picture shows the water level, 0-3 flames, the heat bar, and the
+  bar under the arrow fills while it brews. No water / no heat: BREW says so.
+- **Coffee Machine.** POWER shows 0-10 bars (a new machine has the 5 that Cam painted). Each drink uses
+  one; tapping POWER with Redstone Dust adds 2.
+- **Microwave.** START cooks for 15 seconds, the clock counts 00:15, 00:10, 00:05, 00:00, the dish waits
+  in the glowing slot (tap it or TAKE). STOP stops and gives everything back. The switch turns it off
+  (dark clock, START refuses) and on.
+- **Water Filter.** A Water Bucket goes in, "Filtering..." fills its bar in 3 seconds, a **Filtered Water
+  Bucket** comes out (new item, the picture Cam sent: drink it for 5 seconds of Regeneration, the empty
+  bucket comes back; it also fills the Teapot).
+- A machine keeps what it holds while the menu is closed, for every player, and across leaving the
+  world. Break it (or blow it up) and the dish - or the ingredients, if it was not done - drops out.
+  The same when it goes away some other way: a test on the real server showed that a piston pushes a
+  machine away and what it held was lost. Now that drops out where the machine stood, within 5 seconds.
+- **Cam's four sounds** are in: the microwave hum with its beeps (his two-minute recording cut to the 15
+  seconds it cooks, his own beeps at the end), the microwave button, coffee pouring, the knife (on the
+  machete cutting a cocoa pod). Minecraft cannot play mp3, so they are converted (`tools/sounds/`).
+- The menus are painted only for the mod's own forms now (a hidden marker at the start of the title),
+  not for any form that has "Teapot" or "Fridge" in its title.
+- New in the build: `build/cp_ui.py` writes the menu file, the cut pieces and the button table.
+- Checked on the real server (1.26.71, Beta APIs on) with the final file: four play scenarios, no error
+  or warning from the pack - taps and eating, held items, `painted_menus.js` (every button of the five
+  screens, the plain list, the titles) and `live_machines.js` (tank, fire, power, clock, STOP, switch,
+  filter, breaking / exploding / replacing a busy machine, a piston, two players at one machine) and
+  `reload.js` (the server is stopped and started again: water, heat, power, a waiting bucket, a dish
+  that was cooking and a long cook are all still there).
+  `tools/ui/check_ui.py` checks the menu file itself: the right pieces for each of the 1342 titles the
+  script can send, bars and clock over time, tap spots at nine screen sizes.
+- **Not seen: the game's own screen.** There is no game client here, so how the game draws the menu
+  file is checked only against Mojang's own files and by calculation. If a picture looks wrong, sneak
+  and tap the machine with an empty hand: the same menu comes as a plain list.
+- Left for Cam: `popcorn_maker_top.png` is saved (`assets/uploads/`) - a block needs its sides or a
+  model too. `baguette.png` and `roast-turkey.png` are the same files the mod already has.

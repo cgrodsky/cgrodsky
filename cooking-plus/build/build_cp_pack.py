@@ -17,7 +17,7 @@ RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
 # Step only the THIRD number from now on (0.20.1 -> 0.20.2 ...). A world whose saved pack version is gone finds a
 # higher third number by itself, but never a higher second number: it then runs without the mod and the mod's
 # items vanish from chests (measured on a real 1.26.71 server, see CLAUDE.md).
-VER=[0,20,2]; ENG=[1,21,80]
+VER=[0,20,3]; ENG=[1,21,80]
 VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----
@@ -250,64 +250,35 @@ terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","tex
 terrain["texture_data"].update(dine_terrain)
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
 
-# ---- custom UI: Cam's GUI images as real menu backgrounds (JSON-UI server_form override) ----
-os.makedirs(os.path.join(OUT_RP,"ui"),exist_ok=True)
-os.makedirs(os.path.join(OUT_RP,"textures","ui","cpui"),exist_ok=True)
-GUIS=[("teapot","Teapot"),("fridge","Fridge"),("water_filter","Water Filter"),("coffee","Coffee Machine"),("microwave","Microwave")]
-for key,_ in GUIS:
-    shutil.copy(os.path.join(HERE,f"cp_gui_{key}.png"), os.path.join(OUT_RP,"textures","ui","cpui",f"{key}_bg.png"))
-# v0.8 EXACT LOOK: strip Minecraft's form box/title/buttons for machine menus (show ONLY Cam's PNG)
-# + an invisible, full-image, clickable tap-zone (button index 0). Research-backed JSON-UI
-# (wiki.bedrock.dev modifying-server-forms; Herobrine643928/Chest-UI; Mojang bedrock-samples).
-from PIL import Image as _PILImg
-_PILImg.new("RGBA",(8,8),(0,0,0,0)).save(os.path.join(OUT_RP,"textures","ui","cpui","transparent.png"))
-bg_controls=[]
-for key,marker in GUIS:
-    bg_controls.append({f"cpui_bg_{key}":{
-        "type":"image","texture":f"textures/ui/cpui/{key}_bg","size":["100%","100%"],
-        "keep_ratio":True,                 # undistorted + centered => looks exactly like Cam's PNG
-        "anchor_from":"center","anchor_to":"center","layer":0,"$marker":marker,
-        "bindings":[{"binding_type":"view","source_control_name":"cpui_long_form_bg",
-                     "source_property_name":"(not ((#title_text - $marker) = #title_text))",
-                     "target_property_name":"#visible"}]}})
-# title contains NONE of the machine names  <->  contains ANY  (for hiding vanilla / showing tap-zone)
-_names=[m for _,m in GUIS]
-_notany="("+" and ".join("((#title_text - '%s') = #title_text)"%n for n in _names)+")"
-_anyname="(not "+_notany+")"
-tap_layer={"cpui_tap_layer":{
-    "type":"panel","size":["100%","100%"],"layer":5,"collection_name":"form_buttons",
-    # #collection_length is REQUIRED or collection_index:0 is an invalid index and the tap reports nothing
-    "bindings":[{"binding_name":"#form_button_contents","binding_name_override":"#collection_length"},
-                {"binding_name":"#title_text"},
-                {"binding_type":"view","source_property_name":_anyname,"target_property_name":"#visible"}],
-    "controls":[{"cpui_tap0@server_form.cpui_invis_btn":{"collection_index":0}}]}}
-server_form={
-  "namespace":"server_form",
-  "main_screen_content":{"type":"panel","size":["100%","100%"],"controls":[
-     {"cpui_bg_factory":{"type":"panel","size":["100%","100%"],"factory":{"name":"server_form_factory",
-        "control_ids":{"long_form":"@server_form.cpui_long_form_bg","custom_form":"@server_form.cpui_custom_form_bg"}}}},
-     {"server_form_factory":{"type":"factory",
-        "control_ids":{"long_form":"@server_form.long_form","custom_form":"@server_form.custom_form"}}}]},
-  # hide Minecraft's whole long_form (box+title+X+buttons) ONLY when the title is a machine name
-  "long_form":{"modifications":[
-     {"array_name":"bindings","operation":"insert_back","value":[
-        {"binding_name":"#title_text"},
-        {"binding_type":"view","source_property_name":_notany,"target_property_name":"#visible"}]}]},
-  "cpui_long_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,
-     "bindings":[{"binding_name":"#title_text"}],"controls":bg_controls+[tap_layer]},
-  "cpui_custom_form_bg":{"type":"panel","size":["100%","100%"],"layer":0,"controls":[]},
-  # invisible but clickable: reports ActionForm selection 0 via the vanilla form_buttons contract
-  "cpui_invis_btn@common.button":{
-     "size":["100%","100%"],"anchor_from":"center","anchor_to":"center",
-     "$pressed_button_name":"button.form_button_click",
-     # collection_details binding placed DIRECTLY on the button (vanilla form_button contract) so the press maps to the index
-     "bindings":[{"binding_type":"collection_details","binding_collection_name":"form_buttons"}],
-     "controls":[
-        {"default":{"type":"image","texture":"textures/ui/cpui/transparent","size":["100%","100%"]}},
-        {"hover":{"type":"image","texture":"textures/ui/cpui/transparent","size":["100%","100%"]}},
-        {"pressed":{"type":"image","texture":"textures/ui/cpui/transparent","size":["100%","100%"]}}]}}
-json.dump(server_form, open(os.path.join(OUT_RP,"ui","server_form.json"),"w"), indent=1)
-print("GUI backgrounds:",len(GUIS),"| v0.8 exact-look + invisible tap-zone")
+# ---- painted machine screens: Cam's GUI pictures as the menus, with tap spots on what he drew ----
+# Everything about them (where the spots are, which button is which) is in cp_ui.py.
+sys.path.insert(0, HERE)
+import cp_ui
+_ui_doc, _ui_sizes = cp_ui.build_ui(HERE, OUT_RP, OUT_BP)
+print("painted screens:", len(cp_ui.SCREENS), {k: "%dx%d" % v for k, v in _ui_sizes.items()})
+
+# ---- sounds: Cam's own sound files ----
+# The .ogg files in build/sounds are made from his .mp3 files (assets/uploads/sounds) by
+# tools/sounds/make_sounds.py - the game cannot play .mp3. Names here = the names the script plays.
+SOUNDS={
+ "cp.microwave_run":   (["microwave_run"], 0.7, 16.0),    # 15 s of hum, then his beeps (the Microwave cooks 15 s)
+ "cp.microwave_button":(["microwave_button"], 1.0, 16.0),
+ "cp.coffee_pour":     (["coffee_pour"], 1.0, 16.0),
+ "cp.knife_cut":       (["knife_cut_%d"%i for i in range(1,7)], 1.0, 16.0),   # one of his six chops, picked by the game
+}
+# The distances are written with a decimal point on purpose: under this format_version the game silently drops a
+# whole number (Mojang bug MCPE-154378; Mojang's own file writes 16.0). 16 blocks is also the most a sound played
+# at volume 1 is heard at all, so a larger number here would change nothing.
+assert all(isinstance(v[2], float) for v in SOUNDS.values())
+os.makedirs(os.path.join(OUT_RP,"sounds","cp"))
+_sdef={}
+for _sid,(_files,_vol,_dist) in sorted(SOUNDS.items()):
+    for _f in _files: shutil.copy(os.path.join(HERE,"sounds",_f+".ogg"), os.path.join(OUT_RP,"sounds","cp",_f+".ogg"))
+    _sdef[_sid]={"category":"block","max_distance":_dist,"sounds":[{"name":"sounds/cp/"+_f,"volume":_vol} for _f in _files]}
+json.dump({"format_version":"1.14.0","sound_definitions":_sdef}, open(os.path.join(OUT_RP,"sounds","sound_definitions.json"),"w"), indent=1)
+_used=set(re.findall(r'"(cp\.[a-z_]+)"', open(os.path.join(HERE,"cp_main.js"),encoding="utf-8").read()))
+assert _used==set(SOUNDS), ("sounds the script plays and sounds in the pack differ", sorted(_used ^ set(SOUNDS)))
+print("sounds:", len(SOUNDS), "names,", sum(len(v[0]) for v in SOUNDS.values()), "files")
 
 # ---- custom ITEMS (extracted from Cam's own sheets) ----
 import glob
@@ -361,8 +332,15 @@ FOOD={
  # v0.18: Cam's roast chicken sprite (creative inventory only for now, no recipe yet)
  "roast_chicken":(10,0.8),
 }
+# v0.20.3: Cam's Filtered Water Bucket (what the Water Filter gives). Made like the one in his own Water
+# Filter add-on: a drink that fills nothing, can always be drunk, hands the empty bucket back, does not stack.
+FOOD["filtered_water_bucket"]=(0,0.0,True)
+CONVERTS_TO={"filtered_water_bucket":"minecraft:bucket"}     # what is left after eating / drinking (the soups' bowl is added below)
+STACK={"filtered_water_bucket":1}
+NO_FOOD_TAG={"filtered_water_bucket"}                        # a bucket of water is not "food" for anything that asks
+NICE["filtered_water_bucket"]="Filtered Water Bucket"
 # drinks use the drinking animation instead of eating
-DRINKS={"cola","limeade","fruit_punch","hot_chocolate",
+DRINKS={"cola","limeade","fruit_punch","hot_chocolate","filtered_water_bucket",
  "stardust_shake","pumpkin_shake","cactus_tea",
  "green_tea","black_tea","chai_tea","chamomile_tea","citrus_tea",
  "berry_tea","lavender_tea","matcha_tea","mint_tea"}
@@ -403,10 +381,12 @@ for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
         nut,sat,*rest=FOOD[name]; always=bool(rest and rest[0])
         comps["minecraft:food"]={"nutrition":nut,"saturation_modifier":sat,"can_always_eat":always}
         if name in BOWL_DISHES: comps["minecraft:food"]["using_converts_to"]="minecraft:bowl"   # eaten -> empty bowl back, like vanilla stews
+        if name in CONVERTS_TO: comps["minecraft:food"]["using_converts_to"]=CONVERTS_TO[name]
         comps["minecraft:use_animation"]="drink" if name in DRINKS else "eat"
         comps["minecraft:use_modifiers"]={"use_duration":1.6,"movement_modifier":0.35}
-        comps["minecraft:tags"]={"tags":["minecraft:is_food"]}
+        if name not in NO_FOOD_TAG: comps["minecraft:tags"]={"tags":["minecraft:is_food"]}
         food_count+=1
+    if name in STACK: comps["minecraft:max_stack_size"]=STACK[name]
     if name in TOOLS:
         comps.update(TOOLS[name])          # weapon/tool components (e.g. machete 4 dmg, stack 1)
     item={"format_version":"1.21.80","minecraft:item":{
