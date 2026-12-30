@@ -8,22 +8,25 @@ let bad = 0; const ok = (name, good, detail) => { if (!good) bad++; console.log(
 await step(25);
 const NEARP = { x: 8, y: 200, z: 6 }, EDGE = { x: 24, y: 208, z: -8 }, OUT = { x: 25, y: 200, z: 6 }, HIGH = { x: 8, y: 209, z: 6 }, NETH = { x: 8, y: 200, z: 6 };
 
-// every kind, every picture, near the player: at rest within a second
+// every kind, every picture, near the player: within a second it is on its way to rest - picture by picture, never a jump:
+// the Fridge door shuts from as far as it is open (p-1 ... 1, 0), the others play their round to its end (p+1 ... 14, 0)
 let worst = 0, wrong = [];
 for (const kind of ['cp:fridge', 'cp:microwave', 'cp:teapot', 'cp:toaster', 'cp:oven', 'cp:blender']) for (let p = 1; p <= 15; p++) {
   setBlock(OW, NEARP, kind, { 'cp:anim': p });
-  const l = await watch(25, NEARP); const n = l.findIndex(v => v === 0);
-  if (n < 0 || l.slice(n).some(v => v !== 0) || l.slice(0, n).some(v => v !== p)) wrong.push(kind + ' ' + p + ': ' + brief(l)); else worst = Math.max(worst, n + 1);
+  const l = await watch(40, NEARP); const n = l.findIndex(v => v !== p);
+  const way = []; if (kind === 'cp:fridge') for (let v = p - 1; v >= 0; v--) way.push(v); else { for (let v = p + 1; v <= 14; v++) way.push(v); way.push(0); }
+  const good = n >= 0 && way.every((v, i) => l[n + i] === v) && l.slice(n + way.length).every(v => v === 0);
+  if (!good) wrong.push(kind + ' ' + p + ': ' + brief(l)); else worst = Math.max(worst, n + 1);
 }
-ok('a machine near a player that stands on a picture (nothing moves it, nothing is written down) goes back to rest within a second, without playing anything', wrong.length === 0 && worst <= 20,
-  '6 kinds x 15 pictures; slowest: ' + worst + ' ticks; wrong: ' + JSON.stringify(wrong.slice(0, 3)) + ' ' + notes());
+ok('a machine near a player that stands on a picture (nothing moves it, nothing is written down) is on its way to rest within a second - the door shuts picture by picture, a round is played to its end, nothing jumps', wrong.length === 0 && worst <= 20,
+  '6 kinds x 15 pictures; slowest start: ' + worst + ' ticks; wrong: ' + JSON.stringify(wrong.slice(0, 3)) + ' ' + notes());
 
 // the corners of the box, just outside it, another dimension
 setBlock(OW, EDGE, 'cp:fridge', { 'cp:anim': 15 }); setBlock(OW, OUT, 'cp:fridge', { 'cp:anim': 15 }); setBlock(OW, HIGH, 'cp:oven', { 'cp:anim': 4 }); setBlock(NE, NETH, 'cp:blender', { 'cp:anim': 9 });
 await step(45);
 ok('the box is 16 blocks each way and 8 up and down around the player; outside it and in another dimension nothing is touched',
   pic(EDGE) === 0 && pic(OUT) === 15 && pic(HIGH) === 4 && pic(NETH, NE) === 9, JSON.stringify({ corner: pic(EDGE), oneFurther: pic(OUT), nineUp: pic(HIGH), nether: pic(NETH, NE) }));
-cook.location = { x: 16.5, y: 204.2, z: 6.5 }; await step(25);
+cook.location = { x: 16.5, y: 204.2, z: 6.5 }; await step(40);
 ok('... until the player comes near', pic(OUT) === 0 && pic(HIGH) === 0, JSON.stringify({ oneFurther: pic(OUT), nineUp: pic(HIGH) }));
 cook.location = { x: 8, y: 200, z: 8 };
 for (const l of [EDGE, OUT, HIGH]) setBlock(OW, l, 'minecraft:air'); setBlock(NE, NETH, 'minecraft:air');

@@ -204,10 +204,20 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
     `anim_permutations`, `sheet`). Change a movement there, run the generator, then the build. Picture
     0 (the rest pose) and the textures are what they were in v0.20.2 - except the Microwave's light,
     which moved from the outside of its back wall to the inside.
-  - In `cp_main.js`: `animate(block, rounds, swing)` (a tap: `MACHINE_META[..].anim` rounds; `swing` =
-    the Fridge door: 1..15 to open, held on 15, back down to 0 just in time). A second `animate` on a
-    moving block only makes it longer. A plain movement (everything but the door) only ever stops at
-    the END of a round - picture 15 is next to the rest pose, so nothing jumps back.
+  - In `cp_main.js`: `animate(block, rounds, swing, ticks)` (a tap: `MACHINE_META[..].anim` rounds;
+    `swing` = the Fridge door: 1..15 to open, held on 15, back down to 0 just in time; `ticks` = play
+    exactly that many). A second `animate` on a moving block only makes it longer. A plain movement
+    (everything but the door) only ever stops at the END of a round - picture 15 is next to the rest
+    pose, so nothing jumps back.
+  - **Nothing jumps.** A chain that starts on a block that is NOT at rest (its own chain was lost:
+    unloaded, pushed, the world closed) goes on from the picture the block stands on - the door from
+    as far as it is open, a round with the next picture. The one exception is STOP (rest at once; the
+    menu is open over it). The chain writes the block only when the picture changes (a door standing
+    open is not written 45 times; whether the game skips an unchanged `setPermutation` is not measured).
+    A chain belongs to the KIND of block it started on: when a command puts another kind there, the
+    chain ends as if the machine were gone - the new block is never shown the old machine's pictures
+    (a Toaster does not swing like a door) - and the look of `pushedAway()` hands a moving machine
+    that now stands there on a picture to `putRight()`.
   - **A machine that is cooking moves by the clock, not by a count of ticks.** The run is timed with
     `Date.now()`; ticks stand still while the app is in the background or the game is paused, and
     run slow on a busy device - a counted movement then stops too early or too late. So the chain in
@@ -217,30 +227,51 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
     that was set back need nothing extra. `stopAnimation` (STOP) = at rest with the next tick.
   - A piston pushes a moving machine: it arrives next door on the picture it was on. `pushedAway()`
     (called when the chain - or the tidy-up below - finds no machine at its place) looks at the six
-    neighbours 4 and 12 ticks later and puts ANY moving machine there that stands on a picture
-    without a chain back to rest (any kind: a command may have swapped the block before the push).
+    neighbours and at the old place itself (pushed there and straight back) 4 and 12 ticks later and
+    hands ANY moving machine there that stands on a picture without a chain to `putRight()` (any
+    kind: a command may have swapped the block before the push). Not followed: two pushes within
+    those ticks that carry it two blocks away, and a push in the last 3 ticks before the world closes
+    or the place unloads (the old place's note is off already, the new place has none) - the look
+    around the players below finds both as soon as somebody comes near.
   - A movement that cannot go on (the part of the world unloads, the world closes) would leave the
     block on the picture it was on. So the places of all unfinished movements are written into the
     world (`cp:moving`, at most 200), and `tidyMoving()` (every second) puts each right as soon as it
-    is loaded and nothing moves it: a machine that is still cooking moves on for the time that is
-    left, any other goes to picture 0 (`putRight()`).
+    is loaded and nothing moves it (`putRight()`): a machine that is still cooking moves on for the
+    time that is left; any other goes to rest PICTURE BY PICTURE - the Fridge door shuts from as far
+    as it is open, the others play their round to its end (only from picture 15, which looks like
+    rest, straight to 0).
   - A second net for what that list cannot know - the game was killed before the list reached the
     disk, a machine that v0.20.2 left on a picture in an existing world, more than 200 at once:
     `lookAround()` looks once a second at the moving machines within 16 blocks (8 up and down) of
     every player (`dimension.getBlocks(new BlockVolume(a, b), { includeTypes }, true)`, measured:
-    under 0.1 ms a look) and gives each one without a chain to `putRight()`. So no machine near a
-    player stands on an in-between picture for more than a second unless a chain is moving it - and
-    a block set to a picture by command near a player goes back to rest too.
+    under 0.1 ms a look; each machine once a round however many players stand near it) and gives
+    each one without a chain to `putRight()`. So no machine near a player stands on an in-between
+    picture for more than a second unless a chain is moving it - and a block set to a picture by
+    command near a player plays on to rest too.
   - `cooking-plus/tools/fake/run.sh cooking-plus.mcaddon <new folder>` plays the shipped script
-    against a small stand-in for the game's script interface (about ten seconds: a second tap at
-    every tick, coal at every tick, STOP, unloading, pistons, random play, the look around players).
-    It is not the game - it finds slips in the script's own logic fast; the real server stays the judge.
-  - `python3 cooking-plus/tools/blocks/check_blocks.py cooking-plus.mcaddon [--old <older file>]`
-    checks every block model of the built add-on (there once, inside the size limits, face pictures
-    inside the texture, 16 pictures per moving machine, no part moving more than 2.5 px between two
-    pictures); `tools/blocks/selftest_check_blocks.py <addon> <new folder>` makes 12 broken copies and
-    looks that each is noticed. Looks are NOT checked: after changing a movement draw it
-    (`cpmodel.sheet`) and look.
+    against a small stand-in for the game's script interface (about fifteen seconds: a second tap
+    at every tick, coal at every tick, STOP, START at every place of a round, a game that stood
+    still, the clock set back, unloading, pistons six ways, two players, the Nether, the cap of 200,
+    random play, the look around players). It is not the game - it finds slips in the script's own
+    logic fast; the real server stays the judge. A review made 55 small wrong changes to the movement
+    code: what the quick set of that moment let through is what `t8_clock`, `t9_menu` and `t10_notes`
+    were written for.
+  - `python3 cooking-plus/tools/blocks/check_blocks.py cooking-plus.mcaddon --old <the last release>`
+    checks every block model of the built add-on: there once, inside the size limits, every face cut
+    from inside the texture (and not from a see-through corner), every PNG readable, 16 pictures per
+    moving machine - and what each of the 16 pictures SHOWS, against tables typed in by hand in the
+    checker (the door's 16 angles, 24 degrees a picture for plate and blades, the toast's heights,
+    the steam puffs, the Oven's fire, the Microwave's light; everything else must equal picture 0),
+    a limit per machine for the fastest part between two pictures (0 -> 1 and 14 -> 0 included),
+    and with `--old`: the rest poses, the textures and the block files against the last release.
+    **For a release always give `--old`** (without it the run says that it is not the release
+    check). A movement changed on purpose needs its table entry typed in - do not derive the tables
+    from the generators. `tools/blocks/selftest_check_blocks.py <addon> <new folder> --old <file>`
+    makes 77 broken copies and looks that each is noticed with the words that belong to its fault
+    (a review's 80 broken add-ons are all noticed too). Looks are NOT checked: after changing a
+    movement draw it (`cpmodel.sheet`) and look. `python3 cooking-plus/tools/blocks/front_view.py cooking-plus/build
+    <new folder>` draws what the preview sheets hide: the Microwave straight from the front with the
+    door left out (light, plate, food), its plate alone, the Blender's inside and its blades alone.
 - **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
   the plain files on, so they are NOT in git (`.gitignore`; names and sources in
   `cooking-plus/assets/uploads/sounds/SOURCES.md`). `python3 cooking-plus/tools/sounds/make_sounds.py`

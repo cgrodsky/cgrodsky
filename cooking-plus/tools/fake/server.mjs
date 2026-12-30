@@ -43,6 +43,7 @@ class Block {
 }
 class Dimension {
   constructor(id) { this.id = id; }
+  get heightRange() { return this.id === 'minecraft:nether' ? { min: 0, max: 128 } : { min: -64, max: 320 }; }   // as measured on 1.26.71 (CLAUDE.md)
   getBlock(l) { if (sim.unloaded.has(chunkKey(this.id, l))) return undefined; return new Block(this, l); }
   getBlocks(vol, filter, allowUnloaded) {      // (added for the look around the players: the machines of some kinds inside a box)
     sim.scans = (sim.scans || 0) + 1;

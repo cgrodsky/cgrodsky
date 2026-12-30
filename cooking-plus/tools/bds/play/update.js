@@ -72,10 +72,15 @@ function* run(dim) {
   const cook = spawn(dim, 'Cook', GameMode.Survival);
   yield 60;
   system.clearRun(hs);
-  const rested = MID.map((m, i) => { const n = seen[i].indexOf(0); return n > 0 && n <= 45 && seen[i].slice(0, n).every(v => v === m[1]) && seen[i].slice(n).every(v => v === 0); });
+  // each stands on its picture for a moment (the mod looks once a second) and then goes to rest picture by picture - never a
+  // jump: the Fridge door shuts from as far as it is open, the others play their round to its end
+  const ways = MID.map(m => m[0] === 'cp:fridge' ? count(m[1] - 1, 0) : (m[1] >= 14 ? [0] : count(m[1] + 1, 14).concat([0])));
+  const setOff = MID.map((m, i) => seen[i].findIndex(v => v !== m[1]));
+  const rested = MID.map((m, i) => { const l = seen[i], go = setOff[i], way = ways[i];
+    return go > 0 && go + way.length <= 45 && same(l.slice(go, go + way.length), way) && l.slice(go + way.length).every(v => v === 0); });
   const blocksNow = BLOCKS.map((id, i) => st(dim, rowAt(i)));
-  verdict('a player joins: within two seconds the six machines have gone back to rest by themselves - straight to rest, nothing played - and no other block changed',
-    rested.every(Boolean) && same(blocksNow, left.row), j(MID.map((m, i) => m[0] + ': ' + m[1] + ' for ' + seen[i].indexOf(0) + ' ticks, then ' + (rested[i] ? 'rest' : j(seen[i].slice(0, 60))))) + ' | other blocks the same: ' + same(blocksNow, left.row));
+  verdict('a player joins: within 45 ticks the six machines have come to rest by themselves - picture by picture, no jump (the door shuts, a round is played to its end) - and no other block changed',
+    rested.every(Boolean) && same(blocksNow, left.row), j(MID.map((m, i) => m[0] + ': ' + m[1] + ' for ' + setOff[i] + ' ticks, then ' + (rested[i] ? ways[i].length + ' pictures to rest' : j(seen[i].slice(0, 60))))) + ' | other blocks the same: ' + same(blocksNow, left.row));
 
   // a tap on each of them: it moves the new way and comes to rest
   for (const m of MID) {

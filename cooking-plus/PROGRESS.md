@@ -399,10 +399,14 @@ Every piece that shows is cut from Cam's own pictures (nothing drawn new).
   its light on). Up to v0.20.2 that happened whenever a machine's part of the world unloaded or the
   world was closed while it moved, and it stayed like that until someone tapped it. Now: (1) the mod
   writes down what is moving and puts it right as soon as it is loaded again - a machine that is still
-  cooking moves on, any other goes back to rest; (2) once a second it looks at the machines within 16
+  cooking moves on, any other comes to rest; (2) once a second it looks at the machines within 16
   blocks of every player and puts right what stands on a picture with nothing moving it. That second
   look also repairs machines that v0.20.2 left stuck in a world that already exists, a machine pushed
   by a piston while it moved, and whatever a crash of the game left behind.
+- **Nothing jumps, also not then.** A machine whose movement was cut off does not snap back: the
+  Fridge door shuts picture by picture from as far as it is open, the others play their round to its
+  end (under a second). A machine that is still cooking goes on from the picture it stands on. The same
+  for a machine a piston pushed, and for a tap on a machine that was left half-way.
 - **Other add-ons' menus keep their normal look - really all of them now.** The rule "is this one of our
   menus?" gave the wrong answer for titles the game reads as a number or a yes / no: a form of another
   add-on called "Info", "1v1 Arena", "100 Coins" or "Yes" lost its normal look and got all five machine
@@ -420,7 +424,7 @@ Every piece that shows is cut from Cam's own pictures (nothing drawn new).
 - The menus are painted only for the mod's own forms now (a hidden marker at the start of the title),
   not for any form that has "Teapot" or "Fridge" in its title.
 - New in the build: `build/cp_ui.py` writes the menu file, the cut pieces and the button table.
-- Checked on the real server (1.26.71, Beta APIs on) with the final file: eleven play scenarios, 208
+- Checked on the real server (1.26.71, Beta APIs on) with the final file: eleven play scenarios, 210
   checks, no error or warning from the pack - taps and eating, held items, `painted_menus.js` (every
   button of the five screens, the plain list, the titles), `live_machines.js` (tank, fire, power, clock,
   STOP, switch, filter, what each title says, breaking / exploding / replacing a busy machine, a piston,
@@ -428,26 +432,32 @@ Every piece that shows is cut from Cam's own pictures (nothing drawn new).
   Fridge's egg, full pockets: nothing is lost), `reload.js` (the server is stopped and started again:
   water, heat, power, a waiting bucket, a dish that was cooking and a long cook are all still there),
   `protected.js` (a tap that a protection add-on refused opens nothing), `block_motion.js` (the machine
-  blocks picture by picture, every tick: whole rounds, the Fridge door, cooking by the clock, STOP,
-  coal, a game that stood still, the clock set back, pistons, machines left stuck), `left_moving.js`
-  (six machines moving when the world closes, a far part of the world that unloads), `update.js` (a
-  world made with v0.20.2 gets the new files: every block, state and chest item is still there, and
-  the machines that version left on a picture come right when a player joins) and `edge_cases.js`
-  (the corners a review found unguarded).
+  blocks picture by picture, every tick: whole rounds, a second tap, the Fridge door, cooking by the
+  clock, STOP, coal, a game that stood still, the clock set back, pistons, machines left stuck, a
+  machine swapped by command while it moves),
+  `left_moving.js` (six machines moving when the world closes, a far part of the world that unloads),
+  `update.js` (a world made with v0.20.2 gets the new files: every block, state and chest item is
+  still there, and the machines that version left on a picture come to rest, picture by picture, when
+  a player joins) and `edge_cases.js` (the corners a review found unguarded).
   Without a game: `tools/ui/check_ui.py` checks the menu file itself - the right pieces for each of the
   31 886 titles the script can send, bars / clock / dish against the machine's own timing, every press
   move from the old picture to the new one, tap spots at nine screen sizes, and what the file may be
-  made of (195 deliberately broken copies of the file are all noticed). Its `--frames` option draws
-  the motion as strips of pictures; those were looked at one by one. `tools/blocks/check_blocks.py`
-  checks every block model (16 pictures per moving machine, sizes, steps, the rest pose against
-  v0.20.2), and `tools/fake/run.sh` plays the script's movement rules against a stand-in for the game
-  (a second tap, coal and STOP at every tick, pistons, unloading, random play) in ten seconds.
-- Reviewed by independent reviewers who tried to break it (three rounds, each finding then challenged
+  made of (195 deliberately broken copies of the file and a review's 53 more are all noticed). Its
+  `--frames` option draws the motion as strips of pictures; those were looked at one by one.
+  `tools/blocks/check_blocks.py` holds every block model against tables typed in by hand (what each
+  of the 16 pictures of a machine shows, how far the fastest part moves between two pictures, the
+  rest poses and textures against v0.20.2; a review's 80 broken add-ons are all noticed), and
+  `tools/fake/run.sh` plays the script's movement rules against a stand-in for the game (a second
+  tap, coal and STOP at every tick, the clock, pistons, unloading, two players, random play) in
+  fifteen seconds.
+- Reviewed by independent reviewers who tried to break it (five rounds, each finding then challenged
   by another reviewer). What they found and what was done is in the commit notes; the ones that
   mattered for players: other add-ons' forms titled like a number or "Info" lost their look (fixed),
   a hurried tea stopped steaming early (fixed), a second tap ended a movement in the middle of a round
   (fixed), a machine pushed by a piston while it moved stayed on that picture (fixed), a machine could
-  stay stuck after a crash of the game (the look around players fixes it).
+  stay stuck after a crash of the game (the look around players fixes it), a door whose movement was
+  cut off snapped shut (it shuts picture by picture now), a machine set by command where another was
+  moving was shown the old one's pictures (a movement now belongs to the kind of block it started on).
 - **Not seen: the game's own screen.** There is no game client here, so how the game draws the menu
   file is checked only against Mojang's own files, against what others measured in the game, and by
   calculation. If a picture looks wrong, sneak and tap the machine with an empty hand: the same menu
@@ -462,6 +472,9 @@ Every piece that shows is cut from Cam's own pictures (nothing drawn new).
   - the Fridge's side walls: by the way the game mirrors models, its outer sides probably show the
     plain inner colour and the inner walls the striped steel (two face names swapped, since v0.20.2 or
     earlier). One screenshot of the Fridge from the side and one of its open inside would settle it;
+  - the Fridge's shut door sits one pixel inside the cabinet (as in v0.20.2), so on both sides, the top
+    and the bottom a strip one pixel wide belongs to the door and to the cabinet at once. If that strip
+    flickers in the game, the door has to move out by that pixel - a change of the Fridge at rest;
   - the red redstone button on the Microwave does the same as the switch next to it;
   - the 30s / 1m / DEFROST buttons open the dish list (every dish takes 15 seconds);
   - the Coffee Machine's OUTPUT slot always shows the cup he painted, whatever drink is chosen;

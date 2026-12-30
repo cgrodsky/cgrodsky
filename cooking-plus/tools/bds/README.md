@@ -134,22 +134,26 @@ packs after it do not get the event at all. `run_play.sh` puts the tester first;
 `PACK_ORDER=mod-first` in front of the command the add-on comes first, and the test then shows the
 machine opening for the Stranger (it is supposed to fail that way round).
 
-`play/block_motion.js` (since v0.20.3, 23 cases) reads the block state `cp:anim` of a machine EVERY
+`play/block_motion.js` (since v0.20.3, 25 cases) reads the block state `cp:anim` of a machine EVERY
 tick: all six moving machines have the pictures 0..15; a tap plays whole rounds of 15 pictures, one per
-tick, and ends on picture 0; the Fridge door opens, stays open and shuts (also when tapped again while
-it closes: no jump); a machine left on an in-between picture goes back to rest within two seconds of a
-player coming near (and is left alone while nobody is near); a Microwave that cooks but stands still
-turns again; a cooking Microwave turns for the whole 15 seconds, a look at its menu does not cut that
-short, and STOP ends it within three ticks; coal under a brewing Teapot: the steam goes on until the
-(now faster) tea is done; the movement follows the CLOCK (the game stood still while the dish got
-done: rest at once; the clock set back: it moves until the dish is really done) and always ends at the
-end of a round; a piston pushes a Fridge with its door open and a cooking Microwave: both are at rest
-at their new place within a second.
+tick, and ends on picture 0; a second tap while a Toaster, Blender or Oven moves makes it longer
+without a break and it still ends at the end of a round; the Fridge door opens, stays open and shuts
+(also when tapped again while it closes: no jump); a machine left on an in-between picture plays its
+round to the end - no jump - within two seconds of a player coming near (and is left alone while
+nobody is near); a Microwave that cooks but stands still turns again; a cooking Microwave turns for
+the whole 15 seconds, a look at its menu does not cut that short, and STOP ends it within three
+ticks; coal under a brewing Teapot: the steam goes on until the (now faster) tea is done; the
+movement follows the CLOCK (the game stood still while the dish got done: rest at once; the clock
+set back: it moves until the dish is really done) and always ends at the end of a round; a piston
+pushes a Fridge with its door open and a cooking Microwave: at the new place the door shuts picture
+by picture and the plate turns on to the end of its round, both within a second; a command puts
+another kind of machine where one is moving: the new block is never shown the old one's pictures.
 
 `play/left_moving.js` (since v0.20.3; two starts) cuts movements off: a machine far away is set
 moving and its part of the world is unloaded; then six machines are left moving when the server stops.
-Without anybody tapping, each must come to rest when it is loaded again - or go on moving if it is still
-cooking - and the world's list of unfinished movements (`cp:moving`) must be empty in the end. In the
+Without anybody tapping, each must come to rest when it is loaded again - picture by picture, never
+a jump - or go on moving if it is still cooking, and the world's list of unfinished movements
+(`cp:moving`) must be empty in the end. In the
 second start the only player stands 40 blocks away, so it is that list that puts them right and not
 the mod's look around the players.
 
@@ -158,8 +162,8 @@ of the command) is the update a player does: the first start runs with the OLDER
 block, leaves machines on in-between pictures and fills a chest; before the second start the new
 pack's files take the old ones' place (the world's own pack list still names the old version). Every
 block, state and chest item must still be there; the machines the old version left on a picture stay
-on it while nobody is in the world and go back to rest by themselves when a player joins; then they
-must move the new way.
+on it while nobody is in the world and come to rest by themselves, picture by picture, when a player
+joins; then they must move the new way.
 
 `play/edge_cases.js` (since v0.20.3, 12 cases) holds the corners a review found unguarded by changing
 the script in small wrong ways: steps with letter digits and the last step, flames going down when a
@@ -201,14 +205,24 @@ the new file next to it and `mv` it over the old one.
 
 `cooking-plus/tools/fake/run.sh cooking-plus.mcaddon <new work folder>` plays the SHIPPED script
 against a small stand-in for the game's script interface (`server.mjs`: blocks, ticks, world
-properties, players, pistons, parts of the world that unload). About ten seconds. It taps a moving
-machine again at every tick of its movement, puts coal under a tea at every tick of the brew, presses
-STOP at every tick, unloads, pushes with pistons, plays at random and leaves everything alone for 40
-seconds - then every machine must be at rest, and a movement must have ended at the end of a round.
-It is not the game: it finds slips in the script's own logic fast (it found two in v0.20.3 that the
-server tests of that moment did not: a second tap ended the movement in the middle of a round, and a
-machine swapped by command and then pushed by a piston stayed on a picture). What the game itself
-does only the real server shows.
+properties, players, pistons, parts of the world that unload). About fifteen seconds. It taps a
+moving machine again at every tick of its movement, puts coal under a tea at every tick of the brew,
+presses STOP and START at every place of a round, lets the game stand still and sets the clock back
+in the middle of a cook, unloads, pushes with pistons six ways, puts every machine on every picture
+with nothing moving it, plays at random and leaves everything alone for 40 seconds - then every
+machine must be at rest, a movement must have ended at the end of a round, and nothing may have
+jumped. It is not the game: it finds slips in the script's own logic fast (it found two in v0.20.3
+that the server tests of that moment did not: a second tap ended the movement in the middle of a
+round, and a machine swapped by command and then pushed by a piston stayed on a picture). What the
+game itself does only the real server shows.
+
+The checks (`run.sh` prints one line each): `door_and_stop`, `second_tap`, `second_tap_rest`,
+`coal_and_tap`, `look_around` (t7: the look around the players), `clock_and_cook` (t8: a cooking
+machine and the clock), `menu_callers` (t9: STOP, a late START, the door from a tap, the rounds of a
+tap - through the menus), `notes_and_nets` (t10: the note in the world, a second player, the Nether,
+pistons six ways, the cap of 200, STOP and a tap in one tick, the world's top and bottom, another
+kind of machine set by command where one is moving), `cases` and `random_play_<n>`. The last three test files came out of a review that made 55 small wrong
+changes to the movement code and looked which ones the quick set of that moment let through.
 
 What the game DRAWS cannot be seen here - `cooking-plus/tools/ui/check_ui.py` checks the screen file
 against Mojang's own UI files instead and can draw every machine state and the motion frame by frame

@@ -1,6 +1,6 @@
 // Play test: how the machine BLOCKS move (not the menus). Run on a real Bedrock Dedicated Server by:
 //   run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/block_motion.js
-// verdicts: 23
+// verdicts: 25
 // A machine block moves by showing one model after another: its block state "cp:anim" picks the model
 // (0 = at rest, 1..15 = one round of the movement, one picture every tick). The tester reads that state
 // every tick and compares the whole list with what is meant:
@@ -18,7 +18,9 @@
 //     dish got done (the clock jumps ahead) the block comes to rest at once; when the clock is set back it
 //     moves until the dish is really done; and it always ends at the end of a round - no jump back to rest;
 //   - a piston pushes a machine that is moving: at its new place it goes back to rest (door shut, light off)
-//     and works like any other.
+//     and works like any other;
+//   - a command puts another kind of machine where one is moving: the new block is never shown the old one's
+//     pictures.
 // What this cannot show: how the pictures LOOK (no screen). cooking-plus/build/cpmodel.py draws them.
 import { out, j, C, floor, spawn, menuKit, start, sendEvent, world, system, GameMode, st, clearDrops } from './lib.js';
 import { BlockPermutation } from '@minecraft/server';
@@ -62,6 +64,14 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const count = (from, to) => { const r = []; for (let v = from; from <= to ? v <= to : v >= to; v += from <= to ? 1 : -1) r.push(v); return r; };
 const rounds = n => { let r = []; for (let i = 0; i < n - 1; i++) r = r.concat(count(1, 15)); return r.concat(count(1, 14)); };   // the very last picture of the last round is 0 already
 const restAfter = list => { let n = 0; for (let i = list.length - 1; i >= 0 && list[i] === 0; i--) n++; return n; };
+// the pictures a machine that stands on picture p with nothing moving it must show on its way to rest - never a jump:
+// the Fridge door shuts from as far as it is open, the others play their round to its end (the last picture, 15, is rest already)
+const wayToRest = (bid, p) => bid === 'cp:fridge' ? count(p - 1, 0) : (p >= 14 ? [0] : count(p + 1, 14).concat([0]));
+// list = that picture for a while, then exactly that way, then rest: gives the tick it set off, or -1
+function wentToRest(list, bid, p) {
+  const go = list.findIndex(v => v !== p), way = wayToRest(bid, p);
+  return go > 0 && same(list.slice(go, go + way.length), way) && list.slice(go + way.length).every(v => v === 0) ? go : -1;
+}
 
 function* run(dim) {
   floor(dim, C.x - 10, C.x + 10, 0, 16);
@@ -102,6 +112,27 @@ function* run(dim) {
       same(mv, rounds(n)) && restAfter(list) >= 20, brief(list));
   }
 
+  // ---- a second tap while a plain machine moves: longer, and still to the end of a round ----
+  // (up to a first build of v0.20.3 the movement then ended wherever the count ran out: a toast that stood
+  //  fully out dropped into the slot in one tick)
+  { const again = [];
+    for (const [bid, n, wait] of [['cp:toaster', 3, 4], ['cp:toaster', 3, 12], ['cp:blender', 5, 9], ['cp:oven', 4, 17]]) {
+      yield* K.wipe(); yield* K.place(bid); K.pockets(cook, []);
+      const w2 = watch(dim);
+      yield* tap(cook, []);
+      yield wait;
+      const on = dim.getBlock(T).permutation.getState('cp:anim');      // the picture it is on when the second tap comes
+      sendEvent('cptest:answer', { p: cook.name, reset: true, a: ['cancel'] });
+      try { cook.startBuild(0); } catch (e) { out('startBuild threw ' + e); }
+      yield 1; try { cook.stopBuild(); } catch (e) { }
+      yield 15 * n + 40;
+      const l2 = w2.stop(), m2 = moving(l2);
+      const whole = m2.length > 0 && m2.every((v, i) => i === 0 ? v === 1 : v === m2[i - 1] % 15 + 1);
+      again.push([bid, 'tapped again on picture ' + on, whole && on >= 1 && m2[m2.length - 1] === 14 && m2.length > 15 * n && restAfter(l2) >= 20, brief(l2)]);
+    }
+    verdict('a second tap while a plain machine moves: it goes on without a break, longer than one tap, and still ends at the end of a round (... 13, 14, rest)',
+      again.every(a => a[2]), j(again)); }
+
   // ---- the Fridge door: open, wait, shut ----
   yield* K.wipe(); yield* K.place('cp:fridge'); K.pockets(cook, []);
   let w = watch(dim);
@@ -140,13 +171,13 @@ function* run(dim) {
   w = watch(dim);
   K.home(cook);                                                        // somebody comes near
   yield 50;
-  const alone = w.stop(), rest0 = alone.indexOf(0);
+  const alone = w.stop(), go0 = wentToRest(alone, 'cp:teapot', 3);
   w = watch(dim);
   yield* tap(cook, []);
   yield 110;
   list = w.stop();
-  verdict('a machine left on picture 3 (by an older version, or by a kill of the game) goes back to rest by itself within two seconds of a player coming near - without playing anything - and a tap then moves it as always',
-    before === 3 && rest0 > 0 && rest0 <= 40 && alone.slice(0, rest0).every(v => v === 3) && alone.slice(rest0).every(v => v === 0)
+  verdict('a machine left on picture 3 (by an older version, or by a kill of the game) comes to rest by itself within two seconds of a player coming near - it plays its round to the end (4, 5 ... 14, rest), no jump - and a tap then moves it as always',
+    before === 3 && go0 > 0 && go0 <= 28 && restAfter(alone) >= 5
     && same(moving(list), rounds(5)) && list[0] === 0 && restAfter(list) >= 20,
     'with nobody near, 50 ticks later: ' + before + '; a player comes near: ' + brief(alone) + '; tapped: ' + brief(list));
 
@@ -275,12 +306,13 @@ function* run(dim) {
   yield 30;
   let soon = st(dim, T2), list2 = w2.stop();
   const open2 = list2.filter(v => typeof v === 'number' && v !== 0).length;
+  const shut2 = wentToRest(list2.filter(v => typeof v === 'number'), 'cp:fridge', 15);      // (the ticks it stood open there before it began to shut)
   w2 = watchAt(dim, T2);
   r = yield* K2.tap(cook, []);                         // tapped at its new place: the door opens and shuts as always
   yield 100;
   let again = w2.stop();
-  verdict('a piston pushes a Fridge whose door is open: at its new place the door is shut within a second, and a tap there opens and shuts it as always',
-    atPush === 'cp:fridge{"cp:anim":15}' && soon === 'cp:fridge{"cp:anim":0}' && open2 <= 16 && r.n === 1
+  verdict('a piston pushes a Fridge whose door is open: at its new place the door shuts within a second - picture by picture (14, 13 ... 1, rest), no jump - and a tap there opens and shuts it as always',
+    atPush === 'cp:fridge{"cp:anim":15}' && soon === 'cp:fridge{"cp:anim":0}' && shut2 > 0 && shut2 <= 6 && open2 <= 20 && r.n === 1
     && same(moving(again), count(1, 15).concat(Array(45).fill(15), count(14, 1))) && st(dim, T2) === 'cp:fridge{"cp:anim":0}' && !st(dim, T).startsWith('cp:'),
     'before the push: ' + atPush + '; at the new place: ' + brief(list2) + '; tapped there: ' + r.n + ' screen, ' + brief(again) + '; old place now: ' + st(dim, T));
   K.clearArea(); clearDrops(dim); yield 3;
@@ -294,12 +326,41 @@ function* run(dim) {
   yield 40;
   soon = st(dim, T2); list2 = w2.stop();
   const lit = list2.filter(v => typeof v === 'number' && v !== 0).length;
+  const nums2 = list2.filter(v => typeof v === 'number'), on2 = nums2[0];                  // the picture it arrived on
+  const end2 = wentToRest(nums2, 'cp:microwave', on2);     // (arrived on 14 or 15: the way to rest is the one step to 0)
   yield 120;                                           // (the sweep hands back what was in it, at the old place)
   const n2 = yield* K.machine();
-  verdict('a piston pushes a cooking Microwave: at its new place the plate stands still and the light is off within a second (what was in it drops where it stood)',
-    r.n === 2 && /^cp:microwave\{"cp:anim":([1-9]|1[0-5])\}$/.test(atPush) && soon === 'cp:microwave{"cp:anim":0}' && lit <= 16 && st(dim, T2) === 'cp:microwave{"cp:anim":0}'
+  verdict('a piston pushes a cooking Microwave: at its new place the plate turns on to the end of its round (no jump) and then stands still with the light off, within a second (what was in it drops where it stood)',
+    r.n === 2 && /^cp:microwave\{"cp:anim":([1-9]|1[0-5])\}$/.test(atPush) && soon === 'cp:microwave{"cp:anim":0}' && end2 > 0 && end2 <= 6 && lit <= 20 && st(dim, T2) === 'cp:microwave{"cp:anim":0}'
     && !st(dim, T).startsWith('cp:') && n2 === undefined,
     'before the push: ' + atPush + '; at the new place: ' + brief(list2) + '; 8 s later: ' + st(dim, T2) + ', saved for the old place: ' + j(n2 === undefined ? 'nothing' : n2));
+  K.clearArea(); clearDrops(dim); yield 3;
+
+  // ---- a command puts ANOTHER kind of machine where one is moving ----
+  // (/setblock, /fill or /clone by an operator; no event tells a script. The movement belongs to the machine it
+  //  started on: the new block must never be shown that machine's pictures - a Toaster does not swing like a door.)
+  yield* K.wipe(); yield* K.place('cp:fridge'); K.pockets(cook, []);
+  yield* tap(cook, []);                                // the door swings open and stands open
+  const doorWas = st(dim, T);
+  dim.setBlockType(T, 'cp:toaster');                   // a Toaster, at rest
+  w = watch(dim);
+  yield 60;
+  const toast = w.stop();
+  // a cooking Microwave becomes an Oven that stands on the picture the Microwave was on
+  yield* K.wipe(); yield* K.place('cp:microwave'); K.pockets(cook, hotDog);
+  r = yield* tap(cook, [3]);                           // START
+  yield 10;
+  const mwOn = dim.getBlock(T).permutation.getState('cp:anim'), ovenOn = mwOn >= 14 ? 5 : mwOn;      // (from 14 or 15 the way to rest is one step: take a picture that shows more)
+  dim.getBlock(T).setPermutation(BlockPermutation.resolve('cp:oven', { 'cp:anim': ovenOn }));
+  w = watch(dim);
+  yield 70;
+  const oven = w.stop(), goOven = wentToRest(oven, 'cp:oven', ovenOn);
+  yield 110;                                           // (the sweep hands back what the Microwave held)
+  const left3 = yield* K.machine();
+  verdict('a command puts another kind of machine where one is moving: a Toaster set where a Fridge door stands open stays at rest - it is never shown the door\'s pictures - and an Oven set on the picture of a cooking Microwave plays its round to the end within a second and rests; it does not go on turning as if the dish were its own',
+    doorWas === 'cp:fridge{"cp:anim":15}' && toast.length >= 55 && toast.every(v => v === 0) && r.n === 2 && mwOn >= 1 && mwOn <= 15
+    && goOven > 0 && goOven <= 22 && st(dim, T) === 'cp:oven{"cp:anim":0}' && left3 === undefined,
+    'the Fridge was on ' + doorWas + '; the Toaster set there showed: ' + brief(toast) + '; the Microwave was on picture ' + mwOn + ', the Oven set there on ' + ovenOn + ' showed: ' + brief(oven) + '; saved for the place afterwards: ' + j(left3 === undefined ? 'nothing' : left3));
   K.clearArea(); clearDrops(dim); yield 3;
 
   out('RESULT pass=' + pass + ' fail=' + fail);

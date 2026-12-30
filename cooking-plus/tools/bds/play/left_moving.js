@@ -38,6 +38,10 @@ let pass = 0, fail = 0;
 const verdict = (name, ok, detail) => { if (ok) pass++; else fail++; out((ok ? 'OK   ' : 'FAIL ') + name + ' | ' + detail); };
 const pic = (dim, at) => { try { const b = dim.getBlock(at); return b ? b.permutation.getState('cp:anim') : 'unloaded'; } catch (e) { return 'unloaded'; } };
 const key = (dim, at) => dim.id + '|' + at.x + ',' + at.y + ',' + at.z;
+// a list of pictures, one a tick, of a machine on its way to rest: never a jump. A door moves by one picture at a time;
+// a round is played on, one picture after the other, and rest (0) follows picture 14 (or 15, which looks like rest).
+const noJump = (list, door) => list.every((b, i) => { if (typeof b !== 'number') return false; if (i === 0) return true; const a = list[i - 1];
+  return b === a || (door ? Math.abs(b - a) === 1 : (b === a + 1 || (b === 0 && a >= 14))); });
 
 function* run(dim) {
   const second = world.getDynamicProperty('left:phase') === 1;
@@ -88,13 +92,15 @@ function* run(dim) {
     area(true);
     t = 0; while (!loaded() && t++ < 400) yield 0;
     const leftOn = pic(dim, FAR);                          // the picture it was left on (read in the tick it came back)
+    const back = [leftOn], hb = system.runInterval(() => back.push(pic(dim, FAR)), 1);
     yield 50;
+    system.clearRun(hb);
     n = yield* notes();
-    verdict('a Blender whose part of the world is unloaded while it moves: its place stays written down, and when it is loaded again it goes back to rest by itself',
+    verdict('a Blender whose part of the world is unloaded while it moves: its place stays written down, and when it is loaded again it comes to rest by itself - it plays its round to the end, no jump',
       cameUp && typeof farMoving === 'number' && farMoving >= 1 && wentAway && j(cut.animating) === '[]' && j(cut.moving) === j([key(dim, FAR)])
-      && pic(dim, FAR) === 0 && j(n.moving) === '[]' && j(n.animating) === '[]',
+      && pic(dim, FAR) === 0 && j(n.moving) === '[]' && j(n.animating) === '[]' && noJump(back, false) && back.slice(-10).every(v => v === 0),
       'loaded: ' + cameUp + ', moving on picture ' + farMoving + ', unloaded: ' + wentAway + ' after ' + waitedAway + ' ticks; while away animating=' + j(cut.animating) + ' moving=' + j(cut.moving)
-      + '; back on picture ' + leftOn + ', two and a half seconds later on ' + pic(dim, FAR) + ' moving=' + j(n.moving));
+      + '; back on picture ' + leftOn + ', then: ' + j(back.filter((v, i) => i === 0 || v !== back[i - 1])) + ' moving=' + j(n.moving));
     area(false);
 
     // ---- six machines moving when the world is closed ----
@@ -133,9 +139,9 @@ function* run(dim) {
   yield 60;
   let n = yield* notes();
   const after3 = pics();
-  verdict('Fridge, Blender, Toaster and Oven that were moving when the world closed: back to rest within three seconds, nobody tapped them and nobody stands near',
-    ['fridge', 'blender', 'toaster', 'oven'].every(name => after3[name] === 0 && seen[name].slice(-20).every(v => v === 0)) && typeof first.fridge === 'number',
-    'at the first look: ' + j(first) + ', three seconds later: ' + j(after3));
+  verdict('Fridge, Blender, Toaster and Oven that were moving when the world closed: at rest within three seconds - picture by picture, no jump (the door shuts, a round is played to its end) - nobody tapped them and nobody stands near',
+    ['fridge', 'blender', 'toaster', 'oven'].every(name => after3[name] === 0 && seen[name].slice(-20).every(v => v === 0) && noJump([first[name]].concat(seen[name]), name === 'fridge')) && typeof first.fridge === 'number',
+    'at the first look: ' + j(first) + ', three seconds later: ' + j(after3) + '; on the way: ' + j(['fridge', 'blender', 'toaster', 'oven'].map(name => name + ' ' + [first[name]].concat(seen[name]).filter((v, i, a) => i === 0 || v !== a[i - 1]).join(' '))));
   const teaSaved = yield* K.tea.machine();
   verdict('a Teapot whose tea got done while the world was closed: back to rest (the tea still waits in it)',
     after3.tea === 0 && seen.tea.slice(-20).every(v => v === 0) && !!teaSaved && !!teaSaved.job && teaSaved.job.out === 'cp:tea', 'picture ' + after3.tea + ' saved=' + j(teaSaved));

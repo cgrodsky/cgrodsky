@@ -11,6 +11,9 @@ import { UI_BTN, UI_FLAG, UI_SCREENS } from "./cp_ui.js";      // made by build/
 //           It only ever comes to rest at the END of a round (picture 15 is next to the rest pose), so nothing
 //           jumps back - also when a second tap, more fire or the end of a cook changed how long it goes.
 //   swing:  1 ... 15 once (the Fridge door opens), it stays on 15, and 14 ... 1, 0 to be shut when the time is up.
+// A movement that starts on a block that is NOT at rest (its own chain of steps was lost: the place was unloaded,
+// a piston pushed the block, the world was closed) goes on from the picture the block stands on. So nothing
+// ever jumps: a door shuts from as far as it is open, a round is played on from where it is.
 const ANIM_ROUND = 15;
 const animating = new Map();        // place key -> ticks still to play. A second call makes the running chain longer, it never starts a second one.
 function locKey(block) { const l = block.location; return `${block.dimension.id}|${l.x},${l.y},${l.z}`; }
@@ -38,13 +41,18 @@ function noteMoving(k, on) {
     try { world.setDynamicProperty(MOVING_KEY, set.size ? JSON.stringify([...set]) : undefined); } catch (e) {}
 }
 
-function animate(block, cycles, swing) {
-    const k = locKey(block), total = (cycles || 4) * ANIM_ROUND;
+function animate(block, cycles, swing, ticks) {                      // ticks (if given): play exactly that many, in place of whole rounds
+    const k = locKey(block), total = ticks > 0 ? ticks : (cycles || 4) * ANIM_ROUND;
     if (animating.has(k)) { if (animating.get(k) < total) animating.set(k, total); return; }
     animating.set(k, total);
     noteMoving(k, true);
     const dim = block.dimension, loc = { x: block.location.x, y: block.location.y, z: block.location.z };
-    let step = 0, pos = 0;          // pos: how far a swinging door is open (0 shut .. 15 wide open)
+    let step = 0, pos = 0, kind;    // pos: how far a swinging door is open (0 shut .. 15 wide open); kind: the block this movement belongs to
+    try {                           // not at rest: go on from the picture it stands on
+        kind = block.typeId;
+        const at = block.permutation.getState("cp:anim");
+        if (at > 0 && at <= ANIM_ROUND) { if (swing) pos = at; else step = at % ANIM_ROUND; }
+    } catch (e) {}
     // Is the machine at this place cooking right now? A run goes by the device's clock, this movement by game
     // ticks - and the two drift apart when the game stands still (the app in the background), runs slowly, or
     // the tea gets more fire. So every tick asks. A machine that is cooking moves for as long as it cooks,
@@ -71,14 +79,17 @@ function animate(block, cycles, swing) {
         try {
             const b = dim.getBlock(loc);
             if (!b) return;                                           // not loaded any more: tidyMoving() ends it later
-            if (b.typeId && b.typeId.startsWith("cp:")) b.setPermutation(b.permutation.withState("cp:anim", 0));
+            if (b.typeId === kind && b.permutation.getState("cp:anim") !== 0) b.setPermutation(b.permutation.withState("cp:anim", 0));
             noteMoving(k, false);
         } catch (e) {}
     }
     function tick() {
         let b; try { b = dim.getBlock(loc); } catch (e) { animating.delete(k); return; }
         if (!b) { animating.delete(k); return; }                      // not loaded any more: the place stays written down
-        if (!b.typeId || !b.typeId.startsWith("cp:")) { animating.delete(k); noteMoving(k, false); pushedAway(dim, loc); return; }   // the machine is gone
+        // The machine is gone - or a command put another kind of block there, and that one must not be shown this
+        // machine's pictures (a Toaster does not swing like a door). A moving machine that stands there now, or
+        // next door, on a picture is found by the look that follows and goes to rest its own way.
+        if (b.typeId !== kind) { animating.delete(k); noteMoving(k, false); pushedAway(dim, loc); return; }
         let left = animating.get(k) || 0;                         // ticks left, this one included
         if (left <= 0) { stop(); return; }                            // stopAnimation(): at rest at once
         if (!swing) {
@@ -91,7 +102,7 @@ function animate(block, cycles, swing) {
         let frame;
         if (!swing) frame = 1 + step % ANIM_ROUND;
         else { if (left <= pos) pos--; else if (pos < ANIM_ROUND) pos++; frame = pos; }   // shut just in time, else open (again) and wait
-        try { b.setPermutation(b.permutation.withState("cp:anim", frame)); } catch (e) {}
+        try { if (b.permutation.getState("cp:anim") !== frame) b.setPermutation(b.permutation.withState("cp:anim", frame)); } catch (e) {}   // (a door that stands open is not written again every tick)
         step++;
         if (left - 1 > 0 || (!swing && frame !== ANIM_ROUND)) { animating.set(k, Math.max(1, left - 1)); system.runTimeout(tick, 1); }   // (a round is always played to its end)
         else stop();
@@ -101,15 +112,18 @@ function animate(block, cycles, swing) {
 function stopAnimation(block) { const k = locKey(block); if (animating.has(k)) animating.set(k, 0); }   // at rest with the next tick
 // The machine left its place while it moved: a piston pushed or pulled it. It arrives next door two ticks later,
 // on the picture it was on - a door open, a light on - and no chain of steps knows it there. So a moment later
-// (and once more, should the game take longer): a moving machine next door that stands on a picture without a
-// chain of its own goes back to rest. (Any kind: a command may have changed the machine while it moved.)
+// (and once more, should the game take longer): a moving machine next door - or back at the old place, pushed
+// there and straight back - that stands on a picture without a chain of its own is put right. (Any kind: a
+// command may have changed the machine while it moved.)
 function pushedAway(dim, loc) {
     const look = () => {
-        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]]) {
             try {
                 const n = dim.getBlock({ x: loc.x + dx, y: loc.y + dy, z: loc.z + dz });
                 const meta = n ? MACHINE_META[n.typeId] : undefined;
-                if (meta && meta.anim && !animating.has(locKey(n)) && n.permutation.getState("cp:anim") !== 0) n.setPermutation(n.permutation.withState("cp:anim", 0));
+                if (!meta || !meta.anim) continue;
+                const nk = locKey(n);
+                if (!animating.has(nk) && n.permutation.getState("cp:anim") !== 0) putRight(n, nk);
             } catch (e) {}
         }
     };
@@ -117,12 +131,12 @@ function pushedAway(dim, loc) {
 }
 
 // A moving machine that has no chain of steps: if it is cooking it moves on for the time that is left, else it
-// goes back to rest.
+// goes to rest - picture by picture: a door shuts from as far as it is open, a round is played to its end.
 function putRight(b, k) {
     const tid = b.typeId, meta = MACHINE_META[tid];
     if (!meta || !meta.anim) return;
     let pic;
-    try { pic = b.permutation.getState("cp:anim"); } catch (e) { return; }
+    try { pic = b.permutation.getState("cp:anim"); } catch (e) { noteMoving(k, false); return; }
     let left = 0;
     if (LIVE_MACHINES.has(tid)) {
         try {
@@ -134,7 +148,9 @@ function putRight(b, k) {
         } catch (e) {}
     }
     if (left > 0) { animate(b, Math.ceil(left / 750), meta.swing); return; }
-    if (pic !== 0) { try { b.setPermutation(b.permutation.withState("cp:anim", 0)); } catch (e) {} }
+    const more = pic > 0 && pic <= ANIM_ROUND ? (meta.swing ? pic : ANIM_ROUND - pic) : 0;   // pictures still to show on the way to rest
+    if (more > 0) { animate(b, 0, meta.swing, more); return; }                             // (its chain takes the note off at the end)
+    if (pic !== 0) { try { b.setPermutation(b.permutation.withState("cp:anim", 0)); } catch (e) {} }   // picture 15 of a round is next to the rest pose
     noteMoving(k, false);
 }
 // Every second: a place that is written down as moving but has no chain of steps (see above). If it is loaded
@@ -148,10 +164,9 @@ function tidyMoving() {
         let b, tid;
         try { b = world.getDimension(w.dim).getBlock({ x: w.x, y: w.y, z: w.z }); tid = b ? b.typeId : undefined; } catch (e) { continue; }
         if (!b) continue;                                             // not loaded now: look again later
-        noteMoving(k, false);
         const meta = MACHINE_META[tid];
-        if (!meta || !meta.anim) { pushedAway(b.dimension, b.location); continue; }   // no longer one of the moving machines (pushed away while nothing moved it?)
-        putRight(b, k);
+        if (!meta || !meta.anim) { noteMoving(k, false); pushedAway(b.dimension, b.location); continue; }   // no longer one of the moving machines (pushed away while nothing moved it?)
+        putRight(b, k);                                               // (takes the note off, or starts a chain that will)
     }
 }
 system.runInterval(() => { try { tidyMoving(); } catch (e) {} }, 20);
@@ -165,6 +180,7 @@ let movingKinds = null;
 function lookAround() {
     if (typeof mc.BlockVolume !== "function") return;
     if (!movingKinds) movingKinds = Object.keys(MACHINE_META).filter((id) => MACHINE_META[id].anim);
+    const looked = new Set();       // several players in one kitchen: each machine is looked at once
     for (const p of world.getPlayers()) {
         try {
             const dim = p.dimension, l = p.location;
@@ -176,10 +192,12 @@ function lookAround() {
             const found = dim.getBlocks(new mc.BlockVolume({ x: x - NEAR, y: lo, z: z - NEAR }, { x: x + NEAR, y: hi, z: z + NEAR }), { includeTypes: movingKinds }, true);
             for (const at of found.getBlockLocationIterator()) {
                 try {
+                    const k = `${dim.id}|${at.x},${at.y},${at.z}`;      // (the same text as locKey() gives)
+                    if (looked.has(k)) continue;
+                    looked.add(k);
+                    if (animating.has(k)) continue;
                     const b = dim.getBlock(at);
-                    if (!b) continue;
-                    const k = locKey(b);
-                    if (!animating.has(k)) putRight(b, k);
+                    if (b) putRight(b, k);
                 } catch (e) {}
             }
         } catch (e) {}
@@ -1246,6 +1264,7 @@ function tapMachine(block, player, tid, sneaking) {
     const now = Date.now(), last = lastTap.get(dk) || 0;
     if (now >= last && now - last < 300) return;   // collapse the 3-7 fires of one click (a clock set back must not lock the block)
     lastTap.set(dk, now);
+    if (lastTap.size > 200) for (const [key, at] of lastTap) if (!(now >= at && now - at < 300)) lastTap.delete(key);   // (old entries are of no use: the map must not grow for ever)
     if (block.typeId === "cp:hot_plate") {   // griddle: tap with raw food -> cook it; tap empty-handed -> toggle glow
         system.run(() => { try {
             const key = grillKey(block.dimension.id, block.location);

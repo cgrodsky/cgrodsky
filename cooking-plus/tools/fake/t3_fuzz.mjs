@@ -61,7 +61,7 @@ for (let ep = 0; ep < EPISODES; ep++) {
         if (rnd() < 0.7) { await step(1 + Math.floor(rnd() * 30)); if (loaded(p)) { const k2 = pick(KINDS); setBlock(p.d, p.l, k2); world.afterEvents.playerPlaceBlock.fire({ dimension: world.getDimension(p.d), block: blk(p.l, p.d), player: cook }); hist.push(`t${sim.tick} place ${k2}@${PLACES.indexOf(p)}`); } }
       }
     } else if (r < 0.9) { if (loaded(p)) { const k2 = pick(KINDS); setBlock(p.d, p.l, k2, MOVING.has(k2) && MOVING.has(kind) ? { 'cp:anim': getRaw(p.d, p.l).states['cp:anim'] || 0 } : {}); hist.push(`t${sim.tick} command-swap ${kind}->${k2}@${PLACES.indexOf(p)}`); } }
-    else if (r < 0.95) { await boot(); hist.push(`t${sim.tick} WORLD CLOSED AND OPENED`); }
+    else if (r < 0.95) { await boot(); for (const R of run) R.jobNoChain = R.restNotZero = R.chainAfterJob = 0; hist.push(`t${sim.tick} WORLD CLOSED AND OPENED`); }   // (the three stretches count from the opening of the world: every opening starts the mod's once-a-second sweeps anew)
     else if (PISTON && loaded(p) && MOVING.has(kind)) {
       const to = { x: p.l.x + 100 + pushes++, y: p.l.y, z: p.l.z + 1 };   // (somewhere free; for the script only "next door" matters, so use a true neighbour)
       const nb = { x: p.l.x, y: p.l.y, z: p.l.z + 1 };
