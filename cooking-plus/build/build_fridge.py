@@ -1,4 +1,4 @@
-import json, os
+import json, os, math
 from PIL import Image, ImageDraw
 import cpmodel as M
 
@@ -40,7 +40,9 @@ def cube(origin,size,mat,fm=None,name="",rot=None,piv=None):
     return c
 
 HINGE=[-6,14,6]            # front-left vertical edge
-ANGLES=[0,-28,-56,-80,-96] # closed -> open
+# closed -> open: picture 0 = shut (at rest), 15 = wide open (96 degrees, as before), and the steps between
+# start slowly, speed up and slow down again. The script plays 1..15 to open the door and 15..1 to shut it.
+ANGLES=[round(-96*(1-math.cos(math.pi*f/15))/2) for f in range(M.NF)]
 
 def parts(frame):
     ang=ANGLES[frame]; P=[]
@@ -64,30 +66,23 @@ def parts(frame):
 
 def main():
     atlas=build_atlas()
-    frames=[parts(f) for f in range(5)]
-    for f in range(5):
+    frames=[parts(f) for f in range(M.NF)]
+    for f in range(M.NF):
         g=M.geo(f"cp_fridge_{f}", frames[f], ATW, ATH, vis_w=0.9, vis_h=0.9, vis_off=(0,0,0))
         json.dump(g, open(os.path.join(HERE,f"cp_fridge_{f}.geo.json"),"w"), indent=1)
     bb=M.bbmodel("cp_fridge", frames[0], ATW, ATH, os.path.join(HERE,"cp_fridge.png"))
     json.dump(bb, open(os.path.join(HERE,"cp_fridge.bbmodel"),"w"))
     block={"format_version":"1.21.80","minecraft:block":{
-        "description":{"identifier":"cp:fridge","states":{"cp:anim":[0,1,2,3,4]},"menu_category":{"category":"items"}},
+        "description":{"identifier":"cp:fridge","states":M.anim_states(),"menu_category":{"category":"items"}},
         "components":{
             "minecraft:geometry":"geometry.cp_fridge_0",
             "minecraft:material_instances":{"*":{"texture":"cp_fridge","render_method":"opaque","face_dimming":True,"ambient_occlusion":True}},
             "minecraft:collision_box":{"origin":[-6,0,-6],"size":[12,16,12]},
             "minecraft:selection_box":{"origin":[-6,0,-6],"size":[12,16,12]},
             "minecraft:destructible_by_mining":{"seconds_to_destroy":1.2}},
-        "permutations":[{"condition":f"q.block_state('cp:anim')=={i}","components":{"minecraft:geometry":f"geometry.cp_fridge_{i}"}} for i in range(1,5)]}}
+        "permutations":M.anim_permutations("cp_fridge")}}
     json.dump(block, open(os.path.join(HERE,"cp_fridge.block.json"),"w"), indent=1)
-    ims=[]
-    for f in range(5):
-        M.render(frames[f], atlas.convert("RGBA"), os.path.join(HERE,f"_fr{f}.png"), scale=11)
-        ims.append(Image.open(os.path.join(HERE,f"_fr{f}.png")).convert("RGBA"))
-    hh=max(i.height for i in ims); tot=sum(i.width for i in ims)+16*(len(ims)+1)
-    strip=Image.new("RGBA",(tot,hh+16),(238,240,244,255)); x=16
-    for i in ims: strip.paste(i,(x,8),i); x+=i.width+16
-    strip.convert("RGB").save(os.path.join(HERE,"preview_fridge_frames.png"))
-    mh=max(c["origin"][1]+c["size"][1] for c in frames[0]); print("fridge max height:",mh,"(<=30 req) | 5 geos, bbmodel, block, preview")
+    M.sheet(frames, atlas.convert("RGBA"), os.path.join(HERE,"preview_fridge_frames.png"), scale=11)
+    mh=max(c["origin"][1]+c["size"][1] for c in frames[0]); print("fridge max height:",mh,"(<=30 req) |",M.NF,"geos, bbmodel, block, preview")
 
 main()

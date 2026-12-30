@@ -27,6 +27,13 @@ What it does with cooking-plus.mcaddon's CookingPlus_RP/ui/server_form.json:
      goes one way in between
   9. the words that keep the screen steady: every reading of a form button is "always", the form's own
      sliding in and out is off
+  Also, against tables typed in by hand: only known words (1); only the pack's own top-level names, the replaced
+  and the shared elements each as a whole, the frame around every picture, what may stand on a picture, and every
+  list of bindings word for word (2); the script's table of the screens word for word (3a); his picture itself
+  plain and under everything, nothing on it but tap spots, item pictures and pieces that hang on one flag (5);
+  no two pieces that show together on one layer over each other (5b); the bars, fillings and veils against pixel
+  counts and his own colours (7); the side a level glides to and the order of the switch's pictures (8).
+  So: a change to build/cp_ui.py that adds a new KIND of thing fails here until its table entry is typed in.
   --png:    draws every screen with the spots marked, to look at.
   --states: draws what the file shows for a set of states (the machine pictures with their live parts).
   --frames: draws the moving parts frame by frame (one strip of pictures per run / per move), to look at.
@@ -153,6 +160,133 @@ STRIP = {"cp:fridge": [0, 1, 2, "X"], "cp:teapot": [0, 1, 2, 3, "X"], "cp:coffee
 OTHER_TITLES = [S + "eCooking Plus", "Blender", "Recipe Book", "Oven", "COFFEE  MACHINE", "Teapot", "Fridge", "", "Shop",
                 S + "c" + S + "p" + S + "u" + S + "i", S + "c" + S + "p" + S + "u" + S + "i" + S + "6" + S + "r" + S + "rX",
                 S + "c" + S + "p" + S + "u" + S + "i" + S + "1" + "Fridge", S + "c" + S + "p" + S + "u" + S + "i" + S + "1" + S + "0" + S + "r"]
+# ... and titles of OTHER add-ons that the game no longer takes for text once a rule has cut something out of them
+# (it reads the result again by its looks - see "the little language" below). Each of these lost Minecraft's form
+# and got all five machine pictures up to v0.20.2.
+OTHER_TITLES += ["Info", "Information", "INFO", "Infinity Shop", "Nancy's Inventory", "nan", "1v1 Arena", "100 Coins", "2x Coins", "7", "0",
+                 "1", "-5 Lives", "+1 Level", " 5 apples", ".5 off", "0x12", "3000000000", "- Settings -", "+ Add", "<Admin> Menu", "=== Shop ===",
+                 "> Next", "/help", "*Star*", "#1 Shop", "#title_text", "Yes", "No", "yes", "TRUE", "false", "and", "or", "not", "'quoted'",
+                 '"quoted"', "@home", "$money", "(brackets)", ")", "a - b", "x = y", "Rtrue", " ", "\t9", S + "l1v1", S + "r"]
+
+# ---------- more written down by hand: what the file may be MADE of ----------
+# (A review changed the file in small wrong ways and looked which changes this checker let through. These tables
+# close those gaps. Like the tables above they are typed in here on purpose - never read from the build.)
+# Top-level names: three names of Mojang's form file, replaced on purpose, and the pack's own (cpui..., cpa_...).
+# Any other name of Mojang's file used here would change Mojang's own element for every form of every add-on.
+TOP_MOJANG = {"long_form", "main_screen_content", "third_party_server_screen"}
+OWN_NAMES = ("cpui", "cpa_")
+MAIN_SCREEN = {"type": "panel", "size": ["100%", "100%"], "controls": [{"server_form_factory": {
+    "type": "factory", "size": ["100%", "100%"],
+    "control_ids": {"long_form": "@server_form.long_form", "custom_form": "@server_form.custom_form"}}}]}
+LONG_FORM = {"type": "panel", "size": ["100%", "100%"]}     # ... and exactly two children: Minecraft's own form box, then our screens
+# Every property name, variable and animation word the file uses. A word that is not here ("ignored", "color",
+# "uv", "visible", "propagate_alpha", ...) is one this checker's own drawing does not know: it must not pass unseen.
+WORDS = {"allow_clipping", "alpha", "anchor_from", "anchor_to", "bindings", "clip_direction", "clip_pixelperfect", "clip_ratio",
+         "collection_index", "collection_name", "control_ids", "controls", "default_control", "disable_anim_fast_forward",
+         "hover_control", "keep_ratio", "layer", "max_size", "min_size", "offset", "orientation", "pressed_control", "renderer",
+         "size", "texture", "type"}
+VARIABLES = {"$button_binding_condition", "$button_text", "$button_text_binding_type", "$button_text_grid_collection_name",
+             "$button_text_max_size", "$child_control", "$pressed_button_name", "$text_name", "$title_max_size", "$title_panel",
+             "$title_size", "$title_text_binding_type", "$transition_time_pop", "$transition_time_push"}
+ANIM_WORDS = {"anim_type", "duration", "easing", "from", "to", "next"}
+BIND_WORDS = {"binding_name", "binding_name_override", "binding_type", "binding_collection_name", "binding_condition",
+              "source_property_name", "target_property_name"}
+# what a piece drawn on a machine picture may carry, and what his picture itself is
+PIECE_WORDS = {"type", "texture", "size", "layer", "anchor_from", "anchor_to", "offset", "alpha", "clip_direction", "clip_ratio",
+               "clip_pixelperfect", "keep_ratio", "disable_anim_fast_forward", "bindings"}
+def ART(bg): return {"type": "image", "texture": "textures/ui/cpui/" + bg, "size": ["100%", "100%"], "layer": 1}
+# Every list of bindings the file may hold, word for word (FLAG = one title flag, checked by flag_of / want_pieces).
+_PAD = "('@' + #title_text)"
+_MARKS = " - ".join("'%sc%sp%su%si%s%d%sr'" % (S, S, S, S, S, n, S) for n in (1, 2, 3, 4, 5))
+_PLAIN = "((%s - %s) = %s)" % (_PAD, _MARKS, _PAD)
+_COL = {"binding_type": "collection", "binding_collection_name": "form_buttons", "binding_condition": "always"}
+_DET = {"binding_type": "collection_details", "binding_collection_name": "form_buttons", "binding_condition": "always"}
+BINDINGS = {
+    "a piece that comes and goes with the title": [{"binding_name": "#title_text", "binding_type": "global"},
+        {"binding_type": "view", "source_property_name": "(not ((%s - 'FLAG') = %s))" % (_PAD, _PAD), "target_property_name": "#visible"}],
+    "Minecraft's own form": [{"binding_name": "#title_text"}, {"binding_type": "view", "source_property_name": _PLAIN, "target_property_name": "#visible"}],
+    "our screens": [{"binding_name": "#title_text"}, {"binding_type": "view", "source_property_name": "(not %s)" % _PLAIN, "target_property_name": "#visible"}],
+    "the picture of a form button's item": [dict(_COL, binding_name="#form_button_texture", binding_name_override="#texture"),
+        dict(_COL, binding_name="#form_button_texture_file_system", binding_name_override="#texture_file_system"),
+        {"binding_type": "view", "source_property_name": "(not ((#texture = '') or (#texture = 'loading')))", "target_property_name": "#visible", "binding_condition": "always"}],
+    "a slot's tap spot": [dict(_COL, binding_name="#form_button_text"), _DET,
+        {"binding_type": "view", "source_property_name": "(not (#form_button_text = ''))", "target_property_name": "#visible", "binding_condition": "always"}],
+    "a hover text": [dict(_COL, binding_name="#form_button_text"),
+        {"binding_type": "view", "source_property_name": "#form_button_text", "target_property_name": "#hover_text", "binding_condition": "always"}, _DET],
+    "a tap spot": [_DET],
+}
+# The pack's own shared elements, each as a whole: a slot = the picture of a form button's item at 86 % of its place
+# plus its tap spot; a zone / a part = a tap spot that lights up (a part also has a hover text); the "way out";
+# the two kinds of button in the strip below the picture.
+_TAP = {"$pressed_button_name": "button.form_button_click", "size": ["100%", "100%"], "default_control": "default",
+        "hover_control": "hover", "pressed_control": "pressed"}
+_NOTHING = {"type": "panel", "size": ["100%", "100%"]}
+_EDGE = {"type": "image", "texture": "textures/ui/focus_border_white", "size": ["100%", "100%"], "layer": 2}
+def _lit(a): return {"type": "image", "texture": "textures/ui/white_background", "size": ["100%", "100%"], "alpha": a, "keep_ratio": False}
+SHARED = {
+    "cpui_bar_btn@common_buttons.light_text_button": {"$pressed_button_name": "button.form_button_click", "$button_text": "#form_button_text",
+        "$button_text_binding_type": "collection", "$button_binding_condition": "always", "$button_text_grid_collection_name": "form_buttons",
+        "$button_text_max_size": ["100%", 20], "bindings": BINDINGS["a tap spot"]},
+    "cpui_bar_exit@common_buttons.light_text_button": {"$pressed_button_name": "button.menu_exit", "$button_text": "X"},
+    "cpui_slot": dict(_NOTHING, controls=[
+        {"icon": {"type": "image", "size": ["86%", "86%"], "layer": 1, "bindings": BINDINGS["the picture of a form button's item"]}},
+        {"btn@server_form.cpui_slot_btn": {}}]),
+    "cpui_slot_btn@common.button": dict(_TAP, layer=3, bindings=BINDINGS["a slot's tap spot"], controls=[
+        {"default": _NOTHING}, {"hover": dict(_NOTHING, controls=[{"edge": _EDGE}, {"tip@server_form.cpui_tip": {}}])},
+        {"pressed": dict(_NOTHING, controls=[{"edge": _EDGE}])}]),
+    "cpui_tip": {"type": "custom", "renderer": "hover_text_renderer", "allow_clipping": False, "layer": 30, "bindings": BINDINGS["a hover text"]},
+    "cpui_zone@common.button": dict(_TAP, bindings=BINDINGS["a tap spot"], controls=[{"default": _NOTHING}, {"hover": _lit(0.18)}, {"pressed": _lit(0.32)}]),
+    "cpui_part@common.button": dict(_TAP, bindings=BINDINGS["a tap spot"], controls=[
+        {"default": _NOTHING}, {"hover": dict(_NOTHING, controls=[{"lit": _lit(0.18)}, {"tip@server_form.cpui_tip": {}}])}, {"pressed": _lit(0.32)}]),
+    "cpui_exit@common.button": {"$pressed_button_name": "button.menu_exit", "default_control": "default", "hover_control": "hover",
+        "pressed_control": "pressed", "controls": [{"default": _NOTHING}, {"hover": _lit(0.18)}, {"pressed": _lit(0.32)}]},
+}
+# Around every picture: all five screens in one panel (never smaller than 300 x 196), each screen = the place its
+# picture is fitted into (the shape is worked out further down from the size of his picture) + the strip of buttons.
+ROOT = {"type": "panel", "size": ["100%", "100%"], "min_size": [300, 196], "layer": 4}
+SCREEN_KEYS = [("cpui_fridge", "cp:fridge"), ("cpui_teapot", "cp:teapot"), ("cpui_coffee", "cp:coffee"), ("cpui_microwave", "cp:microwave"),
+               ("cpui_water_filter", "cp:water_filter")]
+PIC_AREA = {"type": "panel", "anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 2], "size": ["100%", "100% - 40px"]}
+STRIP_BAR = {"type": "stack_panel", "orientation": "horizontal", "collection_name": "form_buttons", "anchor_from": "bottom_middle",
+             "anchor_to": "bottom_middle", "offset": [0, -3], "size": [300, 32], "layer": 60}
+# the strip from left to right: (name, width, form button); after each a gap of 2, the X (24 wide) last: 300 in all
+_STRIP4 = [("prev", 28, 0), ("info", 148, 1), ("next", 28, 2), ("make", 64, 3)]
+STRIPS = {"cp:fridge": [("prev", 28, 0), ("info", 214, 1), ("next", 28, 2)], "cp:teapot": _STRIP4, "cp:coffee": _STRIP4, "cp:microwave": _STRIP4,
+          "cp:water_filter": [("info", 208, 1), ("make", 64, 3)]}
+# What may stand directly on a picture besides pictures: the panel of a state (its pictures inside), the place of a
+# tap spot (one form button), the way out. Each with exactly these words.
+HOLD_STATE = {"type", "size", "layer", "bindings", "controls"}
+HOLD_SPOT = {"type", "orientation", "collection_name", "layer", "anchor_from", "anchor_to", "offset", "size", "controls"}
+HOLD_EXIT = {"anchor_from", "anchor_to", "layer", "offset", "size"}
+# The table the script gets (scripts/cp_ui.js) - everything but "live" (see LIVE above) - and the three lines before it.
+def _mark(n): return "%sc%sp%su%si%s%d%sr" % (S, S, S, S, S, n, S)
+_R = S + "r"
+TABLE = {
+    "cp:fridge": {"mark": _mark(1), "name": _R + "F" + _R + "ridge", "kind": "store", "infoW": 206, "x0": 30, "extras": [], "slots": 27},
+    "cp:teapot": {"mark": _mark(2), "name": _R + "T" + _R + "eapot", "kind": "craft", "infoW": 140, "x0": 9, "extras": ["water", "fuel"], "make": "BREW",
+                  "out": True, "ings": 4, "ingSlot": {"minecraft:sugar": 2, "minecraft:cocoa_beans": 0}, "ingOrder": [1, 3, 0, 2], "timed": True},
+    "cp:coffee": {"mark": _mark(3), "name": _R + "C" + _R + "offee M" + _R + "achine", "kind": "craft", "infoW": 140, "x0": 4, "extras": ["power"],
+                  "make": "BREW", "out": False, "ings": 0, "ingSlot": {}, "ingOrder": [], "timed": False},
+    "cp:microwave": {"mark": _mark(4), "name": _R + "M" + _R + "icrowave", "kind": "craft", "infoW": 140, "x0": 5, "extras": ["stop", "power"],
+                     "make": "START", "out": True, "ings": 0, "ingSlot": {}, "ingOrder": [], "timed": True},
+    "cp:water_filter": {"mark": _mark(5), "name": _R + "W" + _R + "ater F" + _R + "ilter", "kind": "craft", "infoW": 200, "x0": 4, "extras": [],
+                        "make": "FILTER", "out": False, "ings": 0, "ingSlot": {}, "ingOrder": [], "timed": True},
+}
+TABLE_HEAD = ['export const UI_MARK = "%sc%sp%su%si";' % (S, S, S, S),
+              'export const UI_BTN = { prev: 0, info: 1, next: 2, make: 3, out: 4, ing0: 5, store0: 3 };',
+              'export const UI_FLAG = {"run": "j", "step": "q", "water": "g", "heat": "h", "flames": "s", "bars": "m", "on": "n", "move": "t"};']
+# Pixels of his picture that these pictures change - counted on the pictures as shipped, exact: the full bars,
+# and the fillings (a filling must reach exactly as far as its full bar).
+EXACT = [("cp:teapot", "teapot_bfull", 1540), ("cp:teapot", "teapot_fill", 1540), ("cp:water_filter", "water_filter_b0", 30805),
+         ("cp:water_filter", "water_filter_bfull", 50983), ("cp:water_filter", "water_filter_fill", 50983),
+         ("cp:teapot", "teapot_veil", 0), ("cp:microwave", "microwave_veil", 0)]          # (a veil = his own empty slot, untouched)
+FILLS = [("cp:teapot", "teapot_fill", "teapot_bfull"), ("cp:water_filter", "water_filter_fill", "water_filter_bfull")]
+# Where his water, his flames and his own blue bar are in his pictures (x0, y0, x1, y1, measured by eye): what a
+# bar is filled with may only have colours found there (a filling in black or in a made-up colour fails).
+TANK_BOX, FLAMES_BOX, WF_BAR_BOX = (23, 61, 79, 216), (79, 227, 145, 291), (80, 778, 993, 873)
+# A level that moves after a press: the side of the old band that STAYS while it is cut away.
+GLIDE_SIDE = {1: {"falls": "down", "rises": "up"}, 2: {"falls": "left", "rises": "right"}}     # 1 water, 2 heat
+SWITCH_STEP = 0.03                                     # the Microwave's switch: one picture of the knob every 0.03 s
 
 def jsonc(text):
     """Mojang's UI files have // and /* */ comments and trailing commas."""
@@ -196,58 +330,223 @@ def load_vanilla(folder):
             ns.setdefault(d["namespace"], {}).update({k.split("@")[0]: (k, v) for k, v in d.items() if k != "namespace"})
     return ns, "\n".join(raw), docs
 
-# ---------- the little language of "source_property_name" ----------
-TOKEN = re.compile(r"\s*(\(|\)|'[^']*'|#[a-z_]+|not\b|and\b|or\b|=|-)")
+# ---------- the little language of "source_property_name", read the way the GAME reads it ----------
+# These rules come from the mcbe-dev wiki's notes on the game's own code (NB-721 .. NB-738, Windows 1.26.70.3; their
+# results agree with everything the wiki measured on Windows 1.26.65 - 1.26.71). Three of them bite:
+#  1. Brackets. A ")" closes a group only straight after a value, an operator or a closing quote - or straight after
+#     a ")" that closed nothing. In "x))" the second bracket closes NOTHING: what follows lands in the wrong group,
+#     and at the end only the innermost group that is still open counts. The rest is thrown away without an error.
+#  2. The text that "+" and "-" give is read AGAIN by its looks: "1v1 Arena" is the number 1, "Info" the number inf,
+#     "Yes" true, "- Settings -" an operator, "#1" the name of a property. Text that comes from a binding (the title
+#     itself) is not read again.
+#  3. "=" with text on one side only is true only when both sides are empty / 0.
+# So "is our marker in the title" asked as ((#title_text - 'MARK') = #title_text) goes wrong for another add-on's
+# form titled "Info" or "1v1 Arena" (the answer is "yes, it is ours"). Asked on ('@' + #title_text) it cannot:
+# that text always starts with @.
+class Op:
+    def __init__(self, c): self.c = c
+    def __repr__(self): return "<%s>" % self.c
+    def __eq__(self, o): return isinstance(o, Op) and o.c == self.c
+    def __hash__(self): return hash(("op", self.c))
+class Name:
+    def __init__(self, n): self.n = n
+    def __repr__(self): return self.n
+    def __eq__(self, o): return isinstance(o, Name) and o.n == self.n
+    def __hash__(self): return hash(("name", self.n))
+class Odd(Exception): pass                                        # something this model does not cover
+OPCH = "*+-/<=>"
+_INT = re.compile(r"[ \t\n\v\f\r]*[+-]?[0-9]+")
+_FLT = re.compile(r"[ \t\n\v\f\r]*[+-]?(?:inf(?:inity)?|nan|[0-9]+\.?[0-9]*(?:e[+-]?[0-9]+)?|\.[0-9]+(?:e[+-]?[0-9]+)?)", re.I)
+_PLAIN_START = re.compile(r"[^ \t\n\v\f\r+\-0-9.#'\"*/<=>aAoOnNiIyYtTfF]")
+def classify(t):
+    """NB-724: what a word is, by its looks - the words of a rule, and the text an operation gives"""
+    if _PLAIN_START.match(t): return t                           # (most text starts with a letter that decides it at once)
+    if t in ("or", "and", "not"): return Op(t)
+    if len(t) >= 2 and t[0] in "'\"" and t[-1] == t[0]: return t[1:-1]
+    if t[:1] == "#": return Name(t)
+    m = _INT.match(t)
+    if m and -2 ** 31 <= int(m.group(0)) < 2 ** 31: return int(m.group(0))
+    m = _FLT.match(t)
+    if m:
+        w = m.group(0).strip().lower()
+        return float("nan") if "nan" in w else float(w.replace("infinity", "inf"))
+    if t.lower() in ("0", "no", "false"): return False
+    if t.lower() in ("1", "yes", "true"): return True
+    if t[:1] and t[0] in OPCH: return Op(t[0])
+    return t
+
+BLANK = " "                              # the one blank a rule may hold outside its quotes: the plain space. (Python's isspace() takes
+                                         # a no-break space too, and nobody measured that the game reads a TAB as a blank - so anything
+                                         # else is refused, not read.)
+def _outside_quotes(text):
+    quote = None
+    for ch in text:
+        if quote:
+            if ch == quote: quote = None
+            continue
+        if ch in "'\"": quote = ch; continue
+        yield ch
+
+def game_groups(text):
+    """NB-721, NB-722, NB-723: cut a rule into groups the way the game does.
+    -> (the group whose value the game takes, the groups it throws away, notes)
+    A group is {"toks": [word or group, ...], "const": is it worked out once, when the file is read}."""
+    stack = [{"toks": [], "const": True}]; notes = []; buf = ""; quote = None
+    for ch in _outside_quotes(text):                              # (the game cuts a rule byte by byte: a no-break space is no blank)
+        if not 32 <= ord(ch) <= 126: raise Odd("a character outside the quotes that is not a plain space, letter, digit or sign (%r): %r" % (ch, text))
+    def put(w):
+        if w.startswith(")"): return                              # a word that starts with ")" is thrown away
+        if w.startswith("$"): raise Odd("a $variable inside a rule: %r" % text)
+        v = classify(w); g = stack[-1]; g["toks"].append(v)
+        if isinstance(v, Name): g["const"] = False
+    def begin(ch):
+        nonlocal buf, quote
+        if ch in BLANK: return
+        if ch == "(": stack.append({"toks": [], "const": True}); return
+        buf = ch
+        if ch in "'\"": quote = ch
+    for ch in text:
+        if quote:
+            buf += ch
+            if ch == quote: quote = None
+            continue
+        if buf == "": begin(ch); continue
+        whole = buf[0] in OPCH or (buf[0] in "'\"" and len(buf) >= 2)      # an operator is one letter; a quoted word ends at its quote
+        if not (whole or ch in BLANK or ch in "$()" + OPCH): buf += ch; continue
+        put(buf); buf = ""
+        if ch == ")":                                             # straight after a word (or after a ")" that closed nothing): closes
+            if len(stack) == 1: notes.append("a ) with no group open"); continue
+            g = stack.pop(); stack[-1]["toks"].append(g); stack[-1]["const"] = g["const"]
+            continue
+        begin(ch)
+    if quote: notes.append("a quote that is never closed")
+    if buf: put(buf)
+    return stack[-1], stack[:-1], notes
+
+def shape(g):
+    """a group as plain nested lists (a group that holds one group and nothing else is that group)"""
+    out = [shape(t) if isinstance(t, dict) else t for t in g["toks"]]
+    while len(out) == 1 and isinstance(out[0], list): out = out[0]
+    return out
+def plain_shape(text):
+    """the same rule read the way it LOOKS: every ( opens, every ) closes"""
+    stack = [[]]; i = 0
+    for m in re.finditer(r"[ \t\n\x0b\f\r]+|\(|\)|'[^']*'|\"[^\"]*\"|[*+\-/<=>]|[^ \t\n\x0b\f\r()*+\-/<=>]+", text):
+        w = m.group(0)
+        if w.strip(BLANK) == "": continue
+        if w == "(": stack.append([])
+        elif w == ")":
+            if len(stack) == 1: raise Odd("more ) than ( in %r" % text)
+            g = stack.pop(); stack[-1].append(g)
+        else: stack[-1].append(classify(w))
+    if len(stack) != 1: raise Odd("more ( than ) in %r" % text)
+    out = stack[0]
+    while len(out) == 1 and isinstance(out[0], list): out = out[0]
+    def norm(o):
+        o = [norm(x) if isinstance(x, list) else x for x in o]
+        while len(o) == 1 and isinstance(o[0], list): o = o[0]
+        return o
+    return norm(out)
+
+RANK = {"*": 4, "/": 4, "+": 3, "-": 3, ">": 2, "<": 2, "=": 2, "and": 1, "or": 1}
+def truth(v):                                                     # NB-738
+    if v is None: return False
+    if isinstance(v, (bool, int, float)): return v != 0
+    if isinstance(v, str): return v != ""
+    raise Odd("a truth value of %r" % (v,))
+def _num(v): return 0 if v is None else (1 if v else 0) if isinstance(v, bool) else v
+def _wrap(n): return (n + 2 ** 31) % 2 ** 32 - 2 ** 31
+# A binding whose text starts with "#" (another add-on's form titled "#1 Shop") reaches a rule as a property NAME, not
+# as text (NB-725). What "+" then joins is not written down anywhere, so the checker tries all three ways it can go
+# (the name's own letters, nothing, a 0) and wants the right answer for each: NAME_GLUE is set by the check.
+NAME_GLUE = ["text"]
+def _glue(v):                                                     # NB-733 / NB-734: the text a value gives next to text
+    if isinstance(v, Name): return {"text": v.n, "empty": "", "zero": "0"}[NAME_GLUE[0]]
+    if isinstance(v, str): return v
+    if isinstance(v, bool): return "true" if v else "false"
+    if isinstance(v, int): return str(v)
+    if v is None or isinstance(v, float): return ""
+    raise Odd("text of %r" % (v,))
+def _binary(op, a, b):
+    ta, tb = isinstance(a, str), isinstance(b, str)
+    if op == "+" and (ta or tb) and not isinstance(a, Op) and not isinstance(b, Op): return classify(_glue(a) + _glue(b))
+    for v in (a, b):
+        if isinstance(v, (Op, Name)): raise Odd("%r used as a value" % (v,))
+    if op == "and": return truth(a) and truth(b)                  # NB-730
+    if op == "or": return truth(a) or truth(b)
+    if op == "=":                                                 # NB-732
+        if ta and tb: return a == b
+        if ta or tb: return (not truth(a)) and (not truth(b))
+        if isinstance(a, bool) or isinstance(b, bool): return truth(a) == truth(b)
+        return float(_num(a)) == float(_num(b))
+    if op == "+":                                                 # NB-733 (the joined text is read again: NB-737)
+        if ta or tb: return classify(_glue(a) + _glue(b))
+        x, y = _num(a), _num(b)
+        return float(x) + float(y) if isinstance(x, float) or isinstance(y, float) else _wrap(x + y)
+    if op == "-":                                                 # NB-734 (what is left is read again)
+        if ta:
+            cut = _glue(b) if isinstance(b, (str, bool)) else ""
+            return classify(a.replace(cut, "") if cut else a)
+        if tb: return a
+        x, y = _num(a), _num(b)
+        return float(x) - float(y) if isinstance(x, float) or isinstance(y, float) else _wrap(x - y)
+    raise Odd("the operator %s is not one this checker knows" % op)
+def _look_up(n, env):                                             # NB-725, NB-726: a binding's text is NOT read again
+    v = env.get(n.n)
+    return Name(v) if isinstance(v, str) and v.startswith("#") else v
+def game_eval(g, env, top=True, notes=None):
+    """NB-727 .. NB-729: work a group out the way the game does"""
+    st = []; toks = g["toks"]
+    for i, t in enumerate(toks):
+        if isinstance(t, dict):
+            t = game_eval(t, env, False, notes)
+            if isinstance(t, Op): st.append(t); continue          # (a group can come out as an operator: NB-737)
+        if isinstance(t, Op): st.append(t); continue
+        if isinstance(t, Name): t = _look_up(t, env)
+        st.append(t)
+        while (len(st) == 2 and isinstance(st[0], Op) and st[0].c in ("+", "-", "not")) or \
+              (len(st) >= 3 and isinstance(st[-2], Op) and st[-2].c in ("+", "-", "not") and isinstance(st[-3], Op)):
+            v = st.pop(); o = st.pop().c
+            if isinstance(v, (Op, Name)): raise Odd("%r after %s" % (v, o))
+            st.append((not truth(v)) if o == "not" else (v if isinstance(v, float) else int(_num(v) if not isinstance(v, str) else 0)) if o == "+" else
+                      (-v if isinstance(v, float) else _wrap(-int(_num(v) if not isinstance(v, str) else 0))))
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        rank = RANK.get(nxt.c, 0) if isinstance(nxt, Op) else 0
+        while len(st) >= 3 and isinstance(st[-2], Op) and not isinstance(st[-1], Op) and not isinstance(st[-3], Op) and rank <= RANK.get(st[-2].c, 9):
+            b = st.pop(); o = st.pop().c; a = st.pop(); st.append(_binary(o, a, b))
+    if len(st) != 1:                                              # NB-728: "Invalid expression", the group is null
+        if notes is not None: notes.append("Invalid expression")
+        return None
+    v = st[0]
+    if isinstance(v, Name): v = _look_up(v, env)                  # NB-727 / EXP-35: a result that is a #name is looked up
+    if top and isinstance(v, Op): return 0                        # NB-729
+    return v
+
+_RULES = {}
 def parse(text):
-    toks, i = [], 0
-    while i < len(text):
-        m = TOKEN.match(text, i)
-        if not m:
-            if text[i:].strip() == "": break
-            raise ValueError("cannot read %r at %d" % (text, i))
-        toks.append(m.group(1)); i = m.end()
-    pos = [0]
-    def peek(): return toks[pos[0]] if pos[0] < len(toks) else None
-    def take(): pos[0] += 1; return toks[pos[0] - 1]
-    def atom():
-        t = take()
-        if t == "(":
-            e = either()
-            if take() != ")": raise ValueError("missing ) in %r" % text)
-            return e
-        if t == "not": return ("not", atom())
-        if t.startswith("'"): return ("str", t[1:-1])
-        if t.startswith("#"): return ("var", t)
-        raise ValueError("unexpected %r in %r" % (t, text))
-    def minus():
-        e = atom()
-        while peek() == "-": take(); e = ("-", e, atom())
-        return e
-    def equal():
-        e = minus()
-        if peek() == "=": take(); e = ("=", e, minus())
-        return e
-    def both():
-        e = equal()
-        while peek() == "and": take(); e = ("and", e, equal())
-        return e
-    def either():
-        e = both()
-        while peek() == "or": take(); e = ("or", e, both())
-        return e
-    e = either()
-    if pos[0] != len(toks): raise ValueError("left over in %r" % text)
-    return e
-def value(e, env):
-    k = e[0]
-    if k == "str": return e[1]
-    if k == "var": return env[e[1]]
-    if k == "not": return not value(e[1], env)
-    if k == "-": return value(e[1], env).replace(value(e[2], env), "")
-    if k == "=": return value(e[1], env) == value(e[2], env)
-    if k == "and": return value(e[1], env) and value(e[2], env)
-    if k == "or": return value(e[1], env) or value(e[2], env)
-def names(e): return {e[1]} if e[0] == "var" else set().union(*[names(x) for x in e[1:] if isinstance(x, tuple)]) if e[0] != "str" else set()
+    """a rule, cut up the way the game cuts it. Refuses a rule the game would read differently from how it looks."""
+    if text not in _RULES:
+        if not text.startswith("("):                              # a bare property name
+            if not re.fullmatch(r"#[a-z_]+", text): raise Odd("neither a rule in brackets nor a property name: %r" % text)
+            _RULES[text] = {"toks": [Name(text)], "const": False}
+        else:
+            g, dropped, notes = game_groups(text)
+            if notes: raise Odd("%s in %r" % (", ".join(notes), text))
+            if any(d["toks"] for d in dropped): raise Odd("the game throws a part of this rule away (a bracket that closes nothing): %r" % text)
+            if shape(g) != plain_shape(text): raise Odd("the game groups this rule differently from how it is written: %r" % text)
+            if g["const"]: raise Odd("the game works this rule out only once, when it reads the file: %r" % text)
+            _RULES[text] = g
+    return _RULES[text]
+def value(e, env, strict=True):
+    """what the game makes of a rule. strict: anything but a plain yes or no is refused (a rule for #visible)."""
+    notes = []
+    v = game_eval(e, env, True, notes)
+    if strict and (notes or not isinstance(v, bool)): raise Odd("not a plain yes / no but %r%s" % (v, (" (" + ", ".join(notes) + ")") if notes else ""))
+    return v
+def names(e):
+    out = set()
+    for t in e["toks"]: out |= names(t) if isinstance(t, dict) else {t.n} if isinstance(t, Name) else set()
+    return out
 
 # ---------- walking a UI document ----------
 def controls_of(el):
@@ -476,13 +775,19 @@ def main():
     # ---- 1. words ----
     def words():
         known = set(re.findall(r'"([^"\n]+)"\s*:', vraw)); strings = set(re.findall(r'"([^"\n]*)"', vraw))
+        vnames, vbuttons, vvars = set(re.findall(r"#[a-z_0-9]+", vraw)), set(re.findall(r"button\.[a-z_0-9]+", vraw)), set(re.findall(r"\$[a-z_0-9]+", vraw))
         def scan(o, where, element_names=False):
             if isinstance(o, dict):
                 for k, v in o.items():
                     if element_names: scan(v, where + "/" + k); continue
                     if k.startswith("$"):
-                        if k.split("|")[0] not in vraw: fail("variable Mojang never uses: %s at %s" % (k, where))
+                        if k.split("|")[0] not in vvars: fail("variable Mojang never uses: %s at %s" % (k, where))
+                        elif k not in VARIABLES: fail("a variable that is not written down in this checker (VARIABLES): %s at %s" % (k, where))
                     elif k not in known: fail("property Mojang never uses: %r at %s" % (k, where))
+                    elif where.endswith("/control_ids"): pass        # (the factory's two forms: main_screen_content is compared as a whole in 2)
+                    else:
+                        table = "ANIM_WORDS" if "anim_type" in o else "BIND_WORDS" if where.endswith("/bindings") else "WORDS"
+                        if k not in {"ANIM_WORDS": ANIM_WORDS, "BIND_WORDS": BIND_WORDS, "WORDS": WORDS}[table]: fail("a property that is not written down in this checker (%s): %r at %s" % (table, k, where))
                     if k == "controls":
                         for c in v: scan(c, where, element_names=True)
                     elif k in ("type", "anchor_from", "anchor_to", "orientation", "binding_type", "renderer", "binding_condition", "anim_type", "easing", "clip_direction") and isinstance(v, str):
@@ -491,10 +796,10 @@ def main():
             elif isinstance(o, list):
                 for v in o: scan(v, where)
             elif isinstance(o, str):
-                for name in re.findall(r"#[a-z_]+", o):
-                    if name not in vraw: fail("binding name Mojang never uses: %s at %s" % (name, where))
-                for name in re.findall(r"button\.[a-z_]+", o):
-                    if name not in vraw: fail("button id Mojang never uses: %s at %s" % (name, where))
+                for name in re.findall(r"#[a-z_0-9]+", o):
+                    if name not in vnames: fail("binding name Mojang never uses: %s at %s" % (name, where))
+                for name in re.findall(r"button\.[a-z_0-9]+", o):
+                    if name not in vbuttons: fail("button id Mojang never uses: %s at %s" % (name, where))
         scan({k: v for k, v in doc.items() if k != "namespace"}, "", element_names=True)
     part("1. every word is one Mojang's own files use", words)
 
@@ -539,7 +844,7 @@ def main():
                 for b in el.get("bindings", []):
                     if "source_property_name" in b:
                         try: used = names(parse(b["source_property_name"]))
-                        except Exception as e: fail("a rule the checker cannot read at %s: %s" % (path, e)); continue
+                        except Exception as e: fail("a rule the game would not read the way it is written, at %s: %s" % (path, e)); continue
                         if "source_control_name" not in b and not used <= bound:
                             fail("%s: its rule reads %s, which is not bound on that element" % (path, sorted(used - bound)))
                 for word in ("visible", "enabled"):
@@ -558,6 +863,89 @@ def main():
             extra = set(inner[0]) - set(van[v_key]) - {"bindings"}
             if extra: fail("Minecraft's own form got extra properties: %s" % sorted(extra))
         if not any(k.split("@")[0] == "third_party_server_screen" for k in van): fail("Mojang's file has no third_party_server_screen any more")
+        # nothing else of Mojang's form file may be touched, and nothing may be added around the two forms
+        van_names = {k.split("@")[0] for k in van if k != "namespace"}
+        for k in sorted(k.split("@")[0] for k in doc if k != "namespace"):
+            if k in TOP_MOJANG: continue
+            if k in van_names: fail("the file gives its own %r - a name Mojang's form file uses (it would change Mojang's element for every form)" % k)
+            elif not k.startswith(OWN_NAMES): fail("a top-level name that is neither Mojang's nor the pack's own (cpui..., cpa_...): %r" % k)
+        for k in TOP_MOJANG:
+            if k not in doc: fail("the file no longer has %r" % k)
+            elif k not in van_names: fail("Mojang's form file no longer has %r" % k)
+        if doc.get("main_screen_content") != MAIN_SCREEN: fail("main_screen_content is not the element written down in this checker: %r" % (doc.get("main_screen_content"),))
+        lf = doc.get("long_form", {})
+        if {k: v for k, v in lf.items() if k != "controls"} != LONG_FORM: fail("long_form itself carries %r, expected %r" % ({k: v for k, v in lf.items() if k != "controls"}, LONG_FORM))
+        kids = [k for k, _ in controls_of(lf)]
+        if kids != [v_key, "cpui@server_form.cpui_root"]: fail("long_form holds %s, expected Minecraft's own form box and our screens, nothing else" % kids)
+        ours = [v for k, v in controls_of(lf) if k == "cpui@server_form.cpui_root"]
+        if ours and set(ours[0]) != {"bindings"}: fail("our screens' holder carries more than its title rule: %s" % sorted(ours[0]))
+        # the pack's own shared elements, each as a whole
+        for k, want in SHARED.items():
+            if k not in doc: fail("the file has no %r" % k)
+            elif doc[k] != want: fail("%s is not the element written down in this checker (SHARED): %s" % (k.split("@")[0], json.dumps(doc[k], ensure_ascii=False)[:400]))
+        for k in sorted(k for k in doc if k.startswith("cpui") and k not in SHARED and k != "cpui_root"):
+            fail("an element of the pack that is not written down in this checker (SHARED): %r" % k)
+        # the frame: all screens in one panel; each screen = the place its picture is fitted into + the strip of buttons
+        root = doc.get("cpui_root", {})
+        if {k: v for k, v in root.items() if k != "controls"} != ROOT: fail("cpui_root itself carries %r, expected %r" % ({k: v for k, v in root.items() if k != "controls"}, ROOT))
+        if [k for k, _ in controls_of(root)] != [k for k, _ in SCREEN_KEYS]: fail("cpui_root holds %s, expected the five screens" % [k for k, _ in controls_of(root)])
+        def only(el, want, what):
+            got = {k: v for k, v in el.items() if k not in ("controls", "bindings")}
+            if got != want: fail("%s carries %r, expected %r" % (what, got, want))
+        for (skey, scr), (_, mid) in zip(controls_of(root), SCREEN_KEYS):
+            only(scr, {"type": "panel", "size": ["100%", "100%"]}, skey)
+            if "bindings" not in scr: fail("%s has no title rule" % skey)
+            kids = dict(controls_of(scr))
+            if list(kids) != ["pic_area", "bar"]: fail("%s holds %s, expected the picture's place and the strip" % (skey, list(kids))); continue
+            W, H = picture("textures/ui/cpui/" + EXPECT[mid]["bg"]).size
+            area = kids["pic_area"]; only(area, PIC_AREA, skey + "/pic_area")
+            fit = dict(controls_of(area))
+            if list(fit) != ["pic_fit"] or "bindings" in area: fail("%s/pic_area holds %s" % (skey, list(fit))); continue
+            only(fit["pic_fit"], {"type": "panel", "size": ["%.3f%%y" % (100.0 * W / H), "100%"], "max_size": ["100%", "100%"]}, skey + "/pic_fit")
+            pics = dict(controls_of(fit["pic_fit"]))
+            if list(pics) != ["pic"] or "bindings" in fit["pic_fit"]: fail("%s/pic_fit holds %s" % (skey, list(pics))); continue
+            pic = pics["pic"]; only(pic, {"type": "panel", "size": ["100%", "%.3f%%x" % (100.0 * H / W)]}, skey + "/pic")
+            if "bindings" in pic: fail("%s/pic has bindings" % skey)
+            bar = kids["bar"]; only(bar, STRIP_BAR, skey + "/bar")
+            want_bar = []
+            for name, w, i in STRIPS[mid]:
+                want_bar += [{name + "@server_form.cpui_bar_btn": {"size": [w, 32], "collection_index": i}}, {"g%d" % i: {"type": "panel", "size": [2, 32]}}]
+            want_bar.append({"exit@server_form.cpui_bar_exit": {"size": [24, 32]}})
+            if bar.get("controls") != want_bar or "bindings" in bar: fail("%s: the strip below the picture is %s, expected %s" % (skey, json.dumps(bar.get("controls"))[:300], json.dumps(want_bar)[:300]))
+            # what stands directly on the picture: pictures (looked at in check 5), states, tap spots, the way out
+            for k, v in controls_of(pic):
+                at = "%s/pic/%s" % (skey, k)
+                if "@" in k:
+                    if k.split("@")[1] != "server_form.cpui_exit" or set(v) != HOLD_EXIT or v.get("anchor_from") != "top_left" or v.get("anchor_to") != "top_left":
+                        fail("%s: not a way out as written down in this checker (%s)" % (at, sorted(v)))
+                elif v.get("type") == "image":
+                    if "controls" in v: fail("%s: a picture with something inside it" % at)
+                elif v.get("type") == "panel":
+                    if set(v) != HOLD_STATE or v.get("size") != ["100%", "100%"]: fail("%s: a panel that is not the plain holder of a state (it carries %s)" % (at, sorted(v)))
+                    for kk, vv in controls_of(v):
+                        if "@" in kk or vv.get("type") != "image" or "controls" in vv: fail("%s/%s: inside a state only plain pictures may stand" % (at, kk))
+                elif v.get("type") == "stack_panel":
+                    inner = list(controls_of(v))
+                    if set(v) != HOLD_SPOT or v.get("orientation") != "horizontal" or v.get("collection_name") != "form_buttons" or v.get("anchor_from") != "top_left" or v.get("anchor_to") != "top_left":
+                        fail("%s: not the place of a tap spot as written down in this checker (%s)" % (at, sorted(v)))
+                    elif len(inner) != 1 or inner[0][0] not in ("c@server_form.cpui_slot", "c@server_form.cpui_zone", "c@server_form.cpui_part") or set(inner[0][1]) != {"collection_index"} or not isinstance(inner[0][1]["collection_index"], int) or isinstance(inner[0][1]["collection_index"], bool):
+                        fail("%s: the place of a tap spot must hold exactly one slot / zone / part with its form button's number, it holds %s" % (at, json.dumps(v.get("controls"))[:200]))
+                else: fail("%s: something on the picture that this checker does not know (%s)" % (at, v.get("type")))
+        # every list of bindings is one of those written down by hand (BINDINGS), word for word
+        allowed = {json.dumps(v, sort_keys=True, ensure_ascii=False): k for k, v in BINDINGS.items()}
+        used = {}
+        for top, tv in doc.items():
+            if top == "namespace" or not isinstance(tv, dict) or "anim_type" in tv: continue
+            for path, key, el, parent in walk(top, tv):
+                if "bindings" not in el: continue
+                text = json.dumps(el["bindings"], sort_keys=True, ensure_ascii=False)
+                kind = allowed.get(re.sub(r"(\(not \(\(\('@' \+ #title_text\) - ')[^'@]+('\) = \('@' \+ #title_text\)\)\))", r"\1FLAG\2", text))
+                if kind is None: fail("bindings that are not written down in this checker (BINDINGS), at %s: %s" % (path, text[:300])); continue
+                used[kind] = used.get(kind, 0) + 1
+                if kind in ("Minecraft's own form", "our screens") and path != {"Minecraft's own form": "/long_form/long_form", "our screens": "/long_form/cpui"}[kind]:
+                    fail("the rule of %s sits on %s" % (kind, path))
+        for kind in BINDINGS:
+            if kind not in used: fail("no element has the bindings of %s" % kind)
     part("2. everything it builds on exists; Minecraft's own form is still Mojang's", refs)
 
     # ---- 3 + 4. buttons and layout ----
@@ -579,6 +967,11 @@ def main():
             if s["name"].replace(S + "r", "") != e["name"] or e["name"] in s["name"]: fail("%s: the name part of the title is %r" % (m, s["name"]))
             if s["x0"] + len(s["extras"]) != e["buttons"]: fail("%s: the script sends %d buttons, expected %d" % (m, s["x0"] + len(s["extras"]), e["buttons"]))
         if set(screens) != set(EXPECT): fail("painted screens in the script: %s, expected %s" % (sorted(screens), sorted(EXPECT)))
+        for m, want in TABLE.items():                                # the rest of the script's table, word for word
+            got = {k: v for k, v in (screens.get(m) or {}).items() if k != "live"}
+            if got != want: fail("%s: the script's table says %s, expected %s" % (m, json.dumps(got), json.dumps(want)))
+        head = script.split("\n")[1:4]
+        if head != TABLE_HEAD: fail("the script's table starts with %r, expected %r" % (head, TABLE_HEAD))
         for m, want in LIVE.items():                                 # what the script counts with = what this checker counts with
             got = json.loads(json.dumps((screens.get(m) or {}).get("live")))
             for mv in ((got or {}).get("moves") or {}).values():      # (the order of the pairs says nothing)
@@ -656,6 +1049,7 @@ def main():
                         if b["el"].get("alpha") is not None or "clip_ratio" in b["el"]: fail("%s: a button's picture that is see-through or cut by itself: %s" % (scr_key, b["path"]))
                 tex = picture(art["el"]["texture"])
                 if abs(pic["w"] / pic["h"] - tex.size[0] / tex.size[1]) > 0.01: fail("%s: picture would be stretched at %dx%d" % (scr_key, sw, sh))
+                if max(abs(art[c] - pic[c]) for c in "xywh") > 0.5: fail("%s: his picture does not fill the place its pieces and tap spots are laid out on, at %dx%d (%s, the place is %s)" % (scr_key, sw, sh, [round(art[c], 1) for c in "xywh"], [round(pic[c], 1) for c in "xywh"]))
                 for b in boxes:
                     if b["path"].startswith(pic["path"] + "/") and (b["x"] < pic["x"] - 0.5 or b["y"] < pic["y"] - 0.5 or b["x"] + b["w"] > pic["x"] + pic["w"] + 0.5 or b["y"] + b["h"] > pic["y"] + pic["h"] + 0.5):
                         if b["el"].get("type") != "custom": fail("%s: %s sticks out of the picture at %dx%d" % (scr_key, b["path"].split(scr_key)[1], sw, sh))
@@ -673,7 +1067,7 @@ def main():
     # ---- 5. the live parts: which pieces show for which title ----
     native = {}                                                  # machine -> boxes of its picture laid out 1:1 on Cam's picture
     def flag_of(rule):
-        m = re.fullmatch(r"\(not \(\(#title_text - '([^']+)'\) = #title_text\)\)", rule)
+        m = re.fullmatch(r"\(not \(\(\('@' \+ #title_text\) - '([^'@]+)'\) = \('@' \+ #title_text\)\)\)", rule)
         return m.group(1) if m else None
     def lay_native(mid):
         if mid not in native:
@@ -688,9 +1082,16 @@ def main():
                 b["flags"] = [flag_of(w) for w in b["rules"]]
             native[mid] = (tex, boxes)
         return native[mid]
-    # A rule of the one shape this file uses, (not ((#title_text - 'FLAG') = #title_text)), is true exactly when the
-    # title holds FLAG. visible() uses that; visible_slow() works the rule out word for word (check 5 compares the two).
+    # A rule of the one shape this file uses, (not ((('@' + #title_text) - 'FLAG') = ('@' + #title_text))), is true
+    # exactly when the title holds FLAG. visible() uses that; visible_slow() works the rule out word for word, the way
+    # the game does (check 5 compares the two).
     def visible(b, title): return all(f is not None and f in title for f in b["flags"])
+    def is_icon(b): return any(x.get("binding_name") == "#form_button_texture" for x in b["el"].get("bindings", []))
+    def spot_of(boxes):
+        """for a box: the tap spot (button) it belongs to, or None"""
+        spots = [b["path"] for b in boxes if is_button(b)]
+        return lambda b: next((p for p in spots if b["path"] == p or b["path"].startswith(p + "/")), None)
+    together = {}                                                # machine -> the sets of 1 and 2 flags that some title holds at once
     def visible_slow(b, title): return all(value(parse(w), {"#title_text": title}) for w in b["rules"])
     def state_flag(b):
         """the flag of a state piece: a direct child of the picture that comes and goes with the title"""
@@ -752,11 +1153,51 @@ def main():
         holder = dict(controls_of(doc["long_form"]))
         van = [v for k, v in holder.items() if k.split("@")[0] == "long_form"][0]; ours = [v for k, v in holder.items() if k.split("@")[0] == "cpui"][0]
         show = lambda el, t: all(value(parse(b["source_property_name"]), {"#title_text": t}) for b in el.get("bindings", []) if b.get("target_property_name") == "#visible")
+        def shows(el, t):                                        # ... or what went wrong, in words
+            try: return show(el, t)
+            except Odd as e: return "? (%s)" % e
+        ways = lambda t: ("text", "empty", "zero") if t.startswith("#") else ("text",)      # (see NAME_GLUE)
         for t in OTHER_TITLES:
-            if not show(van, t) or show(ours, t): fail("for the ordinary title %r Minecraft's own form shows: %s, our screens show: %s" % (t, show(van, t), show(ours, t)))
+            for NAME_GLUE[0] in ways(t):
+                if shows(van, t) is not True or shows(ours, t) is not False: fail("for the ordinary title %r Minecraft's own form shows: %s, our screens show: %s" % (t, shows(van, t), shows(ours, t)))
+        NAME_GLUE[0] = "text"
+        # every rule of the file gives a plain yes or no for every such title too (no "Invalid expression" in the game's log)
+        every = sorted({b["source_property_name"] for _, _, el, _ in walk("long_form", doc["long_form"]) for b in el.get("bindings", []) if "source_property_name" in b} |
+                       {b["source_property_name"] for k in doc if k != "namespace" for _, _, el, _ in walk(k, doc[k]) for b in el.get("bindings", []) if "source_property_name" in b})
+        title_rules = [r for r in every if r.startswith("(") and "#title_text" in names(parse(r))]
+        odd = 0
+        for r in title_rules:
+            if "#title_text" in r.replace("('@' + #title_text)", ""): fail("a rule that reads the bare title (it must ask ('@' + #title_text)): %s" % r); continue
+            for t in OTHER_TITLES:
+                for NAME_GLUE[0] in ways(t):
+                    try: value(parse(r), {"#title_text": t})
+                    except Odd as e:
+                        odd += 1
+                        if odd <= 5: fail("for the ordinary title %r the rule %s is %s" % (t, r, e))
+        NAME_GLUE[0] = "text"
         total = slow = 0
         for mid, (scr_key, scr) in panels.items():
             tex, boxes = lay_native(mid)
+            # his picture itself: exactly the element written down (ART), filling the place, under everything else
+            art = [b for b in boxes if b["path"] == "/pic/art"]
+            if len(art) != 1 or art[0]["el"] != ART(EXPECT[mid]["bg"]): fail("%s: his picture itself is not the plain element written down in this checker: %s" % (scr_key, [b["el"] for b in art]))
+            elif max(abs(art[0]["x"]), abs(art[0]["y"]), abs(art[0]["w"] - tex.size[0]), abs(art[0]["h"] - tex.size[1])) > 0.5: fail("%s: his picture does not fill its place (%s)" % (scr_key, [round(art[0][c], 1) for c in "xywh"]))
+            spot = spot_of(boxes)
+            for b in boxes:                                          # everything that DRAWS on the picture is one of four things
+                e = b["el"]
+                if b["path"] == "/pic/art" or not ("texture" in e or e.get("type") in ("image", "custom") or is_icon(b)): continue
+                if art and b["layer"] <= art[0]["layer"]: fail("%s: %s lies under his picture (layer %s, the picture is on %s) - it would never be seen" % (scr_key, b["path"], b["layer"], art[0]["layer"]))
+                if spot(b) is not None:                              # 1. the look of a tap spot: Mojang's own highlight, a hover text
+                    if "texture" in e and e["texture"] not in MOJANG_PICTURES: fail("%s: a picture inside a tap spot that is not Mojang's highlight: %s (%s)" % (scr_key, b["path"], e["texture"]))
+                elif is_icon(b):                                     # 2. the picture of a form button's item (counted in 3b)
+                    if "texture" in e: fail("%s: a form button's picture with a picture of its own: %s" % (scr_key, b["path"]))
+                else:                                                # 3. a piece of the pack that hangs on exactly one title flag
+                    t = e.get("texture", "")
+                    if e.get("type") != "image" or not t.startswith("textures/ui/cpui/") or t.endswith("_bg"): fail("%s: something drawn on his picture that is no piece of this pack: %s (%s %s)" % (scr_key, b["path"], e.get("type"), t))
+                    elif len(b["flags"]) != 1 or b["flags"][0] is None: fail("%s: a piece that does not hang on exactly one title flag (it would be there for every title): %s" % (scr_key, b["path"]))
+                    if set(e) - PIECE_WORDS: fail("%s: a piece with a property pieces do not have here: %s %s" % (scr_key, b["path"], sorted(set(e) - PIECE_WORDS)))
+            # with no flag in the title nothing may lie over his picture: what the file draws then is his picture, untouched
+            if apart(frame(mid, screens[mid]["mark"] + screens[mid]["name"], 0.0), tex) != 0: fail("%s: for a title without any flag the picture is not his own, untouched picture" % scr_key)
             for b in boxes:
                 if None in b["flags"]: fail("%s: a piece with a title rule of another shape: %s %s" % (scr_key, b["path"], b["rules"]))
                 if len(b["flags"]) > 1: fail("%s: a state inside a state: %s" % (scr_key, b["path"]))
@@ -786,6 +1227,12 @@ def main():
                 elif screens[mid]["mark"] not in title: fail("%s: a title without its marker: %r" % (mid, title))
                 got = {f for f in all_flags if f in title}; want = expected_flags(mid, hold, F)
                 seen |= got
+                tog = together.setdefault(mid, set())
+                key = frozenset(got)
+                if key not in tog:                                   # (remembered for check 5b)
+                    tog.add(key)
+                    for x in got: tog.add(frozenset((x,)))
+                    for x, y in itertools.combinations(sorted(got), 2): tog.add(frozenset((x, y)))
                 if got != want: fail("%s holding %s: the picture shows the pieces of %s, expected %s" % (mid, hold, sorted(x.replace(S, "") for x in got), sorted(x.replace(S, "") for x in want)))
             never = set(all_flags) - seen
             if never: fail("%s: pieces that no title ever shows: %s" % (mid, sorted(x.replace(S, "") for x in never)))
@@ -804,6 +1251,29 @@ def main():
                         fail("%s: the veil %s does not lie exactly on the result slot" % (mid, b["path"]))
         return "%d titles (%d of them worked out word for word)" % (total, slow)
     part("5. for every title the script can send, exactly the right pieces show", live)
+
+    # ---- 5b. no two pieces that show together lie on the same layer over each other ----
+    # (The game draws pictures of one layer in an order nobody promises: batches per picture. This checker's own
+    # drawing takes "later in the file = on top" there, so a tie would be drawn right here and maybe wrong in the game.)
+    def ties():
+        n = 0
+        for mid in panels:
+            tex, boxes = lay_native(mid)
+            spot = spot_of(boxes); tog = together.get(mid, set())
+            by_layer = {}
+            for b in boxes:
+                if b["path"] != "/pic/art" and ("texture" in b["el"] or is_icon(b)): by_layer.setdefault(b["layer"], []).append(b)
+            for layer, bs in sorted(by_layer.items()):
+                for a, b in itertools.combinations(bs, 2):
+                    if min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) <= 0.01 or min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) <= 0.01: continue
+                    if spot(a) is not None and spot(a) == spot(b): continue      # the looks of ONE tap spot (resting / hover / pressed): one at a time
+                    need = set(a["flags"]) | set(b["flags"])
+                    if None in need: continue                        # (a rule of another shape: reported in check 5)
+                    n += 1
+                    if all(frozenset((x,)) in tog for x in need) and all(frozenset(p) in tog for p in itertools.combinations(sorted(need), 2)):
+                        fail("%s: %s and %s lie over each other on the same layer (%s) and can show together (flags %s)" % (mid, a["path"], b["path"], layer, sorted(x.replace(S, "") for x in need)))
+        return "%d pairs of pieces share a layer and a place; none of them can show together" % n
+    part("5b. pieces that show together never share a layer and a place", ties)
 
     # ---- 6. the clockwork: the picture over time ----
     def top_piece(pieces, t):
@@ -974,6 +1444,33 @@ def main():
         for mid, name, want in CHANGED:
             got = changed(mid, name)
             if got is None or abs(got - want) > 0.1 * want: fail("%s: %s changes %s pixels of his picture, expected about %d" % (mid, name, got, want))
+        for mid, name, want in EXACT:                                # the bars, the fillings, the veils: exact
+            got = changed(mid, name)
+            if got != want: fail("%s: %s changes %s pixels of his picture, expected exactly %d" % (mid, name, got, want))
+        def place_of(mid, name):
+            at = {(round(b["x"]), round(b["y"])) for b in lay_native(mid)[1] if b["el"].get("texture", "").endswith("/" + name)}
+            return at.pop() if len(at) == 1 else None
+        for mid, fill, full in FILLS:                                # a filling = its full bar, cut at the filling's place
+            a, b = place_of(mid, fill), place_of(mid, full)
+            if a is None or b is None: fail("%s: %s / %s are not each drawn at one place" % (mid, fill, full)); continue
+            fim, uim = picture("textures/ui/cpui/" + fill).convert("RGB"), picture("textures/ui/cpui/" + full).convert("RGB")
+            if fim.tobytes() != uim.crop((a[0] - b[0], a[1] - b[1], a[0] - b[0] + fim.size[0], a[1] - b[1] + fim.size[1])).tobytes():
+                fail("%s: the filling %s is not the full bar %s cut at the filling's place" % (mid, fill, full))
+        def colours(im): return {c for _, c in im.convert("RGB").getcolors(im.size[0] * im.size[1])}
+        def added(mid, name):                                        # the colours of the pixels a piece changes in his picture
+            at = place_of(mid, name)
+            if at is None: return None
+            im = picture("textures/ui/cpui/" + name).convert("RGB"); here = lay_native(mid)[0].convert("RGB").crop((at[0], at[1], at[0] + im.size[0], at[1] + im.size[1]))
+            a, c = im.tobytes(), here.tobytes()
+            return {tuple(a[i:i + 3]) for i in range(0, len(a), 3) if a[i:i + 3] != c[i:i + 3]}
+        tea, wf = lay_native("cp:teapot")[0], lay_native("cp:water_filter")[0]
+        for mid, name, box, his, what in [("cp:teapot", "teapot_fill", TANK_BOX, tea, "his tank's water")] + \
+                [("cp:teapot", "teapot_h%d" % h, FLAMES_BOX, tea, "his flames") for h in range(1, 10)] + \
+                [("cp:water_filter", "water_filter_fill", WF_BAR_BOX, wf, "his own blue bar")]:
+            got = added(mid, name)
+            if got is None: fail("%s: %s is not drawn at one place" % (mid, name)); continue
+            odd = got - colours(his.crop(box))
+            if not got or odd: fail("%s: %s is filled with %d colour(s) that %s does not have (e.g. %s)" % (mid, name, len(odd), what, sorted(odd)[:3]))
         # the Microwave's switch on its way: his own knob, pixel for pixel, a bit further in every picture
         swt, swboxes = lay_native("cp:microwave")
         knob = swt.convert("RGB").crop(KNOB)
@@ -1072,6 +1569,28 @@ def main():
                         if bb and (bb[0] < edge[0] or bb[1] < edge[1] or bb[2] > edge[2] or bb[3] > edge[3]): fail("%s: the move touches pixels outside the gauge (%s, the gauge is %s)" % (tag, bb, edge)); break
         want = sum(len([1 for v in RANGE[w] for old in moves_into(w, v)]) for w in MOVE_KIND)
         if n != want: fail("%d moves looked at, %d written down" % (n, want))
+        # the side the old band keeps while it is cut away (9 looks at a move read the same both ways)
+        glides = 0
+        tex, boxes = lay_native("cp:teapot")
+        for b in boxes:
+            if "clip_direction" not in b["el"] or how(b) != "glide": continue
+            f = (b["flags"][0] or "").replace(S, "") if len(b["flags"]) == 1 else ""
+            if not re.fullmatch(r"t[12][0-9][0-9]", f): fail("cp:teapot: a gliding band that hangs on no water / heat move: %s %s" % (b["path"], f)); continue
+            kind, old, new = int(f[1]), int(f[2]), int(f[3]); glides += 1
+            side = GLIDE_SIDE[kind]["falls" if new < old else "rises"]
+            if b["el"]["clip_direction"] != side: fail("cp:teapot, move %s: the old band keeps its %s side while it goes, expected %s (the level would move the wrong way)" % (f, b["el"]["clip_direction"], side))
+        if glides != sum(len(moves_into(w, v)) for w in ("water", "heat") for v in RANGE[w]): fail("cp:teapot: %d gliding bands, expected one per water / heat move" % glides)
+        # the switch: seven pictures of the knob, one layer above the other, each appearing one step after the one before
+        tex, boxes = lay_native("cp:microwave")
+        slide = ["microwave_sw%d" % i for i in range(6)] + ["microwave_off"]
+        for flag, order in ((S + F["move"] + S + "5" + S + "1" + S + "0", slide), (S + F["move"] + S + "5" + S + "0" + S + "1", slide[::-1])):
+            ps = sorted([b for b in boxes if b["flags"] == [flag] and "texture" in b["el"]], key=lambda b: b["layer"])
+            tag = "cp:microwave, the switch going %s" % ("off" if order is slide else "on")
+            if [name_of(b) for b in ps] != order: fail("%s: its pictures lie in the order %s (lowest first), expected %s" % (tag, [name_of(b) for b in ps], order)); continue
+            if [b["layer"] - ps[0]["layer"] for b in ps] != list(range(7)): fail("%s: its pictures are not on seven layers one above the other (%s)" % (tag, [b["layer"] for b in ps]))
+            for i, b in enumerate(ps[1:], 1):
+                al = lambda t: alpha_at(by_name, b["el"].get("alpha"), t)
+                if not (al(max(0.0, SWITCH_STEP * i - 0.002)) < 0.05 and al(SWITCH_STEP * (i + 1) + 0.002) > 0.95): fail("%s: picture %d (%s) is %.2f there at %.3f s and %.2f at %.3f s, expected to appear in between" % (tag, i, name_of(b), al(max(0.0, SWITCH_STEP * i - 0.002)), SWITCH_STEP * i, al(SWITCH_STEP * (i + 1) + 0.002), SWITCH_STEP * (i + 1)))
         return "%d moves, 10 pictures of each" % n
     part("8. a press that changes a gauge: the move starts as the old picture, ends as the new one, goes one way", moves)
 

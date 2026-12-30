@@ -72,26 +72,28 @@ def oven_cube(top,front):
         "up":fuv(top),"down":fuv("bottom"),
         "north":fuv(front),"south":fuv("side"),"east":fuv("side"),"west":fuv("side")}}]
 
-# anim cycle: off -> low -> high -> high -> low  (flame flicker while cooking)
-STATES=[("top_off","front_off"),("top_low","front_on1"),("top_high","front_on2"),
-        ("top_high","front_on2"),("top_low","front_on1")]
+# picture 0 = off (at rest); 1..15 = one round of the fire: it flickers between its two looks (low, high)
+# and no longer goes out in the middle of cooking. Only the three looks of the texture are used.
+_LOW=("top_low","front_on1"); _HIGH=("top_high","front_on2")
+STATES=[("top_off","front_off")]+[_LOW]*3+[_HIGH]*4+[_LOW]*2+[_HIGH]*5+[_LOW]
+assert len(STATES)==M.NF
 
 def main():
     atlas=build_atlas()
-    for s in range(5):
+    for s in range(M.NF):
         g=M.geo(f"cp_oven_{s}", oven_cube(*STATES[s]), ATW, ATH, vis_w=1.2, vis_h=1.2, vis_off=(0,0.5,0))
         json.dump(g, open(os.path.join(HERE,f"cp_oven_{s}.geo.json"),"w"), indent=1)
     bb=M.bbmodel("cp_oven", oven_cube(*STATES[0]), ATW, ATH, os.path.join(HERE,"cp_oven.png"))
     json.dump(bb, open(os.path.join(HERE,"cp_oven.bbmodel"),"w"))
     block={"format_version":"1.21.80","minecraft:block":{
-        "description":{"identifier":"cp:oven","states":{"cp:anim":[0,1,2,3,4]},"menu_category":{"category":"items"}},
+        "description":{"identifier":"cp:oven","states":M.anim_states(),"menu_category":{"category":"items"}},
         "components":{
             "minecraft:geometry":"geometry.cp_oven_0",
             "minecraft:material_instances":{"*":{"texture":"cp_oven","render_method":"opaque","face_dimming":True,"ambient_occlusion":True}},
             "minecraft:collision_box":{"origin":[-8,0,-8],"size":[16,16,16]},
             "minecraft:selection_box":{"origin":[-8,0,-8],"size":[16,16,16]},
             "minecraft:destructible_by_mining":{"seconds_to_destroy":1.0}},
-        "permutations":[{"condition":f"q.block_state('cp:anim')=={i}","components":{"minecraft:geometry":f"geometry.cp_oven_{i}"}} for i in range(1,5)]}}
+        "permutations":M.anim_permutations("cp_oven")}}
     json.dump(block, open(os.path.join(HERE,"cp_oven.block.json"),"w"), indent=1)
     # face sheet (verify 16x16 art, upscaled)
     order=["top_off","top_low","top_high","bottom","side","front_off","front_on1","front_on2"]
@@ -102,13 +104,13 @@ def main():
     sheet.convert("RGB").save(os.path.join(HERE,"preview_oven_faces.png"))
     # iso renders of a few states
     ims=[]
-    for s in [0,1,2]:
+    for s in [0,1,4]:      # off, low, high
         M.render(oven_cube(*STATES[s]), atlas.convert("RGBA"), os.path.join(HERE,f"_ov{s}.png"), scale=12)
-        ims.append(Image.open(os.path.join(HERE,f"_ov{s}.png")).convert("RGBA"))
+        ims.append(Image.open(os.path.join(HERE,f"_ov{s}.png")).convert("RGBA")); os.remove(os.path.join(HERE,f"_ov{s}.png"))
     tot=sum(i.width for i in ims)+16*(len(ims)+1); hh=max(i.height for i in ims)
     strip=Image.new("RGBA",(tot,hh+16),(238,240,244,255)); x=16
     for i in ims: strip.paste(i,(x,8),i); x+=i.width+16
     strip.convert("RGB").save(os.path.join(HERE,"preview_oven_iso.png"))
-    print("oven: 5 geos, bbmodel, block json, atlas 64x32, previews")
+    print("oven:",M.NF,"geos, bbmodel, block json, atlas 64x32, previews")
 
 main()

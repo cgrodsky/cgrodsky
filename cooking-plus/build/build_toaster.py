@@ -1,4 +1,4 @@
-import json, os
+import json, os, math
 from PIL import Image, ImageDraw
 import cpmodel as M
 
@@ -34,6 +34,10 @@ def cube(origin,size,mat,fm=None,name="",rot=None,piv=None):
     if piv: c["pivot"]=piv
     return c
 
+# how high the toast stands in each picture: 0 = down (at rest); 1..15 = one pop: up fast, slower near the
+# top (9, the old top), then back down, slowly at first. 15 is down again, so pop after pop joins up.
+TOAST_Y=[1]+[M.num(1+8*math.sin(math.pi/2*f/8)) for f in range(1,9)]+[M.num(1+8*math.cos(math.pi/2*(f-8)/7)) for f in range(9,M.NF)]
+
 def parts(frame):
     P=[]
     P.append(cube([-7,0,-5],[14,7,10],"chrome",{"up":"ctop"},"body"))
@@ -45,11 +49,11 @@ def parts(frame):
     P.append(cube([-5,6,-3],[4,1,6],"coil",name="coil1"))
     P.append(cube([1,6,-3],[4,1,6],"coil",name="coil2"))
     # toast rising (pop-up)
-    ty=1+frame*2
+    ty=TOAST_Y[frame]
     P.append(cube([-4.5,ty,-2.5],[3,7,5],"toast",{"up":"ttop"},"toast1"))
     P.append(cube([1.5,ty,-2.5],[3,7,5],"toast",{"up":"ttop"},"toast2"))
     # lever (right side) rises a touch with toast
-    lev=3+frame  # lever up as toast pops
+    lev=M.num(3+(ty-1)/2)  # lever up as toast pops (3 down .. 7 up, as before)
     P.append(cube([7,lev,0],[1,3,1],"dmetal",name="lever"))
     P.append(cube([7,lev+2,0],[2,1,1],"dmetal",name="lever_knob"))
     # browning dial (front)
@@ -58,31 +62,24 @@ def parts(frame):
 
 def main():
     atlas=build_atlas()
-    frames=[parts(f) for f in range(5)]
-    for f in range(5):
+    frames=[parts(f) for f in range(M.NF)]
+    for f in range(M.NF):
         g=M.geo(f"cp_toaster_{f}", frames[f], ATW, ATH, vis_w=2.2, vis_h=2.2, vis_off=(0,1.0,0))
         json.dump(g, open(os.path.join(HERE,f"cp_toaster_{f}.geo.json"),"w"), indent=1)
     bb=M.bbmodel("cp_toaster", frames[0], ATW, ATH, os.path.join(HERE,"cp_toaster.png"))
     json.dump(bb, open(os.path.join(HERE,"cp_toaster.bbmodel"),"w"))
     block={"format_version":"1.21.80","minecraft:block":{
-        "description":{"identifier":"cp:toaster","states":{"cp:anim":[0,1,2,3,4]},"menu_category":{"category":"items"}},
+        "description":{"identifier":"cp:toaster","states":M.anim_states(),"menu_category":{"category":"items"}},
         "components":{
             "minecraft:geometry":"geometry.cp_toaster_0",
             "minecraft:material_instances":{"*":{"texture":"cp_toaster","render_method":"opaque","face_dimming":True,"ambient_occlusion":True}},
             "minecraft:collision_box":{"origin":[-7,0,-5],"size":[14,8,10]},
             "minecraft:selection_box":{"origin":[-7,0,-5],"size":[14,8,10]},
             "minecraft:destructible_by_mining":{"seconds_to_destroy":0.6}},
-        "permutations":[{"condition":f"q.block_state('cp:anim')=={i}","components":{"minecraft:geometry":f"geometry.cp_toaster_{i}"}} for i in range(1,5)]}}
+        "permutations":M.anim_permutations("cp_toaster")}}
     json.dump(block, open(os.path.join(HERE,"cp_toaster.block.json"),"w"), indent=1)
     # preview strip
-    ims=[]
-    for f in range(5):
-        M.render(frames[f], atlas.convert("RGBA"), os.path.join(HERE,f"_tf{f}.png"), scale=11)
-        ims.append(Image.open(os.path.join(HERE,f"_tf{f}.png")).convert("RGBA"))
-    hh=max(i.height for i in ims); tot=sum(i.width for i in ims)+16*(len(ims)+1)
-    strip=Image.new("RGBA",(tot,hh+32),(238,240,244,255)); x=16
-    for i in ims: strip.paste(i,(x,16),i); x+=i.width+16
-    strip.convert("RGB").save(os.path.join(HERE,"preview_toaster_frames.png"))
-    print("toaster: 5 geos, bbmodel, block json, preview |", len(frames[0]),"parts")
+    M.sheet(frames, atlas.convert("RGBA"), os.path.join(HERE,"preview_toaster_frames.png"), scale=11)
+    print("toaster:",M.NF,"geos, bbmodel, block json, preview |", len(frames[0]),"parts")
 
 main()

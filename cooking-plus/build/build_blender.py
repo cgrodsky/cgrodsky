@@ -44,20 +44,26 @@ def cube(origin,size,mat,faces_mat=None,name="",rot=None,piv=None):
     if piv: c["pivot"]=piv
     return c
 
+# per picture: 0 = at rest; 1..15 = one round. The drink changes through its three colours once and rises
+# and falls twice (5 .. 6, as before, now in small steps); blades and swirl are back where they started
+# when the round ends.
+LIQ=["liquid0"]+["liquid0"]*2+["liquid1"]*3+["liquid2"]*5+["liquid1"]*3+["liquid0"]*2
+LH=[M.num(5+0.5*(1-math.cos(4*math.pi*f/15))) for f in range(M.NF)]
+
 def parts(frame):
     P=[]
     P.append(cube([-6,0,-6],[12,8,12],"metal",{"north":"panel"},"base"))
     P.append(cube([-5,8,-5],[10,2,10],"dmetal",name="motor"))
     P.append(cube([-4,10,-4],[8,2,8],"dmetal",name="jar_collar"))
     # liquid: color swirl + height wobble per frame (visible through glass)
-    lmat=["liquid0","liquid1","liquid2","liquid1","liquid0"][frame]
-    lh=[5,6,5,6,5][frame]
+    lmat=LIQ[frame]
+    lh=LH[frame]
     P.append(cube([-3,12,-3],[6,lh,6],lmat,name="liquid"))
     # rotating surface swirl (vortex) on top of the liquid
-    sang=frame*72.0
-    P.append(cube([-2.5,12+lh-1,-2.5],[5,1,5],"swirl",name="swirlcube",rot=[0,sang,0],piv=[0,12+lh-0.5,0]))
+    sang=frame*12.0          # the square swirl: half a turn per round (it looks the same every quarter turn)
+    P.append(cube([-2.5,M.num(12+lh-1),-2.5],[5,1,5],"swirl",name="swirlcube",rot=[0,sang,0],piv=[0,M.num(12+lh-0.5),0]))
     # spinning blades at the bottom (peek through when liquid is low)
-    ang=frame*36.0
+    ang=(frame*24.0)%360     # the blades: one full turn per round, 24 degrees per picture
     P.append(cube([-3,11.3,-0.6],[6,0.7,1.2],"blade",name="blade1",rot=[0,ang,0],piv=[0,11.65,0]))
     P.append(cube([-0.6,11.3,-3],[1.2,0.7,6],"blade",name="blade2",rot=[0,ang,0],piv=[0,11.65,0]))
     # glass jar (translucent) over liquid/blades
@@ -76,9 +82,9 @@ def parts(frame):
 
 def main():
     atlas=build_atlas()
-    frames=[parts(f) for f in range(5)]
+    frames=[parts(f) for f in range(M.NF)]
     # geometries per frame
-    for f in range(5):
+    for f in range(M.NF):
         g=M.geo(f"cp_blender_{f}", frames[f], ATW, ATH, vis_w=2.5, vis_h=3.0, vis_off=(0,1.4,0))
         json.dump(g, open(os.path.join(HERE,f"cp_blender_{f}.geo.json"),"w"), indent=1)
     # bbmodel (frame 0, editable in Blockbench)
@@ -86,7 +92,7 @@ def main():
     json.dump(bb, open(os.path.join(HERE,"cp_blender.bbmodel"),"w"))
     # block JSON
     block={"format_version":"1.21.80","minecraft:block":{
-        "description":{"identifier":"cp:blender","states":{"cp:anim":[0,1,2,3,4]},
+        "description":{"identifier":"cp:blender","states":M.anim_states(),
             "menu_category":{"category":"items","group":"itemGroup.name.anvil"}},
         "components":{
             "minecraft:geometry":"geometry.cp_blender_0",
@@ -95,21 +101,13 @@ def main():
             "minecraft:selection_box":{"origin":[-6,0,-6],"size":[12,16,12]},
             "minecraft:destructible_by_mining":{"seconds_to_destroy":0.6},
             "minecraft:placement_direction":{"enabled_states":["minecraft:cardinal_direction"]}},
-        "permutations":[{"condition":f"q.block_state('cp:anim')=={i}",
-                         "components":{"minecraft:geometry":f"geometry.cp_blender_{i}"}} for i in range(1,5)]}}
+        "permutations":M.anim_permutations("cp_blender")}}
     json.dump(block, open(os.path.join(HERE,"cp_blender.block.json"),"w"), indent=1)
     # previews: strip of all 5 frames
-    ims=[]
-    for f in range(5):
-        M.render(frames[f], atlas.convert("RGBA"), os.path.join(HERE,f"_bf{f}.png"), scale=10)
-        ims.append(Image.open(os.path.join(HERE,f"_bf{f}.png")).convert("RGBA"))
-    hh=max(i.height for i in ims); tot=sum(i.width for i in ims)+20*(len(ims)+1)
-    strip=Image.new("RGBA",(tot,hh+40),(238,240,244,255)); x=20
-    for i in ims: strip.paste(i,(x,20),i); x+=i.width+20
-    strip.convert("RGB").save(os.path.join(HERE,"preview_blender_frames.png"))
+    M.sheet(frames, atlas.convert("RGBA"), os.path.join(HERE,"preview_blender_frames.png"), scale=10)
     # upscale atlas as UV reference
     atlas.resize((ATW*8,ATH*8),Image.NEAREST).save(os.path.join(HERE,"cp_blender_atlas_x8.png"))
-    print("blender: 5 geos, bbmodel, block json, atlas, preview strip written")
+    print("blender:",M.NF,"geos, bbmodel, block json, atlas, preview sheet written")
     print("texture:",ATW,"x",ATH,"| parts:",len(frames[0]))
 
 main()

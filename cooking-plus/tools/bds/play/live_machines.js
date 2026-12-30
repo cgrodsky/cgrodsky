@@ -1,5 +1,6 @@
 // Play test for the LIVE parts of the painted machines (since v0.20.3), run on a real Bedrock Dedicated Server by:
 //   run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/live_machines.js
+// verdicts: 40
 //
 // The gadgets on Cam's pictures are real: the Teapot has a water tank (a Water Bucket fills it) and a fire
 // (Coal; LOW / MED / HI = how fast it brews), the Coffee Machine a POWER meter (Redstone Dust), the Microwave a
@@ -45,7 +46,7 @@ function* run(dim) {
   r = yield* tap(cook, [3, 3, 0, 1, 2]);
   f = r.forms; m = yield* K.machine();
   verdict('teapot: BREW takes the sugar and one cup of water and starts a 3 second run (fire on HI); the screen now says when it is ready (TAKE is there from the start) and shows what is inside',
-    is(f[0], 'Teapot', 'g4h9s3j0') && f[0].b[3] === 'BREW' && is(f[1], 'Teapot', /^g3h9s3j1q30[0-9ab]t143$/) && is(f[2], 'Teapot', /^g3h9s3j1q3[01][0-9a-f]$/) && info(f[1]) === 'Tea\nReady when the bar is full' && f[1].b[3] === 'TAKE' && f[1].b[4] === 'Tea' && f[1].b[7] === 'Sugar'
+    is(f[0], 'Teapot', 'g4h9s3j0') && f[0].b[3] === 'BREW' && is(f[1], 'Teapot', /^g3h9s3j1q30[01]t143$/) && is(f[2], 'Teapot', /^g3h9s3j1q3[01][0-9a-f]$/) && info(f[1]) === 'Tea\nReady when the bar is full' && f[1].b[3] === 'TAKE' && f[1].b[4] === 'Tea' && f[1].b[7] === 'Sugar'
     && f[1].b[9] === 'Water: 3 of 4\nTap: fill it with a Water Bucket' && has(r.sounds, 'random.fizz@world')
     && !!m && !!m.job && m.job.out === 'cp:tea' && m.job.ms === 3000 && m.job.tier === 3 && j(m.job.took) === '[["minecraft:sugar",1]]' && m.job.by === cook.id && m.w === 3, show(r) + ' saved=' + j(m));
   verdict('teapot, while it brews: a press on TAKE says to wait until the bar is full (no number - the bar on the picture shows how far it is); "<", the info line and ">" are locked with a note (a Teapot has no STOP: "please wait"); nothing more is taken',
@@ -66,7 +67,7 @@ function* run(dim) {
   r = yield* tap(guest, [3, { i: 4, wait: 75 }]);
   f = r.forms;
   verdict('teapot: the screen stays open while it brews; a tap on the tea after the time is up takes it (the next player finds the tank and fire as the last one left them)',
-    r.n === 3 && is(f[0], 'Teapot', 'g3h8s3j0') && is(f[1], 'Teapot', /^g2h8s3j1q30[0-9ab]t132$/) && is(f[2], 'Teapot', 'g2h7s3j0t287') && info(f[2]) === 'Tea\n\u00a72Made\u00a7r Tea!'
+    r.n === 3 && is(f[0], 'Teapot', 'g3h8s3j0') && is(f[1], 'Teapot', /^g2h8s3j1q30[01]t132$/) && is(f[2], 'Teapot', 'g2h7s3j0t287') && info(f[2]) === 'Tea\n\u00a72Made\u00a7r Tea!'
     && r.inv === '1x cp:tea, 1x mc:sugar' && has(r.sounds, 'random.orb@world') && has(r.bars, '\u00a7aTea is ready!'), show(r));
 
   // ================= Teapot: the water tank =================
@@ -100,19 +101,19 @@ function* run(dim) {
   yield* K.setMachine('cp:teapot', { w: 4, h: 2 }); K.pockets(guest, [['minecraft:sugar', 1]]);
   r = yield* tap(guest, [3]);
   m = yield* K.machine();
-  const low = is(r.forms[1], 'Teapot', /^g3h2s1j1q10[0-7]t143$/) && !!m && !!m.job && m.job.ms === 9000 && m.job.tier === 1, shownLow = show(r) + ' saved=' + j(m);
+  const low = is(r.forms[1], 'Teapot', /^g3h2s1j1q10[01]t143$/) && !!m && !!m.job && m.job.ms === 9000 && m.job.tier === 1, shownLow = show(r) + ' saved=' + j(m);
   yield* K.wipe(); yield* K.setMachine('cp:teapot', { w: 4, h: 5 }); K.pockets(guest, [['minecraft:sugar', 1]]);
   r = yield* tap(guest, [3]);
   m = yield* K.machine();
   verdict('teapot: the fire sets the speed - LOW brews 9 seconds, MED 6 (HI 3)',
-    low && is(r.forms[1], 'Teapot', /^g3h5s2j1q20[0-7]t143$/) && !!m && !!m.job && m.job.ms === 6000 && m.job.tier === 2, shownLow + ' | ' + show(r) + ' saved=' + j(m));
+    low && is(r.forms[1], 'Teapot', /^g3h5s2j1q20[01]t143$/) && !!m && !!m.job && m.job.ms === 6000 && m.job.tier === 2, shownLow + ' | ' + show(r) + ' saved=' + j(m));
 
   // more fire under a tea that is brewing: the rest of it goes faster, flames and heat bar agree
   yield* K.wipe(); yield* K.setMachine('cp:teapot', { w: 4, h: 3 }); K.pockets(cook, [['minecraft:sugar', 1], ['minecraft:coal', 1]]);
   const tCoal = Date.now();
   r = yield* tap(cook, [3, 10]);
   f = r.forms; m = yield* K.machine();
-  const hurried = r.n === 3 && is(f[0], 'Teapot', 'g4h3s1j0') && is(f[1], 'Teapot', /^g3h3s1j1q10[0-7]t143$/) && is(f[2], 'Teapot', /^g3h6s2j1q20[0-9ab]t236t312$/) && info(f[2]) === 'Tea\n\u00a72Heat:\u00a7r MED'
+  const hurried = r.n === 3 && is(f[0], 'Teapot', 'g4h3s1j0') && is(f[1], 'Teapot', /^g3h3s1j1q10[01]t143$/) && is(f[2], 'Teapot', /^g3h6s2j1q20[0-4]t236t312$/) && info(f[2]) === 'Tea\n\u00a72Heat:\u00a7r MED'
     && f[2].b[10] === 'Heat: MED\nTap: add Coal' && r.inv === 'nothing' && !!m && !!m.job && m.job.ms === 6000 && m.job.tier === 2 && m.h === 6
     && m.job.t0 >= tCoal - 200 && m.job.t0 <= Date.now(), shownCoal = show(r) + ' saved=' + j(m);
   const endsAt = m && m.job ? m.job.t0 + m.job.ms : 0;
@@ -193,7 +194,7 @@ function* run(dim) {
   r = yield* tap(cook, [3, 3, { i: 3, wait: 75 }]);
   f = r.forms;
   verdict('water filter: FILTER takes the Water Bucket and runs 3 seconds; then the same button hands out the Filtered Water Bucket',
-r.n === 4 && is(f[0], 'Water Filter', 'j0') && info(f[0]) === 'Filtered Water\nwater bucket' && is(f[1], 'Water Filter', /^j1q0[0-7]$/) && info(f[1]) === 'Filtered Water\nReady when the bar is full' && f[1].b[3] === 'TAKE'
+r.n === 4 && is(f[0], 'Water Filter', 'j0') && info(f[0]) === 'Filtered Water\nwater bucket' && is(f[1], 'Water Filter', /^j1q0[01]$/) && info(f[1]) === 'Filtered Water\nReady when the bar is full' && f[1].b[3] === 'TAKE'
     && info(f[2]) === 'Filtered Water\n\u00a74Wait\u00a7r until the bar is full' && is(f[3], 'Water Filter', 'j0') && info(f[3]) === 'Filtered Water\n\u00a72Made\u00a7r Filtered Water!'
     && r.inv === '1x cp:filtered_water_bucket' && has(r.sounds, 'bucket.empty_water@world') && has(r.sounds, 'random.orb@world') && has(r.sounds, 'random.pop@Cook'), show(r));
   // drink it (not while aiming at a machine: a machine takes the tap)
@@ -211,7 +212,7 @@ r.n === 4 && is(f[0], 'Water Filter', 'j0') && info(f[0]) === 'Filtered Water\nw
   r = yield* tap(guest, [3]);
   let after = yield* smash(); m = yield* K.machine();
   verdict('teapot broken while it brews: the sugar drops out, the machine\'s place is forgotten',
-    r.n === 2 && is(r.forms[1], 'Teapot', /^g3h1s1j1q10[0-7]t143$/) && after === 'mc:air' && fallen(breaker) === '1x mc:sugar' && m === undefined, show(r) + ' after=' + after + ' fallen=' + fallen(breaker) + ' saved=' + j(m));
+    r.n === 2 && is(r.forms[1], 'Teapot', /^g3h1s1j1q10[01]t143$/) && after === 'mc:air' && fallen(breaker) === '1x mc:sugar' && m === undefined, show(r) + ' after=' + after + ' fallen=' + fallen(breaker) + ' saved=' + j(m));
   yield* K.place('cp:teapot'); K.pockets(guest, [['minecraft:sugar', 1]]);
   r = yield* tap(guest, [3]);
   yield* waitMs(2400);
@@ -272,10 +273,11 @@ r.n === 4 && is(f[0], 'Water Filter', 'j0') && info(f[0]) === 'Filtered Water\nw
   const pushedTo = st(dim, { x: T.x + 1, y: T.y, z: T.z }), oldPlace = st(dim, T);
   yield* waitMs(6500);
   m = yield* K.machine();
-  verdict('a piston pushes a cooking microwave away: within a few seconds its three things drop out where it stood, and nothing stays saved for the empty place',
-    pushedTo.startsWith('cp:microwave') && !oldPlace.startsWith('cp:microwave') && !!inside && !!inside.job && inside.job.out === 'cp:hot_dog' && m === undefined
+  const pushedLater = st(dim, { x: T.x + 1, y: T.y, z: T.z });
+  verdict('a piston pushes a cooking microwave away: within a few seconds its three things drop out where it stood, nothing stays saved for the empty place, and the pushed machine stands still',
+    pushedTo.startsWith('cp:microwave') && pushedLater === 'cp:microwave{"cp:anim":0}' && !oldPlace.startsWith('cp:microwave') && !!inside && !!inside.job && inside.job.out === 'cp:hot_dog' && m === undefined
     && drops(dim, T, 4) === '1x cp:bread_loaf, 1x cp:ketchup, 1x mc:porkchop',
-    j({ pushedTo, oldPlace, savedBefore: inside, savedLater: m === undefined ? 'nothing' : m, drops: drops(dim, T, 4) }));
+    j({ pushedTo, pushedLater, oldPlace, savedBefore: inside, savedLater: m === undefined ? 'nothing' : m, drops: drops(dim, T, 4) }));
   K.clearArea(); clearDrops(dim); yield 3;
   yield* fresh('cp:microwave'); K.pockets(cook, [['cp:bread_loaf', 1], ['minecraft:porkchop', 1], ['cp:ketchup', 1]]);
   r = yield* tap(cook, [3]);                                          // cooking
@@ -301,7 +303,7 @@ r.n === 4 && is(f[0], 'Water Filter', 'j0') && info(f[0]) === 'Filtered Water\nw
   r = yield* tap(cook, [3, { i: 3, wait: 14 }], { during: function* () { yield 12; yield* K.setMachine('cp:teapot', { job: null }); } });
   f = r.forms;
   verdict('someone else emptied the teapot while my screen still showed a tea brewing: my press starts nothing and takes nothing',
-    r.n === 3 && is(f[1], 'Teapot', /^g3h9s3j1q30[0-9ab]t143$/) && is(f[2], 'Teapot', 'g3h9s3j0') && info(f[2]) === 'Tea\nsugar' && f[2].b[3] === 'BREW' && r.inv === '1x mc:sugar', show(r));
+    r.n === 3 && is(f[1], 'Teapot', /^g3h9s3j1q30[01]t143$/) && is(f[2], 'Teapot', 'g3h9s3j0') && info(f[2]) === 'Tea\nsugar' && f[2].b[3] === 'BREW' && r.inv === '1x mc:sugar', show(r));
 
   // STOP and the switch on a screen from before someone else pressed START
   const theirs = () => ({ out: 'cp:hot_dog', n: 1, name: 'Hot Dog', took: hotDog, t0: Date.now(), ms: 15000, by: 'someone', tier: 1 });

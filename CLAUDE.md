@@ -93,28 +93,77 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 - **Check packs on the real engine before shipping:** Mojang's Bedrock Dedicated Server runs offline
   in the sandbox and its content log shows what the game really rejects. How-to + helper scripts:
   `cooking-plus/tools/bds/README.md`. (No screen: it cannot show looks or press menu buttons.)
-  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder> [scenario.js] [starts]` play-tests the built
+  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder> [scenario.js]` play-tests the built
   add-on with a simulated player in about two minutes (default scenario: taps, sneaking, menus opening,
   eating at machines; `play/held_items.js`: a machine tap never uses the held item;
   `play/painted_menus.js`: every button of the painted screens; `play/live_machines.js`: the tank, the
-  fire, the power meter, the clock, STOP, the switch, breaking / blowing up / pushing a busy machine;
-  `play/reload.js` with `starts` = 2: what the machines hold survives closing the world).
+  fire, the power meter, the clock, STOP, the switch, what each title says (state, step, what moved),
+  breaking / blowing up / pushing a busy machine; `play/reload.js`: what the machines hold survives
+  closing the world; `play/protected.js`: a tap that another add-on refused opens nothing;
+  `play/hand_out.js`: what goes into a machine and what comes out, full pockets; `play/block_motion.js`:
+  the machine blocks' movement, picture by picture, every tick; `play/left_moving.js`: a movement cut
+  off by unloading or by closing the world is put right; `play/update.js` with
+  `OLD_ADDON=<an older cooking-plus.mcaddon>` in front of the command: a world made with the older
+  file keeps every block, state and chest item when the new files take its place;
+  `play/edge_cases.js`: the corners a review found unguarded).
+  Run all eleven before a file goes out (each into its own new folder; the last line must be
+  `--- clean`); up to three servers at once work fine.
+  Each scenario says in its first lines what a full run of it is (`// starts: 2`, `// needs: OLD_ADDON`,
+  `// verdicts: 3 4` = how many verdicts each start must give) and `run_play.sh` holds the run to that:
+  a run with a start missing, a start that gave fewer verdicts, or a server that did not stop the
+  normal way is NOT clean. A new or changed case = change the `// verdicts:` line with it.
+  Never edit `run_play.sh` in place while a run is going (bash reads a script while it runs): write a
+  new file and `mv` it over the old one.
 - **Painted machine screens (v0.20.3).** `cooking-plus/build/cp_ui.py` (run by the build) writes the
   resource pack's `ui/server_form.json`, the pieces in `textures/ui/cpui/` (all cut from Cam's five
   pictures `build/cp_gui_*.png`) and the script table `scripts/cp_ui.js`. The screen is an ordinary
   `ActionFormData`; the resource pack paints it ONLY when the title starts with the marker
   `§c§p§u§i§<n>§r` (n: 1 Fridge, 2 Teapot, 3 Coffee Machine, 4 Microwave, 5 Water Filter) - every
-  other form, from any pack, stays Minecraft's own. Rules that must hold together:
+  other form, from any pack, keeps Minecraft's own look. Rules that must hold together:
   - Tap spots on the picture are tied to the form's buttons BY NUMBER (`UI_BTN` / `UI_SCREENS[..].x0`
     in `cp_ui.js`): `openPainted` in `cp_main.js` must send its buttons in exactly that order.
-  - After the marker come FLAGS (`§<letter>§<hex digit>`, table `UI_FLAG`): what the machine holds
-    (water, heat, flames, power bars, switch) and how far a run is. The picture shows a piece for every
-    value that differs from what Cam painted (he painted: tank full, heat bar empty, 3 flames, 5 power
-    bars, switch on, clock 00:15). Things that move while the menu stays open (bars, the clock) are
-    alpha-animation chains that start when the screen opens; every press closes the form and the script
-    opens a new one.
+  - After the marker come FLAGS (`§<letter>§<hex digit>...`, table `UI_FLAG`; a title without the `§`
+    reads like `g3h9s3j1q300t143`, a Teapot right after BREW): `g` cups of water, `h` heat, `s` flames, `m` power bars, `n` switch,
+    `j` 0 idle / 1 running / 2 done, `q` how far a run is (Teapot: the fire it brews on, then the step
+    of 32 as TWO digits; Water Filter: the step of 32, two digits; Microwave: whole seconds done, one
+    digit) and `t<kind><old><new>` = a gauge that changed with the press before this form (kind 1
+    water, 2 heat, 3 flames, 4 power bars, 5 switch; only the pairs in `MOVES`). The picture shows a
+    piece for every value that differs from what Cam painted (he painted: tank full, heat bar empty,
+    3 flames, 5 power bars, switch on, clock 00:15). Every press closes the form and the script opens
+    a new one; `openPainted(..., was)` gets what the closing form SHOWED, so the new title can say
+    what moved.
+  - What moves, and how (every pixel is his; nothing is drawn):
+    - A bar that fills (Teapot, Water Filter) is ONE picture of the whole filling with a `clip`
+      animation: `"anim_type": "clip"`, attached as `"clip_ratio": "@server_form.<name>"` on an image
+      with `"clip_direction": "left"`, `"clip_pixelperfect": false`, `"keep_ratio": false`.
+      `clip_ratio` is the part cut AWAY, `clip_direction` the side that STAYS, ratio 1 = not drawn.
+      One piece per start step: from `1 - k/32` to `0` in the time that is left (ms rounded UP, so
+      the bar is never ahead of the machine).
+    - The dish in the result slot is one bound icon (form button 4) with a "veil" over it (his own
+      empty slot at alpha 0.6) that lifts when the run ends (alpha chain: a step of no length, a
+      wait, a fade).
+    - After a press: the water level and the heat bar glide (a band of the OLD look lies over the new
+      state and is cut away by a clip animation in 0.4 s), flames and power bars fade (0.3 s), the
+      Microwave's switch slides (his knob in 5 in-between places, shown one after another).
+    - The Microwave's clock counts every second: digits put together from the lit and dark bars of
+      his own display, one alpha chain each.
+  - `"disable_anim_fast_forward": true` ONLY on the short press moves (they would be half over before
+    the first frame is drawn). Never on what tells the time (bars, clock, veil, "Filtering..."): there
+    the catch-up at the first frame is what keeps them right.
+  - Every binding that reads a form button has `"binding_condition": "always"` (measured by others:
+    with the default, fixed cells could stay empty the first time a form opens).
+  - `"third_party_server_screen": {"$transition_time_push": 0, "$transition_time_pop": 0}` stops the
+    form from sliding out and in at every press. This is the ONE thing that reaches other packs'
+    forms too: while the pack is on, every pop-up form appears in place.
   - The readable name at the end has `§r` inside its words (`§rT§reapot`), so the v0.20.2 resource
     pack (which repainted ANY form whose title contained `Teapot`, `Fridge`, ...) cannot match it.
+  - **Every rule that looks into the title asks `('@' + #title_text)`, never the bare `#title_text`**
+    (see "JSON UI expressions" under the platform rules for why). The two shapes in the file:
+    a piece = `(not ((('@' + #title_text) - 'FLAG') = ('@' + #title_text)))`; Minecraft's own form
+    = `((('@' + #title_text) - 'M1' - 'M2' - 'M3' - 'M4' - 'M5') = ('@' + #title_text))` (the five
+    screen markers taken out one after the other, ONE `=`), our screens = `(not <that>)`. With the
+    bare title (up to v0.20.2 and in the first v0.20.3 builds) another add-on's form titled "Info",
+    "1v1 Arena", "100 Coins" or "Yes" lost Minecraft's form and got all five machine pictures.
   - A machine's state belongs to the BLOCK: world dynamic property `cpm:<dimension>|x,y,z`. What the
     machine holds drops out (and the state is cleared) when a player breaks the block, it explodes, a
     player places a block there - and, by a sweep every 5 seconds, when the machine is simply no longer
@@ -123,14 +172,81 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   - Sneak + tap with an empty hand opens the same menu as a plain list (needs nothing from the
     resource pack) - the way in if the picture ever fails on a device.
   - `python3 cooking-plus/tools/ui/check_ui.py <folder with Mojang's ui files> [--fetch] [--states <dir>]
-    [--png <dir>]` checks the file without a game: words and references against Mojang's files, tap
-    spots, layout at nine screen sizes, the right pieces for every title the script can send (1342),
-    the bars and the clock over time. `--states` draws the machine pictures per state to look at.
-  - NOT confirmed: how a real game client draws all this (no client here). Ask Cam for a screenshot.
-- **Sounds:** Cam's originals stay untouched in `cooking-plus/assets/uploads/sounds/`;
-  `python3 cooking-plus/tools/sounds/make_sounds.py` (needs ffmpeg + numpy) turns them into the mono
-  `.ogg` files in `cooking-plus/build/sounds/` that the build packs (kept in git, so the build itself
-  needs neither). Ids: `cp.microwave_run`, `cp.microwave_button`, `cp.coffee_pour`, `cp.knife_cut`.
+    [--frames <dir>] [--png <dir>]` checks the file without a game (about half a minute): words and
+    references against Mojang's files, tap spots, layout at nine screen sizes, the right pieces for
+    every title the script can send (31 886), bars / clock / veil against the machine's own timing,
+    every press move from the old picture to the new one, the "always" bindings and the transition
+    setting. `--states` draws the machine pictures per state, `--frames` strips of frames over time
+    (look at them after any change to the moving parts). Its tables of what must show are written
+    by hand on purpose - do not derive them from `cp_ui.py`. It reads every rule the way the GAME
+    does (its own model of the expression engine: brackets, re-reading of results) and tries the
+    title rules on about 60 titles other add-ons might use. It also holds the file against hand
+    tables of what it may be MADE of: only known words, only the pack's own top-level names, every
+    list of bindings word for word, his picture plain and under everything, nothing on it but tap
+    spots / item pictures / pieces that hang on one flag, no two pieces that show together on one
+    layer over each other, pixel counts and colours of bars / fillings / veils, the side a level
+    glides to. A change to `cp_ui.py` that adds a new kind of thing needs its table entry typed in.
+    `--json <file>` checks another copy of `server_form.json` (used to test the checker itself: a
+    review's 50 broken files that the older checker let through are all caught now).
+  - What is known about the game's menu engine comes from Mojang's own UI files, from published
+    packs, and from the measured rules of the mcbe-dev wiki (github.com/mcbe-dev/wiki: animation
+    types, clip, bindings in forms, screen transitions). Mojang's own files never use `anim_type`
+    `clip`; published add-ons do, attached the same way as here.
+  - NOT confirmed: how a real game client draws all this (no client here). Ask Cam for a screenshot
+    or a short recording. If the clip animations did not run on a device, the bars and glides would
+    simply not show (the menus still work); the plain list is the way around any drawing problem.
+- **Machine blocks that move (v0.20.3).** Fridge, Microwave, Teapot, Toaster, Oven and Blender have the
+  block state `cp:anim` with 16 values: 0 = at rest, 1..15 = one round. One model per value
+  (`build/cp_<machine>_<0..15>.geo.json`, 96 files); the script shows one picture EVERY TICK, a round is
+  15 ticks (up to v0.20.2: 5 pictures, one every 3 ticks). Rules:
+  - The six generators `build/build_<machine>.py` are the source of the models and of the block files
+    (helpers in `build/cpmodel.py`: `NF` = 16, `num` = one decimal, `anim_states`,
+    `anim_permutations`, `sheet`). Change a movement there, run the generator, then the build. Picture
+    0 (the rest pose) and the textures are what they were in v0.20.2 - except the Microwave's light,
+    which moved from the outside of its back wall to the inside.
+  - In `cp_main.js`: `animate(block, rounds, swing)` (a tap: `MACHINE_META[..].anim` rounds; `swing` =
+    the Fridge door: 1..15 to open, held on 15, back down to 0 just in time). A second `animate` on a
+    moving block only makes it longer. A plain movement (everything but the door) only ever stops at
+    the END of a round - picture 15 is next to the rest pose, so nothing jumps back.
+  - **A machine that is cooking moves by the clock, not by a count of ticks.** The run is timed with
+    `Date.now()`; ticks stand still while the app is in the background or the game is paused, and
+    run slow on a busy device - a counted movement then stops too early or too late. So the chain in
+    `animate` asks every tick whether the machine at its place is still cooking (its saved job:
+    `t0`, `ms`, not `fin`): while it is, the block keeps moving whatever was planned; when it is
+    not, the round is finished and the block rests. More coal under a tea (`hurry()`) and a clock
+    that was set back need nothing extra. `stopAnimation` (STOP) = at rest with the next tick.
+  - A piston pushes a moving machine: it arrives next door on the picture it was on. `pushedAway()`
+    (called when the chain - or the tidy-up below - finds no machine at its place) looks at the six
+    neighbours 4 and 12 ticks later and puts ANY moving machine there that stands on a picture
+    without a chain back to rest (any kind: a command may have swapped the block before the push).
+  - A movement that cannot go on (the part of the world unloads, the world closes) would leave the
+    block on the picture it was on. So the places of all unfinished movements are written into the
+    world (`cp:moving`, at most 200), and `tidyMoving()` (every second) puts each right as soon as it
+    is loaded and nothing moves it: a machine that is still cooking moves on for the time that is
+    left, any other goes to picture 0 (`putRight()`).
+  - A second net for what that list cannot know - the game was killed before the list reached the
+    disk, a machine that v0.20.2 left on a picture in an existing world, more than 200 at once:
+    `lookAround()` looks once a second at the moving machines within 16 blocks (8 up and down) of
+    every player (`dimension.getBlocks(new BlockVolume(a, b), { includeTypes }, true)`, measured:
+    under 0.1 ms a look) and gives each one without a chain to `putRight()`. So no machine near a
+    player stands on an in-between picture for more than a second unless a chain is moving it - and
+    a block set to a picture by command near a player goes back to rest too.
+  - `cooking-plus/tools/fake/run.sh cooking-plus.mcaddon <new folder>` plays the shipped script
+    against a small stand-in for the game's script interface (about ten seconds: a second tap at
+    every tick, coal at every tick, STOP, unloading, pistons, random play, the look around players).
+    It is not the game - it finds slips in the script's own logic fast; the real server stays the judge.
+  - `python3 cooking-plus/tools/blocks/check_blocks.py cooking-plus.mcaddon [--old <older file>]`
+    checks every block model of the built add-on (there once, inside the size limits, face pictures
+    inside the texture, 16 pictures per moving machine, no part moving more than 2.5 px between two
+    pictures); `tools/blocks/selftest_check_blocks.py <addon> <new folder>` makes 12 broken copies and
+    looks that each is noticed. Looks are NOT checked: after changing a movement draw it
+    (`cpmodel.sheet`) and look.
+- **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
+  the plain files on, so they are NOT in git (`.gitignore`; names and sources in
+  `cooking-plus/assets/uploads/sounds/SOURCES.md`). `python3 cooking-plus/tools/sounds/make_sounds.py`
+  (needs ffmpeg + numpy and the four files) turns them into the mono `.ogg` files in
+  `cooking-plus/build/sounds/` that the build packs (kept in git, so the build itself needs none of
+  that). Ids: `cp.microwave_run`, `cp.microwave_button`, `cp.coffee_pour`, `cp.knife_cut`.
 - An item whose picture exists only as a screenshot: `cooking-plus/tools/sprites/filtered_water_from_screenshot.py`
   reads the pixel grid back out of the screenshot (no redrawing); the screenshot is kept in `assets/uploads/`.
 - `cooking-plus/build/bb_to_geo.py` copies Blockbench coordinates straight into the geo file, so
@@ -159,6 +275,50 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   (that's entity-only). Fake motion with several geometry frames swapped via an integer
   block state (`ae:anim [0..4]`) stepped by a `system.runTimeout` chain (re-fetch the block
   by coords each step, guard `typeId`). See `animateShop` + `build_blocks_v140.py`.
+  A block state may have at most 16 values, and one picture per tick (20 a second) looks smooth:
+  Cooking Plus does that (`cp:anim [0..15]`, see "Machine blocks that move").
+- **A script chain that moves a block dies when its chunk unloads or the world closes, and the block
+  is saved on the picture it was on.** Write the place down (world dynamic property) when a movement
+  starts, take it off when it ends, and sweep that list for places that are loaded and not moving.
+- **`Date.now()` and game ticks drift apart** (the app in the background, a paused game, a slow
+  device, a device clock that is set). Something timed with the clock (a cook, a cooldown) and
+  something counted in ticks (`system.runTimeout`, a block's movement) that must END TOGETHER need
+  one of them to ask the other - never two separate counts.
+- **A block pushed by a piston** is `minecraft:moving_block` at its new place for 2 ticks and then
+  the block again, with all its states (seen on 1.26.71: a Fridge left on picture 15 arrived on 15).
+- **Finding blocks of some kinds near a place** (1.26.71):
+  `dimension.getBlocks(new BlockVolume(a, b), { includeTypes: [ids] }, true).getBlockLocationIterator()`.
+  A box of 33 x 17 x 33 blocks costs 0.03 - 0.1 ms whether it is air or full of blocks; a box that
+  reaches outside the world's height gives no error (it finds nothing there). `dimension.heightRange`
+  is `{ min: -64, max: 320 }` in the overworld, `{ min: 0, max: 128 }` in the nether.
+- **What a script writes into the world (dynamic properties) reaches the disk later than the blocks
+  do.** After the game is killed (not closed) a world can hold blocks that are newer than the
+  script's notes about them. A note alone is not enough to put things right after a crash - also
+  look at the blocks themselves.
+- **Block model limits (measured by others on Windows 1.26.70, see the mcbe-dev wiki):** a model may
+  be at most 30 px long on any axis and reach at most 14 px outside the 16 px block (turned parts
+  included). Over the limit the block is not drawn and every custom block in the same sub-chunk is
+  hidden. Coordinates are rounded to one decimal place; `minecraft:transformation` turns only in
+  steps of 90 degrees.
+- **Changing how many values a block state has does not hurt a saved world** (seen on 1.26.71:
+  `cp:anim` went from 5 values to 16; every placed block kept its value, also blocks left on an
+  in-between picture). `BlockPermutation.resolve(id, { state: <value not in the list> })` does NOT
+  throw - it gives some other permutation - so a test must read the state back.
+- **JSON UI expressions (`source_property_name`), from the mcbe-dev wiki's measurements and its notes
+  on the game's own code (1.26.70):**
+  - The text that `-`, `+` or `*` gives is READ AGAIN by its looks: digits at the start make it a
+    number (`1v1 Arena`, `100 Coins`), `inf...` / `nan...` in any case a number too (`Info`,
+    `Nancy's Inventory`), `yes / no / true / false` a yes-or-no, a first character out of
+    `* + - / < = >` an operator, `#...` a property name. Text from a binding is not re-read. So
+    `((#title_text - 'x') = #title_text)` - "is x NOT in the title" - gives the wrong answer for
+    such titles even when nothing was cut out. Put a character in front on both sides:
+    `((('@' + #title_text) - 'x') = ('@' + #title_text))`.
+  - A `)` closes a group only straight after a value, an operator or a closing quote (or after a `)`
+    that closed nothing). In `x))` the second bracket closes NOTHING, and at the end of the rule
+    only the innermost group still open counts - the rest is dropped without any error. So
+    `(((a) = (b)) and ((c) = (d)))` is NOT "both": never join several bracketed comparisons with
+    `and` / `or` in one rule. Chain instead: `(title - 'a' - 'b')` works from the left (measured).
+  - A text and a number are equal only when both are "nothing" (empty text / 0).
 - **Do NOT add a custom block COMPONENT (Custom Components V2) at block `format_version`
   1.21.80** — the flattened form is experiment-gated / mid-transition there, and a bad/
   unregistered component reference makes the block **fail to load (vanish)**. For block
@@ -214,6 +374,11 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   `beforeEvents.itemUse` (1) for a few ticks after the script took a tap from that player and (2) while
   the player is aiming at the block (`getBlockFromViewDirection`) and not sneaking. Cooking Plus up to
   v0.20 guarded food only. A simulated player cannot show the full sequence (see `tools/bds/README.md`).
+- **Two add-ons listening to the same before-event** (seen on 1.26.71 with
+  `beforeEvents.playerInteractWithBlock`): the pack that stands FIRST in the world's Behavior Packs list
+  gets the event first, and once it sets `cancel`, the packs after it do not get the event at all. So a
+  protection add-on (Admin Essentials land claims) must stand ABOVE Cooking Plus in that list, or a
+  stranger's tap opens a machine on claimed land before the protection is asked.
 - **Ray casts from script (1.26.71):** `getEntitiesFromViewDirection({ maxDistance })` cuts `maxDistance`
   down to a whole number (1.99 acts as 1, below 1 nothing is found) - round up with `Math.ceil`; the ray
   stops at the first solid block anyway. `getBlockFromViewDirection()`'s `faceLocation` holds only the
@@ -228,7 +393,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 - **Sounds: Bedrock does not play `.mp3`** - only `.ogg` (Vorbis), `.wav` and `.fsb`. A sound that should
   come FROM a place must be mono (a stereo file plays at full volume everywhere). They are listed in the
   resource pack's `sounds/sound_definitions.json` (`"format_version": "1.14.0"`, per id a `category` and
-  `sounds: [{ "name": "sounds/<folder>/<file without ending>", "volume": 1.0 }]`); play with
+  `sounds: [{ "name": "sounds/<folder>/<file without ending>", "volume": 1.0 }]`; a `max_distance` there
+  must be written as a decimal number, `16.0`); play with
   `dimension.playSound(id, location, { volume })` or `player.playSound(id)`; a long one is cut off with
   `player.runCommand("stopsound @s <id>")` (works on 1.26.71).
 - **`new ItemStack(id, n)` is cut down to the item's stack size without an error** (2 milk buckets come

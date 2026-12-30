@@ -95,7 +95,10 @@
             } else if (ev.id === "cptest:state") {                // the tester asks for the script's own notes (answered with a script event)
                 const machines = {};
                 for (const id of world.getDynamicPropertyIds()) if (id.startsWith("cpm:")) { try { machines[id] = JSON.parse(world.getDynamicProperty(id)); } catch (e) { machines[id] = "ERR " + e; } }
-                system.sendScriptEvent("cptest:state_is", JSON.stringify({ ask: ev.message, uiSel: [...uiSel.entries()], machineTap: machineTap.size, lastPress: lastPress.size, machines, animating: [...animating] }));
+                system.sendScriptEvent("cptest:state_is", JSON.stringify({ ask: ev.message, uiSel: [...uiSel.entries()], machineTap: machineTap.size, lastPress: lastPress.size, machines, animating: [...animating], moving: [...movingSet()], movingSaved: world.getDynamicProperty(MOVING_KEY) }));
+            } else if (ev.id === "cptest:animate") {              // the tester sets a machine block moving, as a tap would: { w: {dim,x,y,z}, cycles, swing }
+                const d = JSON.parse(ev.message), b = blockAt(d.w);
+                if (b) animate(b, d.cycles, d.swing); else say("ANIMATE: nothing loaded at " + JSON.stringify(d.w));
             } else if (ev.id === "cptest:machine") {              // the tester sets what a machine holds: { mid, w: {dim,x,y,z}, set: {...} } or { wipe: true }
                 const d = JSON.parse(ev.message);
                 if (d.wipe) { for (const id of world.getDynamicPropertyIds()) if (id.startsWith("cpm:")) world.setDynamicProperty(id, undefined); }

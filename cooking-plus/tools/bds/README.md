@@ -111,22 +111,108 @@ sneaking; a machine without a picture; the exact shape of every title; the one-t
 after the machine was removed; a player who leaves). One part runs with `real: true`: the hook then
 also hands every form to the real engine, to see that it accepts them.
 
-`play/live_machines.js` (since v0.20.3, 28 cases) checks the live parts with three players: a whole
+`play/live_machines.js` (since v0.20.3, 40 cases) checks the live parts with three players: a whole
 brew (water, heat, the time per fire, the "ding"), the tank and the fire being filled, the Coffee
 Machine's power, the Microwave's 15 seconds with STOP and the switch, the Water Filter and drinking its
-bucket, breaking / blowing up / replacing a busy machine (what drops), the guard against breaking the
-machine with the click that pressed a menu button, two players at one machine.
+bucket, what every title says (state, the step a run is in, which gauge moved with the last press),
+the make button without the ingredients, breaking / blowing up / replacing a busy machine (what drops),
+a piston that pushes a cooking machine away, the guard against breaking the machine with the click that
+pressed a menu button, two players at one machine, the device clock set back while the world is open.
 
-`play/reload.js` (since v0.20.3; pass `2` as the fourth argument: the server is started twice on the
-same world) uses five machines, stops the server and checks after the second start that everything they
+`play/hand_out.js` (since v0.20.3, 10 cases) checks what goes in and what comes out: a recipe that
+gives two, recipes that take two of one thing, the Fridge's own Egg where a recipe says Egg (STOP gives
+the same kind back), a recipe picked from the full list, and full pockets (what a machine hands out
+then drops at the player's feet).
+
+`play/reload.js` (since v0.20.3; the server is started twice on the same world) uses five machines, stops the server and checks after the second start that everything they
 held is still there (water, heat, power, a waiting bucket, a dish that was cooking, a long cook).
+
+`play/protected.js` (since v0.20.3, 4 cases): here the tester pack plays a protection add-on that
+refuses every tap of the player "Stranger". Seen on 1.26.71: the pack that stands FIRST in the world's
+Behavior Packs list gets `beforeEvents.playerInteractWithBlock` first, and once it sets `cancel` the
+packs after it do not get the event at all. `run_play.sh` puts the tester first; with
+`PACK_ORDER=mod-first` in front of the command the add-on comes first, and the test then shows the
+machine opening for the Stranger (it is supposed to fail that way round).
+
+`play/block_motion.js` (since v0.20.3, 23 cases) reads the block state `cp:anim` of a machine EVERY
+tick: all six moving machines have the pictures 0..15; a tap plays whole rounds of 15 pictures, one per
+tick, and ends on picture 0; the Fridge door opens, stays open and shuts (also when tapped again while
+it closes: no jump); a machine left on an in-between picture goes back to rest within two seconds of a
+player coming near (and is left alone while nobody is near); a Microwave that cooks but stands still
+turns again; a cooking Microwave turns for the whole 15 seconds, a look at its menu does not cut that
+short, and STOP ends it within three ticks; coal under a brewing Teapot: the steam goes on until the
+(now faster) tea is done; the movement follows the CLOCK (the game stood still while the dish got
+done: rest at once; the clock set back: it moves until the dish is really done) and always ends at the
+end of a round; a piston pushes a Fridge with its door open and a cooking Microwave: both are at rest
+at their new place within a second.
+
+`play/left_moving.js` (since v0.20.3; two starts) cuts movements off: a machine far away is set
+moving and its part of the world is unloaded; then six machines are left moving when the server stops.
+Without anybody tapping, each must come to rest when it is loaded again - or go on moving if it is still
+cooking - and the world's list of unfinished movements (`cp:moving`) must be empty in the end. In the
+second start the only player stands 40 blocks away, so it is that list that puts them right and not
+the mod's look around the players.
+
+`play/update.js` (since v0.20.3; two starts, and `OLD_ADDON=<an older cooking-plus.mcaddon>` in front
+of the command) is the update a player does: the first start runs with the OLDER file, places every
+block, leaves machines on in-between pictures and fills a chest; before the second start the new
+pack's files take the old ones' place (the world's own pack list still names the old version). Every
+block, state and chest item must still be there; the machines the old version left on a picture stay
+on it while nobody is in the world and go back to rest by themselves when a player joins; then they
+must move the new way.
+
+`play/edge_cases.js` (since v0.20.3, 12 cases) holds the corners a review found unguarded by changing
+the script in small wrong ways: steps with letter digits and the last step, flames going down when a
+brew uses up a fire level, live parts in the plain list, the make button with only some of the things,
+a live part pressed on a screen that is out of date, coal under a half-done tea.
+
+Before a file goes out, run all eleven (`taps_and_eating`, `held_items`, `painted_menus`,
+`live_machines`, `hand_out`, `reload`, `protected`, `block_motion`, `left_moving`, `update`,
+`edge_cases`), each into its own new folder.
 
 For all of them, `hook.js` (appended to a COPY of the pack script) answers `form.show()` from a queue and
 reports forms, chat lines, sounds, action-bar texts and commands as script events; an answer can be a
 button number, `'busy'`, `'reject'` or `{ i: <number>, wait: <ticks> }`. `lib.js` has `menuKit()` with
-`tap()`, `machine()`, `setMachine()`, `wipe()` and friends.
+`tap()`, `machine()`, `setMachine()`, `wipe()`, `clock()` and friends. `clock(ms)` moves the clock the
+PACK sees (the hook replaces its `Date.now`; the tester's own clock stays real) - that is how "the
+device clock was set back" is tested. A run can also be planted with `setMachine(.., { job: {...} })`
+with a start time in the past, to open a screen at an exact point of a run.
+Read what a machine has saved BEFORE something moves or removes it: the pack's sweep for machines
+that are gone can come at any moment after that.
+
+Every scenario says in its first lines what a full run of it is, and `run_play.sh` holds the run to it:
+
+```js
+// starts: 2            the server is started twice on the same world (1 if the line is missing)
+// needs: OLD_ADDON     must be run with OLD_ADDON=<an older cooking-plus.mcaddon> in front
+// verdicts: 3 4        the first start must end with "RESULT pass=3 fail=0", the second with "pass=4 fail=0"
+```
+
+`run_play.sh` ends with `--- clean` (exit code 0) only if every start gave exactly those verdicts, the
+tester said DONE and the server then stopped the normal way, nothing broke inside the tester or the
+hook, and the game logged no warning or error about the pack. Anything else ends with `--- NOT CLEAN`
+and exit code 1 (a wrong way of calling it - a missing `OLD_ADDON`, a folder that exists - ends at
+once with exit code 2). So "clean" cannot come from a run of which half never happened. When a case
+is added or taken out, change the `// verdicts:` line with it.
+Do not edit `run_play.sh` in place while a run is going - bash reads a script while it runs. Write
+the new file next to it and `mv` it over the old one.
+
+## The quick check without a game
+
+`cooking-plus/tools/fake/run.sh cooking-plus.mcaddon <new work folder>` plays the SHIPPED script
+against a small stand-in for the game's script interface (`server.mjs`: blocks, ticks, world
+properties, players, pistons, parts of the world that unload). About ten seconds. It taps a moving
+machine again at every tick of its movement, puts coal under a tea at every tick of the brew, presses
+STOP at every tick, unloads, pushes with pistons, plays at random and leaves everything alone for 40
+seconds - then every machine must be at rest, and a movement must have ended at the end of a round.
+It is not the game: it finds slips in the script's own logic fast (it found two in v0.20.3 that the
+server tests of that moment did not: a second tap ended the movement in the middle of a round, and a
+machine swapped by command and then pushed by a piston stayed on a picture). What the game itself
+does only the real server shows.
+
 What the game DRAWS cannot be seen here - `cooking-plus/tools/ui/check_ui.py` checks the screen file
-against Mojang's own UI files instead and can draw every machine state (see its first lines).
+against Mojang's own UI files instead and can draw every machine state and the motion frame by frame
+(see its first lines).
 
 Run at most 3 servers at once on 4 cores. When several start together a chunk at the edge of the test
 floor can still be missing; `lib.js` then starts the scenario again a tick later.

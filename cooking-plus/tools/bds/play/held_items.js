@@ -1,5 +1,6 @@
 // Play test: a tap that a machine took must not ALSO use the thing in the hand (throw the egg, drink the milk,
 // eat the bread). Run by:  run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/held_items.js
+// verdicts: 42
 //
 // A simulated player cannot do what a real player's tap does in one go (tap the block, then "use item"):
 // startBuild() only taps, useItemInSlot() only uses. So the two halves are tested apart:

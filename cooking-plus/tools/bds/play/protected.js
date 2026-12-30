@@ -1,6 +1,7 @@
 // Play test: a second add-on that refuses a tap (land protection, like Admin Essentials on claimed land) keeps a
 // machine shut. Run on a real Bedrock Dedicated Server by:
 //   run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/protected.js
+// verdicts: 4
 // Here the tester pack plays the protection add-on: its own listener cancels every tap by the player "Stranger".
 // A machine holds things since v0.20.3 (a finished dish, ingredients), so a tap that another add-on refused
 // must not open it.

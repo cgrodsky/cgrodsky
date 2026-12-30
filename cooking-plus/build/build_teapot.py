@@ -30,14 +30,15 @@ def cube(origin,size,mat,fm=None,name="",rot=None,piv=None):
     if piv: c["pivot"]=piv
     return c
 
-# steam puffs rising from the spout tip (~x -9, y 6), per frame
-STEAM={
- 0: [],
- 1: [([-9.7,7.0,-0.8],[1.6,1.6,1.6],"steamB")],
- 2: [([-9.6,7.0,-0.8],[1.6,1.6,1.6],"steamA"),([-9.2,9.4,-0.8],[1.8,1.8,1.8],"steamB")],
- 3: [([-9.2,9.2,-0.8],[1.8,1.8,1.8],"steamA"),([-8.6,11.6,-0.8],[2.0,2.0,2.0],"steamB")],
- 4: [([-8.6,11.4,-0.8],[2.0,2.0,2.0],"steamA"),([-8.0,13.8,-0.8],[1.6,1.6,1.6],"steamA")],
-}
+# Steam from the spout tip. Picture 0 (at rest) has none. In every round three puffs leave the spout one
+# after another (in pictures 1, 4 and 7); each one rises for 9 pictures along the same path as before
+# (from the tip up and a little back over the pot), grows, then thins out and gets small. The last one is
+# gone when the round ends, so round after round joins up without a jump.
+PUFF_SIZE=[1.2,1.6,1.8,2.0,2.0,2.0,1.8,1.6,1.2]
+def puff(age):
+    s=PUFF_SIZE[age]; cx=-8.9+1.7*age/8; cy=7.8+6.8*age/8          # centre of the puff
+    return ([M.num(cx-s/2),M.num(cy-s/2),M.num(-s/2)],[s,s,s],"steamB" if age<5 else "steamA")
+STEAM={f:[puff(f-start) for start in (1,4,7) if 0<=f-start<=8] for f in range(M.NF)}
 def parts(frame):
     P=[]
     # body (rounded via stacked boxes)
@@ -64,32 +65,25 @@ def parts(frame):
 
 def main():
     atlas=build_atlas()
-    frames=[parts(f) for f in range(5)]
-    for f in range(5):
+    frames=[parts(f) for f in range(M.NF)]
+    for f in range(M.NF):
         g=M.geo(f"cp_teapot_{f}", frames[f], ATW, ATH, vis_w=1.6, vis_h=1.8, vis_off=(0,0.8,0))
         json.dump(g, open(os.path.join(HERE,f"cp_teapot_{f}.geo.json"),"w"), indent=1)
     bb=M.bbmodel("cp_teapot", frames[0], ATW, ATH, os.path.join(HERE,"cp_teapot.png"))
     json.dump(bb, open(os.path.join(HERE,"cp_teapot.bbmodel"),"w"))
     block={"format_version":"1.21.80","minecraft:block":{
-        "description":{"identifier":"cp:teapot","states":{"cp:anim":[0,1,2,3,4]},"menu_category":{"category":"items"}},
+        "description":{"identifier":"cp:teapot","states":M.anim_states(),"menu_category":{"category":"items"}},
         "components":{
             "minecraft:geometry":"geometry.cp_teapot_0",
             "minecraft:material_instances":{"*":{"texture":"cp_teapot","render_method":"blend","face_dimming":True,"ambient_occlusion":True}},
             "minecraft:collision_box":{"origin":[-6,0,-6],"size":[12,13,12]},
             "minecraft:selection_box":{"origin":[-6,0,-6],"size":[12,14,12]},
             "minecraft:destructible_by_mining":{"seconds_to_destroy":0.8}},
-        "permutations":[{"condition":f"q.block_state('cp:anim')=={i}","components":{"minecraft:geometry":f"geometry.cp_teapot_{i}"}} for i in range(1,5)]}}
+        "permutations":M.anim_permutations("cp_teapot")}}
     json.dump(block, open(os.path.join(HERE,"cp_teapot.block.json"),"w"), indent=1)
     # iso preview strip
-    ims=[]
-    for f in range(5):
-        M.render(frames[f], atlas.convert("RGBA"), os.path.join(HERE,f"_tp{f}.png"), scale=12)
-        ims.append(Image.open(os.path.join(HERE,f"_tp{f}.png")).convert("RGBA"))
-    hh=max(i.height for i in ims); tot=sum(i.width for i in ims)+16*(len(ims)+1)
-    strip=Image.new("RGBA",(tot,hh+16),(238,240,244,255)); x=16
-    for i in ims: strip.paste(i,(x,8),i); x+=i.width+16
-    strip.convert("RGB").save(os.path.join(HERE,"preview_teapot_frames.png"))
-    mh=max(c["origin"][1]+c["size"][1] for c in frames[4]); print("teapot max height (incl steam):",mh,"(<=30 req)")
-    print("teapot: 5 geos, bbmodel, block json, preview |", len(frames[0]),"parts base")
+    M.sheet(frames, atlas.convert("RGBA"), os.path.join(HERE,"preview_teapot_frames.png"), scale=12)
+    mh=max(c["origin"][1]+c["size"][1] for fr in frames for c in fr); print("teapot max height (incl steam):",mh,"(<=30 req)")
+    print("teapot:",M.NF,"geos, bbmodel, block json, preview |", len(frames[0]),"parts base")
 
 main()

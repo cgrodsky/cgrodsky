@@ -8,7 +8,9 @@ MATS={"body":(0,0),"top":(1,0),"glass":(2,0),"frame":(3,0),
       "panel":(0,1),"disp":(1,1),"btn":(2,1),"plate":(3,1),
       "food":(0,2),"grid":(1,2),
       "glowA":(2,2),"glowB":(3,2),"glowC":(0,3)}   # interior light levels (pulse)
-GLOWSEQ=["glowA","glowB","glowC","glowB","glowA"]
+# the light inside, per picture: 0 = at rest (dim); 1..15 = one slow pulse per round, through the three
+# light levels of the texture
+GLOWSEQ=["glowA"]+["glowA"]*2+["glowB"]*3+["glowC"]*5+["glowB"]*3+["glowA"]*2
 
 def build_atlas():
     a=Image.new("RGBA",(ATW,ATH),(0,0,0,0)); d=ImageDraw.Draw(a)
@@ -47,11 +49,13 @@ def cube(origin,size,mat,fm=None,name="",rot=None,piv=None):
 
 PIV=[-1,1.25,-2.5]   # turntable center
 def parts(frame):
-    ang=[0, frame*72, 0]
+    ang=[0, (frame*24)%360, 0]       # one full turn of the plate per round, 24 degrees per picture
     gl=GLOWSEQ[frame]           # interior light level (pulses as it "cooks")
     P=[]
     # shell (cavity open at front-left)
-    P.append(cube([-7,0,-2],[14,11,7],"body",{"south":gl},"back"))   # back; front face = lit interior
+    # back wall: its NORTH face is the one that looks into the cooking space (the door is on the north side),
+    # so the light goes there. (Up to v0.20.2 the light was on the south face - the outside of the back.)
+    P.append(cube([-7,0,-2],[14,11,7],"body",{"north":gl},"back"))
     P.append(cube([-7,0,-5],[14,1,3],"body",{"up":"grid"},"floor"))
     P.append(cube([-7,10,-5],[14,1,3],"body",{"down":gl},"ceiling"))
     P.append(cube([-7,11,-5],[14,1,10],"top",name="lid"))
@@ -73,35 +77,29 @@ def parts(frame):
 
 def main():
     atlas=build_atlas()
-    frames=[parts(f) for f in range(5)]
-    for f in range(5):
+    frames=[parts(f) for f in range(M.NF)]
+    for f in range(M.NF):
         g=M.geo(f"cp_microwave_{f}", frames[f], ATW, ATH, vis_w=2.4, vis_h=2.0, vis_off=(0,0.8,0))
         json.dump(g, open(os.path.join(HERE,f"cp_microwave_{f}.geo.json"),"w"), indent=1)
     bb=M.bbmodel("cp_microwave", frames[0], ATW, ATH, os.path.join(HERE,"cp_microwave.png"))
     json.dump(bb, open(os.path.join(HERE,"cp_microwave.bbmodel"),"w"))
     block={"format_version":"1.21.80","minecraft:block":{
-        "description":{"identifier":"cp:microwave","states":{"cp:anim":[0,1,2,3,4]},"menu_category":{"category":"items"}},
+        "description":{"identifier":"cp:microwave","states":M.anim_states(),"menu_category":{"category":"items"}},
         "components":{
             "minecraft:geometry":"geometry.cp_microwave_0",
             "minecraft:material_instances":{"*":{"texture":"cp_microwave","render_method":"blend","face_dimming":True,"ambient_occlusion":True}},
             "minecraft:collision_box":{"origin":[-7,0,-5],"size":[14,12,10]},
             "minecraft:selection_box":{"origin":[-7,0,-5],"size":[14,12,10]},
             "minecraft:destructible_by_mining":{"seconds_to_destroy":0.7}},
-        "permutations":[{"condition":f"q.block_state('cp:anim')=={i}","components":{"minecraft:geometry":f"geometry.cp_microwave_{i}"}} for i in range(1,5)]}}
+        "permutations":M.anim_permutations("cp_microwave")}}
     json.dump(block, open(os.path.join(HERE,"cp_microwave.block.json"),"w"), indent=1)
-    def strip_of(skip, outname):
-        ims=[]
-        for f in range(5):
-            M.render(frames[f], atlas.convert("RGBA"), os.path.join(HERE,f"_mf{f}.png"), scale=11, skip_mats=skip)
-            ims.append(Image.open(os.path.join(HERE,f"_mf{f}.png")).convert("RGBA"))
-        hh=max(i.height for i in ims); tot=sum(i.width for i in ims)+16*(len(ims)+1)
-        strip=Image.new("RGBA",(tot,hh+32),(238,240,244,255)); x=16
-        for i in ims: strip.paste(i,(x,16),i); x+=i.width+16
-        strip.convert("RGB").save(os.path.join(HERE,outname))
+    def strip_of(skip, outname, **how):
+        M.sheet(frames, atlas.convert("RGBA"), os.path.join(HERE,outname), scale=11, skip_mats=skip, **how)
     strip_of(None, "preview_microwave_frames.png")
-    strip_of(["door","handle","doorlip"], "preview_microwave_interior.png")   # door hidden: verify turntable orbit
+    # the door is on the NORTH side: looked at from the north-west with the door left out, to see plate, food and light
+    strip_of(["door","handle","doorlip"], "preview_microwave_interior.png", view="nw", game=True)
     # max height check
     mh=max(c["origin"][1]+c["size"][1] for c in frames[0]); print("microwave max height:",mh,"(<=30 req)")
-    print("microwave: 5 geos, bbmodel, block json, preview |", len(frames[0]),"parts")
+    print("microwave:",M.NF,"geos, bbmodel, block json, preview |", len(frames[0]),"parts")
 
 main()

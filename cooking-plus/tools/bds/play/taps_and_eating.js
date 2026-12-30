@@ -1,4 +1,5 @@
 // Play test for the tap rules (since v0.20), run by run_play.sh on a real Bedrock Dedicated Server:
+// verdicts: 21
 //   not sneaking            = the machine takes the tap: its menu opens, nothing in the hand is placed, poured or eaten
 //   sneak + item in hand    = the machine is a normal block (build against it / eat)
 //   sneak + empty hand      = straight to the plain list menu

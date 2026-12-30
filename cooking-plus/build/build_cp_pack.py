@@ -201,17 +201,17 @@ json.dump(hold_anim, open(os.path.join(OUT_RP,"animations","cpf_hold.animation.j
 print("3D-in-hand foods:",f3d)
 
 # ---- RP models ----
-for i in range(5):
+for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
     shutil.copy(os.path.join(HERE,f"cp_blender_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_blender_{i}.geo.json"))
-for i in range(5):
+for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
     shutil.copy(os.path.join(HERE,f"cp_toaster_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_toaster_{i}.geo.json"))
-for i in range(5):
+for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
     shutil.copy(os.path.join(HERE,f"cp_microwave_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_microwave_{i}.geo.json"))
-for i in range(5):
+for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
     shutil.copy(os.path.join(HERE,f"cp_oven_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_oven_{i}.geo.json"))
-for i in range(5):
+for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
     shutil.copy(os.path.join(HERE,f"cp_teapot_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_teapot_{i}.geo.json"))
-for i in range(5):
+for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
     shutil.copy(os.path.join(HERE,f"cp_fridge_{i}.geo.json"), os.path.join(OUT_RP,"models","blocks",f"cp_fridge_{i}.geo.json"))
 shutil.copy(os.path.join(HERE,"cp_vending.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_vending.geo.json"))
 shutil.copy(os.path.join(HERE,"hot_plate.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_hot_plate.geo.json"))
@@ -257,14 +257,14 @@ import cp_ui
 _ui_doc, _ui_sizes = cp_ui.build_ui(HERE, OUT_RP, OUT_BP)
 print("painted screens:", len(cp_ui.SCREENS), {k: "%dx%d" % v for k, v in _ui_sizes.items()})
 
-# ---- sounds: Cam's own sound files ----
-# The .ogg files in build/sounds are made from his .mp3 files (assets/uploads/sounds) by
-# tools/sounds/make_sounds.py - the game cannot play .mp3. Names here = the names the script plays.
+# ---- sounds: the four sound files Cam sent (stock sounds he picked; see assets/uploads/sounds/SOURCES.md) ----
+# The .ogg files in build/sounds are made from those .mp3 files by tools/sounds/make_sounds.py - the game
+# cannot play .mp3. Names here = the names the script plays.
 SOUNDS={
- "cp.microwave_run":   (["microwave_run"], 0.7, 16.0),    # 15 s of hum, then his beeps (the Microwave cooks 15 s)
+ "cp.microwave_run":   (["microwave_run"], 0.7, 16.0),    # 15 s of hum, then the beeps of the same recording (the Microwave cooks 15 s)
  "cp.microwave_button":(["microwave_button"], 1.0, 16.0),
  "cp.coffee_pour":     (["coffee_pour"], 1.0, 16.0),
- "cp.knife_cut":       (["knife_cut_%d"%i for i in range(1,7)], 1.0, 16.0),   # one of his six chops, picked by the game
+ "cp.knife_cut":       (["knife_cut_%d"%i for i in range(1,7)], 1.0, 16.0),   # one of the six chops of the recording, picked by the game
 }
 # The distances are written with a decimal point on purpose: under this format_version the game silently drops a
 # whole number (Mojang bug MCPE-154378; Mojang's own file writes 16.0). 16 blocks is also the most a sound played

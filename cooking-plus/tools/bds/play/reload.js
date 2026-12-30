@@ -1,6 +1,8 @@
 // Play test: what the machines hold must survive closing the world. Run on a real Bedrock Dedicated Server by:
-//   run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/reload.js 2
-// (the last argument = start the server twice on the same world). The first start uses the machines and
+//   run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/reload.js
+// starts: 2
+// verdicts: 1 6
+// (the server is started twice on the same world.) The first start uses the machines and
 // leaves things in them, the second start looks whether everything is still there:
 //   Teapot         one tea brewed and taken            -> 3 cups of water, heat 8
 //   Coffee Machine one coffee made                     -> 4 power bars

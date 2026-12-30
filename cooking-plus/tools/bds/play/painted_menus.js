@@ -1,5 +1,6 @@
 // Play test for the painted machine screens (since v0.20.3), run on a real Bedrock Dedicated Server by:
 //   run_play.sh <bds_base> <new folder> cooking-plus/tools/bds/play/painted_menus.js
+// verdicts: 29
 //
 // A painted screen is an ordinary form whose buttons have fixed numbers (see build/cp_ui.py):
 //   0 "<"   1 info line   2 ">"   3 make   4 result slot   5.. ingredient slots   then the screen's live parts
@@ -68,11 +69,11 @@ function* run(dim) {
   r = yield* visit(cook, 'cp:teapot', [], [1, 'cancel']);
   f = r.forms;
   verdict('teapot: it still shows Chai Tea for this player (now with what is missing); closing the list goes back to the picture',
-    r.n === 3 && is(f[0], 'Teapot') && info(f[0]) === 'Chai Tea\n\u00a74Need:\u00a7r Sugar, Cocoa Beans' && f[1].title === LIST && is(f[2], 'Teapot') && r.inv === 'nothing', show(r));
+    r.n === 3 && is(f[0], 'Teapot', 'g4h9s3j0') && info(f[0]) === 'Chai Tea\n\u00a74Need:\u00a7r Sugar, Cocoa Beans' && f[1].title === LIST && is(f[2], 'Teapot', 'g4h9s3j0') && r.inv === 'nothing', show(r));
   r = yield* visit(guest, 'cp:teapot', [], [1, 13]);
   f = r.forms;
   verdict('teapot: another player starts at the first tea; "Back" in the list goes back to the picture too',
-    r.n === 3 && is(f[0], 'Teapot') && info(f[0]) === 'Tea\n\u00a74Need:\u00a7r Sugar' && f[1].title === LIST && f[1].b[11] === 'Hot Chocolate \u00a78(cocoa + sugar)' && is(f[2], 'Teapot') && info(f[2]) === info(f[0]), show(r));
+    r.n === 3 && is(f[0], 'Teapot', 'g4h9s3j0') && info(f[0]) === 'Tea\n\u00a74Need:\u00a7r Sugar' && f[1].title === LIST && f[1].b[11] === 'Hot Chocolate \u00a78(cocoa + sugar)' && is(f[2], 'Teapot', 'g4h9s3j0') && info(f[2]) === info(f[0]), show(r));
 
   // ---------------- the other three painted machines: what their screens hold ----------------
   r = yield* visit(cook, 'cp:microwave', [], [2, 0]);

@@ -350,46 +350,122 @@ new in v0.20.1. This is the update Cam gets after v0.20.
   4-tick rule). Blue and brown eggs (from chickens in cold / warm places) are not taken where a recipe
   asks for an egg; the Fridge hands out eggs for free.
 
-## v0.20.3 (Dec 30) - the circled parts of the menus are real now
+## v0.20.3 (Dec 30) - the circled parts of the menus are real, and they move smoothly
 
 Cam marked parts of his five menu pictures with red circles: "Make everything that shows that is circled
-actually show up, not just the highlighted stuff". Up to v0.20.2 the pictures were one flat image with
-tap spots; the tank, the flames, the power meter, the clock and the bars never changed. Now they do.
+actually show up, not just the highlighted stuff". Then: "Make each frame so its nice and smooth and
+animated literally frame by frame". Up to v0.20.2 the pictures were one flat image with tap spots; the
+tank, the flames, the power meter, the clock and the bars never changed. Now they do, and they move.
 Every piece that shows is cut from Cam's own pictures (nothing drawn new).
 
 - **Teapot.** The tank holds 4 cups: a tea uses one, tapping the tank or the bucket slot with a Water
   Bucket (or a Filtered Water Bucket) fills it, the empty bucket comes back. The fire holds 9 heat: a tea
   uses one, tapping the flames / the slot / LOW MED HI with Coal or Charcoal adds 3. LOW, MED, HI is the
-  speed: 9, 6 or 3 seconds per tea. The picture shows the water level, 0-3 flames, the heat bar, and the
-  bar under the arrow fills while it brews. No water / no heat: BREW says so.
+  speed: 9, 6 or 3 seconds per tea (coal put on while a tea brews makes the rest of it faster). The
+  picture shows the water level, 0-3 flames, the heat bar, and the bar under the arrow fills while it
+  brews. No water / no heat: BREW says so.
 - **Coffee Machine.** POWER shows 0-10 bars (a new machine has the 5 that Cam painted). Each drink uses
   one; tapping POWER with Redstone Dust adds 2.
-- **Microwave.** START cooks for 15 seconds, the clock counts 00:15, 00:10, 00:05, 00:00, the dish waits
-  in the glowing slot (tap it or TAKE). STOP stops and gives everything back. The switch turns it off
-  (dark clock, START refuses) and on.
+- **Microwave.** START cooks for 15 seconds and the clock counts down every second, 00:15 to 00:00 (the
+  digits he did not paint are put together from the lit and dark bars of his own display). The dish
+  waits in the glowing slot (tap it or TAKE). STOP stops and gives everything back. The switch turns it
+  off (dark clock, START refuses) and on.
 - **Water Filter.** A Water Bucket goes in, "Filtering..." fills its bar in 3 seconds, a **Filtered Water
-  Bucket** comes out (new item, the picture Cam sent: drink it for 5 seconds of Regeneration, the empty
-  bucket comes back; it also fills the Teapot).
+  Bucket** comes out (new item, the picture read pixel by pixel out of the screenshot Cam sent: drink it
+  for 5 seconds of Regeneration, the empty bucket comes back; it also fills the Teapot).
+- **Smooth motion.** The bars fill evenly instead of in jumps (the game cuts one picture of the full bar
+  open bit by bit). After a press the water level and the heat bar glide to their new place, flames and
+  power bars fade, the Microwave's switch slides over (his knob in five in-between places). The dish in
+  the result slot is pale while it cooks and turns solid when it is done. The menu no longer slides
+  away and back at every press - it stays where it is. (That last one applies to every pop-up form of
+  every add-on while the pack is on.)
+- **The machine blocks move smoothly too.** Fridge, Microwave, Teapot, Toaster, Oven and Blender used to
+  show 5 pictures, a new one every 3 ticks. Now each has 16 pictures and shows a new one every tick
+  (20 a second), so a round takes as long as before but in three times as many, smaller steps: the
+  Fridge door swings open, stays open and swings shut (5 pictures of 18 degrees before - now 15 steps,
+  slow at both ends); the Microwave's plate turns 24 degrees a picture instead of 90 and its light is
+  now INSIDE (it used to be painted on the outside of the back wall); the Teapot's steam rises in three
+  puffs per round; the toast pops up and sinks; the Blender's blades turn and the drink swirls. Same
+  textures, same resting look. The models come from the six generators `build/build_<machine>.py`.
+- **A cooking machine moves exactly as long as it cooks.** The Microwave's plate turns for its 15
+  seconds and the Teapot steams until the tea is done - also when coal makes the tea faster, when the
+  game was paused or in the background while the dish got done, and when the device clock is changed.
+  (The movement asks the cook's own clock every tick instead of counting ticks. A first build counted,
+  and stopped a hurried tea's steam after a third of the time; a reviewer and a new test caught it.)
+- **A movement always ends at the end of a round**, so nothing jumps back to its resting place - also
+  after a second tap, or when START comes while a tap's movement still plays. The one exception is
+  STOP: the plate stands still at once.
+- **No machine stays stuck on an in-between picture** (a Fridge with its door open, a Microwave with
+  its light on). Up to v0.20.2 that happened whenever a machine's part of the world unloaded or the
+  world was closed while it moved, and it stayed like that until someone tapped it. Now: (1) the mod
+  writes down what is moving and puts it right as soon as it is loaded again - a machine that is still
+  cooking moves on, any other goes back to rest; (2) once a second it looks at the machines within 16
+  blocks of every player and puts right what stands on a picture with nothing moving it. That second
+  look also repairs machines that v0.20.2 left stuck in a world that already exists, a machine pushed
+  by a piston while it moved, and whatever a crash of the game left behind.
+- **Other add-ons' menus keep their normal look - really all of them now.** The rule "is this one of our
+  menus?" gave the wrong answer for titles the game reads as a number or a yes / no: a form of another
+  add-on called "Info", "1v1 Arena", "100 Coins" or "Yes" lost its normal look and got all five machine
+  pictures on top (v0.20.2 had that too). A reviewer found it in the notes of people who measured the
+  game's menu engine; every title rule is now written the way they measured to be safe.
 - A machine keeps what it holds while the menu is closed, for every player, and across leaving the
   world. Break it (or blow it up) and the dish - or the ingredients, if it was not done - drops out.
   The same when it goes away some other way: a test on the real server showed that a piston pushes a
   machine away and what it held was lost. Now that drops out where the machine stood, within 5 seconds.
-- **Cam's four sounds** are in: the microwave hum with its beeps (his two-minute recording cut to the 15
-  seconds it cooks, his own beeps at the end), the microwave button, coffee pouring, the knife (on the
-  machete cutting a cocoa pod). Minecraft cannot play mp3, so they are converted (`tools/sounds/`).
+- **The four sounds Cam sent** are in: the microwave hum with its beeps (the two-minute recording cut to
+  the 15 seconds it cooks, with its own beeps at the end), the microwave button, coffee pouring, the
+  knife (on the machete cutting a cocoa pod). Minecraft cannot play mp3, so they are converted
+  (`tools/sounds/`). They are stock sounds from Pixabay: the plain mp3 files are not put on GitHub
+  (`assets/uploads/sounds/SOURCES.md` says which ones they are).
 - The menus are painted only for the mod's own forms now (a hidden marker at the start of the title),
   not for any form that has "Teapot" or "Fridge" in its title.
 - New in the build: `build/cp_ui.py` writes the menu file, the cut pieces and the button table.
-- Checked on the real server (1.26.71, Beta APIs on) with the final file: four play scenarios, no error
-  or warning from the pack - taps and eating, held items, `painted_menus.js` (every button of the five
-  screens, the plain list, the titles) and `live_machines.js` (tank, fire, power, clock, STOP, switch,
-  filter, breaking / exploding / replacing a busy machine, a piston, two players at one machine) and
-  `reload.js` (the server is stopped and started again: water, heat, power, a waiting bucket, a dish
-  that was cooking and a long cook are all still there).
-  `tools/ui/check_ui.py` checks the menu file itself: the right pieces for each of the 1342 titles the
-  script can send, bars and clock over time, tap spots at nine screen sizes.
+- Checked on the real server (1.26.71, Beta APIs on) with the final file: eleven play scenarios, 208
+  checks, no error or warning from the pack - taps and eating, held items, `painted_menus.js` (every
+  button of the five screens, the plain list, the titles), `live_machines.js` (tank, fire, power, clock,
+  STOP, switch, filter, what each title says, breaking / exploding / replacing a busy machine, a piston,
+  two players at one machine, the clock set back), `hand_out.js` (recipes that give or take two, the
+  Fridge's egg, full pockets: nothing is lost), `reload.js` (the server is stopped and started again:
+  water, heat, power, a waiting bucket, a dish that was cooking and a long cook are all still there),
+  `protected.js` (a tap that a protection add-on refused opens nothing), `block_motion.js` (the machine
+  blocks picture by picture, every tick: whole rounds, the Fridge door, cooking by the clock, STOP,
+  coal, a game that stood still, the clock set back, pistons, machines left stuck), `left_moving.js`
+  (six machines moving when the world closes, a far part of the world that unloads), `update.js` (a
+  world made with v0.20.2 gets the new files: every block, state and chest item is still there, and
+  the machines that version left on a picture come right when a player joins) and `edge_cases.js`
+  (the corners a review found unguarded).
+  Without a game: `tools/ui/check_ui.py` checks the menu file itself - the right pieces for each of the
+  31 886 titles the script can send, bars / clock / dish against the machine's own timing, every press
+  move from the old picture to the new one, tap spots at nine screen sizes, and what the file may be
+  made of (195 deliberately broken copies of the file are all noticed). Its `--frames` option draws
+  the motion as strips of pictures; those were looked at one by one. `tools/blocks/check_blocks.py`
+  checks every block model (16 pictures per moving machine, sizes, steps, the rest pose against
+  v0.20.2), and `tools/fake/run.sh` plays the script's movement rules against a stand-in for the game
+  (a second tap, coal and STOP at every tick, pistons, unloading, random play) in ten seconds.
+- Reviewed by independent reviewers who tried to break it (three rounds, each finding then challenged
+  by another reviewer). What they found and what was done is in the commit notes; the ones that
+  mattered for players: other add-ons' forms titled like a number or "Info" lost their look (fixed),
+  a hurried tea stopped steaming early (fixed), a second tap ended a movement in the middle of a round
+  (fixed), a machine pushed by a piston while it moved stayed on that picture (fixed), a machine could
+  stay stuck after a crash of the game (the look around players fixes it).
 - **Not seen: the game's own screen.** There is no game client here, so how the game draws the menu
-  file is checked only against Mojang's own files and by calculation. If a picture looks wrong, sneak
-  and tap the machine with an empty hand: the same menu comes as a plain list.
-- Left for Cam: `popcorn_maker_top.png` is saved (`assets/uploads/`) - a block needs its sides or a
-  model too. `baguette.png` and `roast-turkey.png` are the same files the mod already has.
+  file is checked only against Mojang's own files, against what others measured in the game, and by
+  calculation. If a picture looks wrong, sneak and tap the machine with an empty hand: the same menu
+  comes as a plain list. A screenshot or a short recording from Cam is the only real proof.
+- If Admin Essentials land claims are used in the same world: Admin Essentials must stand ABOVE Cooking
+  Plus in the world's Behavior Packs list, or a stranger can open a machine on claimed land.
+- Left for Cam to decide (built the simplest way for now):
+  - the Microwave's turntable sits half a pixel in front of the back wall (as in v0.20.2), so while it
+    turns the food dips into the wall, and a corner of the plate reaches a quarter pixel through the
+    glass for one tick. A turntable in the middle of the oven would cure both but changes how the
+    Microwave looks at rest;
+  - the Fridge's side walls: by the way the game mirrors models, its outer sides probably show the
+    plain inner colour and the inner walls the striped steel (two face names swapped, since v0.20.2 or
+    earlier). One screenshot of the Fridge from the side and one of its open inside would settle it;
+  - the red redstone button on the Microwave does the same as the switch next to it;
+  - the 30s / 1m / DEFROST buttons open the dish list (every dish takes 15 seconds);
+  - the Coffee Machine's OUTPUT slot always shows the cup he painted, whatever drink is chosen;
+  - a machine that is broken and put down again is a new one (full tank, fire on HI, 5 power bars).
+- Left for Cam to send: `popcorn_maker_top.png` is saved (`assets/uploads/`) - a block needs its sides
+  or a model too. `baguette.png` and `roast-turkey.png` are the same files the mod already has. The
+  right name for "Tomed Sandwich" (`cp:tome_sandwich`), if that was a typo.

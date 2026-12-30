@@ -257,10 +257,16 @@ def step_flag(k, tier=None):
 def move_flag(what, old, new):
     return flag("move", MOVE_KIND[what], old, new)
 
+_TITLE = "('@' + #title_text)"       # the title with an @ in front: see point 2 of ui_json()
+
 def _when(text):
-    """Bindings: only there while the title holds `text`."""
+    """Bindings: only there while the title holds `text`.
+    Asked on ('@' + title): the game reads what "-" leaves AGAIN by its looks ("1v1" is then the number 1,
+    "- x" an operator, and the rule ends as "Invalid expression" in the content log). With the @ in front it stays text
+    for every title, also another add-on's. The same shape as the mcbe-dev wiki's measured check
+    (not ((('@' + #text) - '[!]') = ('@' + #text))); mind the brackets - the game closes only ONE group at "))"."""
     return [{"binding_name": "#title_text", "binding_type": "global"},
-            {"binding_type": "view", "source_property_name": "(not ((#title_text - '%s') = #title_text))" % text,
+            {"binding_type": "view", "source_property_name": "(not ((%s - '%s') = %s))" % (_TITLE, text, _TITLE),
              "target_property_name": "#visible"}]
 
 def _state(name, flg, kids, layer=2):
@@ -760,7 +766,14 @@ def ui_json(sizes, live=None, anims=None):
     # 2. every ActionForm: Minecraft's own form box (its 1.26.70 definition, hidden for our titles) + our screens.
     #    "Ours" = the title holds the marker of a screen THIS pack knows. A later version's new screen number
     #    is not one of them, so on top of this pack it shows as the normal list instead of nothing.
-    _plain_title = "(" + " and ".join("((#title_text - '%s') = #title_text)" % screen_mark(s) for s in SCREENS) + ")"
+    #    The question is asked on ('@' + title), never on the bare title: the game reads the text that "-" gives
+    #    AGAIN by its looks, so for another add-on's form titled "Info", "1v1 Arena", "100 Coins" or "Yes" the
+    #    bare question came out as "yes, ours" - Minecraft's form was hidden and all five machine pictures shown
+    #    (up to v0.20.2 and in the first v0.20.3 builds). Text that starts with @ always stays text.
+    #    One chain of "-" and ONE "=": the game closes only one group at "))", so a rule made of several
+    #    ((..) = (..)) joined by "and" would lose all but its last two parts. The shape is the one that was
+    #    measured in a game: ((title - 'a' - 'b') = title) takes the markers out one after the other, from the left.
+    _plain_title = "((%s - %s) = %s)" % (_TITLE, " - ".join("'%s'" % screen_mark(s) for s in SCREENS), _TITLE)
     doc["long_form"] = {"type": "panel", "size": list(_FULL), "controls": [
         {"long_form@common_dialogs.main_panel_no_buttons": {
             "$title_panel": "common_dialogs.standard_title_label",

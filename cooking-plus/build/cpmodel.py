@@ -2,9 +2,45 @@
 A 'cube' dict: {origin:[x,y,z], size:[w,h,d], faces:{face:{uv:[u,v],uv_size:[w,h]}}, name:str}
 Faces use Bedrock names: north(-z) south(+z) east(+x) west(-x) up(+y) down(-y).
 Coordinates are Bedrock block space: block center x,z = 0, y from 0 up; 16 units = 1 block.
+MIND: that line about east / west is what these helpers (and the six machine generators) ASSUME. The mcbe-dev wiki
+says the game does it the other way round for a block model: x+ is WEST, and the face called "east" is the one on a
+cube's LOWER x - so the game would show a mirror image of render()'s default picture. Nobody has looked at it on a
+game client yet. It only matters where east and west differ: the Fridge's two side walls (bright inside colour on
+one face) and which side a hinge is on. render(..., game=True) draws the model by the wiki's rule.
 """
 import json, base64, uuid, math, os
 from PIL import Image, ImageDraw
+
+# ---------- pictures of a moving machine ----------
+# A machine block moves by showing one model after another; the block state "cp:anim" picks the model.
+# A block state holds at most 16 values: 0 = the machine at rest, 1..15 = one round of its movement.
+NF = 16
+
+def num(v):
+    """One decimal place (the game rounds block model coordinates to that), whole numbers as ints."""
+    v = round(v, 1)
+    return int(v) if v == int(v) else v
+
+def anim_states():
+    return {"cp:anim": list(range(NF))}
+
+def anim_permutations(name):
+    return [{"condition": "q.block_state('cp:anim')==%d" % i,
+             "components": {"minecraft:geometry": "geometry.%s_%d" % (name, i)}} for i in range(1, NF)]
+
+def sheet(frames, atlas, out_path, scale, skip_mats=None, cols=8, gap=16, **how):
+    """All pictures side by side in rows of `cols`, to look at (not part of the pack). `how`: render()'s view / game."""
+    ims = []
+    for f, cubes in enumerate(frames):
+        tmp = out_path + ".f%d.png" % f
+        render(cubes, atlas, tmp, scale=scale, skip_mats=skip_mats, **how)
+        ims.append(Image.open(tmp).convert("RGBA")); os.remove(tmp)
+    w = max(i.width for i in ims); h = max(i.height for i in ims)
+    rows = (len(ims) + cols - 1) // cols
+    out = Image.new("RGBA", (cols * (w + gap) + gap, rows * (h + gap) + gap), (238, 240, 244, 255))
+    for n, im in enumerate(ims):
+        out.paste(im, (gap + (n % cols) * (w + gap), gap + (n // cols) * (h + gap)), im)
+    out.convert("RGB").save(out_path)
 
 # ---------- Bedrock geometry ----------
 def geo(identifier, cubes, texW, texH, vis_w=2.5, vis_h=3.0, vis_off=(0,1.2,0)):
@@ -87,15 +123,23 @@ def _rot(x,y,z,piv,rot):
     x,y = x*math.cos(rz)-y*math.sin(rz), x*math.sin(rz)+y*math.cos(rz)     # Z
     return x+px, y+py, z+pz
 
-def render(cubes, atlas, out_path, scale=9, pad=28, bg=(238,240,244), skip_mats=None):
+_VIEWS={"se":lambda x,z:(x,z), "nw":lambda x,z:(-x,-z), "ne":lambda x,z:(-z,x), "sw":lambda x,z:(z,-x)}
+def render(cubes, atlas, out_path, scale=9, pad=28, bg=(238,240,244), skip_mats=None, view="se", game=False):
+    """A simple picture of the model from above one corner, to look at (not part of the pack).
+    view: the corner it is seen from - "se" (the default: nothing on the north side shows), "sw", "ne", "nw".
+    game: False = as the first lines of this file assume (x+ is east); True = by the mcbe-dev wiki's rule for
+          block models (x+ is west, "east" = the face on the lower x) - see MIND at the top of this file."""
     C=math.cos(math.radians(30)); S=math.sin(math.radians(30))
-    def proj(x,y,z): return ((x-z)*C, (x+z)*S - y)
+    turn=_VIEWS[view]
+    def flat(x,z): return turn(-x if game else x, z)
+    def proj(x,y,z): a,b=flat(x,z); return ((a-b)*C, (a+b)*S - y)
     polys=[]
     for c in cubes:
         if skip_mats and c.get("name","").split("_")[0] in skip_mats: continue
         ox,oy,oz=c["origin"]; sx,sy,sz=c["size"]
         rot=c.get("rotation"); piv=c.get("pivot",[ox+sx/2,oy+sy/2,oz+sz/2])
-        for f,corners in _FACES.items():
+        for f in _FACES:
+            corners=_FACES[{"east":"west","west":"east"}.get(f,f) if game else f]
             pts=[]; cx=cy=cz=0
             for (dx,dy,dz) in corners:
                 X=ox+dx*sx; Y=oy+dy*sy; Z=oz+dz*sz
@@ -106,7 +150,7 @@ def render(cubes, atlas, out_path, scale=9, pad=28, bg=(238,240,244), skip_mats=
             if fd: col=_avg(atlas, fd["uv"][0],fd["uv"][1],fd["uv_size"][0],fd["uv_size"][1])
             else: col=(160,160,160)
             sh=_SHADE[f]; col=tuple(int(x*sh) for x in col)
-            depth=(cx+cz)+cy*0.5
+            depth=sum(flat(cx,cz))+cy*0.5
             polys.append((depth,pts,col))
     polys.sort(key=lambda p:p[0])
     xs=[p[0] for _,pts,_ in polys for p in pts]; ys=[p[1] for _,pts,_ in polys for p in pts]
