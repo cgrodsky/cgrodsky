@@ -1224,10 +1224,27 @@ world.afterEvents.playerPlaceBlock.subscribe((ev) => {
     try { if (LIVE_MACHINES.has(ev.block.typeId)) spill(ev.dimension, ev.block.location); } catch (e) {}
 });
 
-// Blocks whose tap belongs to the script: the nine machines, the hot plate and the cocoa pod.
-// (Plates, mugs, the log and the other decoration blocks stay ordinary blocks.)
+// Blocks whose tap belongs to the script: the nine machines, the hot plate, the cocoa pod, the Chocolate
+// Fountain, the Air Fryer and the Slushy Maker. (The placeable foods, plates, mugs, the log, the Knife Block and the other decoration blocks stay
+// ordinary blocks.)
 const TAP_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
-    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block"]);
+    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block",
+    "cp:chocolate_fountain", "cp:air_fryer", "cp:slushy_maker"]);
+// Chocolate Fountain (v0.20.4, Cam's model and pictures): a tap switches it on - the chocolate flows (the
+// block's "on" look is his model with the 8 moving pictures). While it runs, a tap with one of these in the
+// hand dips one of them; a tap with an empty hand or with Liquid Chocolate switches it off again (the note in
+// his zip: "Use an empty hand to toggle ... Liquid chocolate also toggles"); a tap with anything else does
+// nothing - so the dipped food that is in the hand after the last one of a stack does not switch it off.
+const DIPS = {
+    "cp:strawberry":    "cp:chocolate_dipped_strawberry",
+    "cp:marshmallow":   "cp:chocolate_dipped_marshmallow",
+    "minecraft:apple":  "cp:chocolate_dipped_apple",
+    "cp:apple":         "cp:chocolate_dipped_apple",       // the Fridge's Apple
+    "minecraft:cookie": "cp:chocolate_dipped_cookie",
+};
+function flipOn(block) {                 // the "cp:on" look of a block, switched over
+    block.setPermutation(block.permutation.withState("cp:on", block.permutation.getState("cp:on") !== true));
+}
 const machineTap = new Map();            // player id -> tick of the last tap a machine took from that player
 // After a button press in a machine menu the player is back in the world for a moment, until the next screen
 // is there. In Creative a fast second click in that moment would break the machine: not for half a second.
@@ -1300,6 +1317,27 @@ function tapMachine(block, player, tid, sneaking) {
             block.dimension.spawnItem(new mc.ItemStack(drop, 1), loc);
             if (machete) { try { block.dimension.playSound("cp.knife_cut", block.location); } catch (e) {} }   // Cam's sound (one of his six chops)
         } catch (e) {} });
+        return;
+    }
+    if (tid === "cp:chocolate_fountain") {
+        try {
+            const h = heldStack(player), it = h && h.item, out = it ? DIPS[it.typeId] : undefined;
+            if (block.permutation.getState("cp:on") !== true) flipOn(block);          // off: any tap switches it on
+            else if (out) {
+                new mc.ItemStack(out, 1);                            // (the dipped food can be made: asked BEFORE anything is taken)
+                let creative = false; try { creative = String(player.getGameMode()).toLowerCase() === "creative"; } catch (e) {}
+                if (!creative) {                                     // one of the stack goes into the chocolate
+                    if (it.amount > 1) { it.amount -= 1; h.inv.setItem(h.slot, it); }
+                    else h.inv.setItem(h.slot);
+                }
+                giveItem(player, out, 1);
+            } else if (!it || it.typeId === "cp:liquid_chocolate") flipOn(block);     // running: an empty hand (or Liquid Chocolate) switches it off
+        } catch (e) {}
+        return;
+    }
+    if (tid === "cp:air_fryer" || tid === "cp:slushy_maker") {   // Air Fryer: his two fronts (idle / active). Slushy Maker: his empty
+                                                                 // model / his model with the moving ice. A tap switches between them.
+        try { flipOn(block); } catch (e) {}
         return;
     }
     const meta = MACHINE_META[tid];

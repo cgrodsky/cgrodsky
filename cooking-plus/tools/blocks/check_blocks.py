@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check the block models of the built add-on without a game.
-usage: python3 cooking-plus/tools/blocks/check_blocks.py <cooking-plus.mcaddon> [--old <older .mcaddon>]
+usage: python3 cooking-plus/tools/blocks/check_blocks.py <cooking-plus.mcaddon> [--old <older .mcaddon>] [--write-pins]
 
 FOR A RELEASE ALWAYS GIVE --old (the add-on of the last release). Only then the rest poses, the textures
 and the block files are held against what players already have. Without it the run says so in plain words.
@@ -27,9 +27,18 @@ too big hides EVERY custom block in its 16x16x16 piece of the world. So this rea
      the steps 0 -> 1 (a movement starts) and 14 -> 0 (it ends) are measured too
   8. with --old: picture 0 of every machine, every other block model, every block texture and every
      block file are the same as in the older add-on, apart from a short list typed in by hand below
+  9. the blocks made from his models, against tables typed in by hand: model, parts, texture, way of
+     drawing, box, facing, switch, how hard it is to break, the list it is in, its name in the lang file
+ 10. the textures that move: the list, the pictures (all different), no face cut from a see-through piece
+ 11. the new models and textures AS THEY WERE LOOKED AT: every part (place, size, every face's piece of
+     the texture) and every dot of every new texture is held against pinned.json (check sums). A model
+     that is mirrored, a part that moved, a face cut from another place, two pictures swapped, a
+     recoloured texture, the pictures of a moving texture in another order: all of that shows only here.
+     After a change made ON PURPOSE: draw the models, look, then write the file again with
+       python3 cooking-plus/tools/blocks/check_blocks.py <addon> --write-pins
 Needs Python 3 and Pillow (to read the PNG files).
 """
-import copy, hashlib, io, itertools, json, math, sys, zipfile
+import copy, hashlib, io, itertools, json, math, os, sys, zipfile
 try:
     from PIL import Image
 except Exception:                                             # said in plain words in main()
@@ -67,7 +76,13 @@ BONE_WORDS = {"name", "pivot", "cubes"}
 
 # Files of the resource pack that can change how blocks look and that this add-on does not have today.
 # This checker does not read them: if one is added, the checker must learn to read it first.
-FILES_NOT_READ = {"blocks.json", "textures/flipbook_textures.json"}
+FILES_NOT_READ = {"blocks.json"}
+
+# ---- v0.20.4: textures that move (textures/flipbook_textures.json). The game shows the pictures of a tall
+# file one after the other in place of a block texture. Typed in from the two notes Cam's zips carry:
+# the block texture that moves -> (the file with the pictures one under the other, how many, ticks a picture)
+FLIPBOOKS = {"cp_chocolate_fountain_on": ("textures/blocks/cp_chocolate_fountain_on_flow", 8, 2),
+             "cp_slushy_maker": ("textures/blocks/cp_slushy_maker_animated", 16, 2)}
 
 # Faces that are cut from a fully see-through piece of the texture ON PURPOSE: (part, face).
 # The Vending Machine has these nine (up / down / east faces of six small parts behind its window); they
@@ -181,10 +196,80 @@ REST_CHANGED = {"cp:microwave": {(0, "north"): {"uv": [32.5, 32.5], "uv_size": [
 # these two pieces must hold now is checked exactly in step 2.
 BLOCK_PIECES_CHANGED = {bid: ("states", "permutations") for bid in MOVING}
 TEXTURES_CHANGED = {}              # "textures/blocks/<name>.png" -> the sha256 the file must have now
-TEXTURE_KEYS_CHANGED = set()       # keys of terrain_texture.json that may differ or be new
-NEW_BLOCKS = set()                 # blocks the older add-on did not have
-NEW_TEXTURES = set()               # "textures/blocks/<name>.png" files the older add-on did not have
-GONE_ON_PURPOSE = set()            # blocks or texture files of the older add-on that were taken out
+# (TEXTURE_KEYS_CHANGED = keys of terrain_texture.json that may differ or be new, NEW_BLOCKS = blocks the older
+#  add-on did not have, NEW_TEXTURES = "textures/blocks/<name>.png" files it did not have: all three follow
+#  from the table of v0.20.4's blocks below.)
+GONE_ON_PURPOSE = {"textures/blocks/cp_coffee_block.png", "textures/blocks/cp_water_filter_block.png"}   # (the two cube faces)
+
+# ---- v0.20.4: the blocks made from the models Cam sent. Typed in from his files, part counts counted there.
+# A block turns to face the player who puts it down. Microsoft's table (the model's front looks north):
+FACING = {"north": 180, "south": 0, "east": 90, "west": 270}
+# block -> (model, its parts, texture, how it is drawn, the look while switched on = (model, its parts, texture)
+#           or None, the box a player bumps into and points at = the outline of the model: corner, size)
+MODEL_BLOCKS = {
+    "cp:coffee":             ("geometry.cp_coffee", 4, "cp_coffee", "blend", None, [-6, 0, -6], [12, 14, 12]),
+    "cp:water_filter":       ("geometry.cp_water_filter", 44, "cp_water_filter", "opaque", None, [-7, 0, -7.3], [14, 15.3, 13.4]),
+    "cp:knife_block":        ("geometry.cp_knife_block", 35, "cp_knife_block", "opaque", None, [-5.7, 0, -4.8], [11.4, 13.4, 9.6]),
+    "cp:air_fryer":          ("geometry.cp_air_fryer", 3, "cp_air_fryer", "opaque", ("geometry.cp_air_fryer", 3, "cp_air_fryer_on"), [-6, 0, -7.5], [12, 14, 13.5]),
+    "cp:chocolate_fountain": ("geometry.cp_chocolate_fountain_off", 61, "cp_chocolate_fountain_off", "opaque",
+                              ("geometry.cp_chocolate_fountain_on", 110, "cp_chocolate_fountain_on"), [-7.4, 0, -7.4], [14.8, 15.2, 14.8]),
+    "cp:slushy_maker":       ("geometry.cp_slushy_maker_empty", 85, "cp_slushy_maker_empty", "opaque",
+                              ("geometry.cp_slushy_maker", 99, "cp_slushy_maker"), [-7.6, 0, -7], [15.2, 15.2, 14]),
+}
+# His 170 placeable foods come in eight shapes: shape -> (model, its parts, how it is drawn, corner, size)
+PLACED_SHAPES = {
+    "plate":  ("geometry.cp_food_plate", 6, "opaque", [-6, 0, -6], [12, 4, 12]),
+    "bowl":   ("geometry.cp_food_bowl", 6, "opaque", [-5, 0, -5], [10, 5, 10]),
+    "cup":    ("geometry.cp_food_cup", 5, "opaque", [-4.5, 0, -2.5], [7, 7, 5]),
+    "fruit":  ("geometry.cp_food_fruit", 2, "opaque", [-3, 0, -3], [6, 7.5, 6]),
+    "bread":  ("geometry.cp_food_bread", 2, "opaque", [-5, 0, -3.5], [10, 6, 7]),
+    "jar":    ("geometry.cp_food_jar", 3, "opaque", [-3, 0, -3], [6, 10, 6]),
+    "cheese": ("geometry.cp_food_cheese", 1, "opaque", [-5, 0, -5], [10, 5, 10]),
+    "glass":  ("geometry.cp_food_glass", 3, "blend", [-2.5, 0, -2.5], [5, 10, 5]),      # his clear glass: see-through
+}
+# ... and which food has which shape (the names of the model files in his zip). The block is cp:placed_<name>,
+# its texture cp_placed_<name>.
+PLACED = {
+    "plate": """alfajor arepa bacon baklava brownie burger burrito cannoli cheesecake churros creme_brulee donut dumplings
+        eclair empanada falafel french_fries fudge_square granola_bar gyro hot_dog jalapeno_poppers jerky macaron mochi
+        mozzarella_sticks muffin nachos_supreme omelette onion_rings pad_thai pancakes panna_cotta pavlova pie_slice
+        pizza_slice potato_skins prosciutto rice_cake salami_slices samosa shawarma sushi taco tiramisu toast_butter
+        trail_mix truffle_chocolate waffle""".split(),
+    "bowl": """alfredo bibimbap cereal curry edamame fried_rice guacamole hummus_bowl kimchi marinara olive_bowl pho
+        pickled_ginger ramen ranch salsa sauerkraut smoothie_bowl soup stew""".split(),
+    "cup": """americano apple_cider black_coffee cafe_au_lait cafe_mocha cappuccino caramel_macchiato chai_tea
+        double_espresso espresso flat_white hot_chocolate irish_coffee latte macchiato matcha_latte pumpkin_spice_latte
+        red_eye turkish_coffee vienna_coffee""".split(),
+    "fruit": """avocado banana_1 banana_2 banana_3 banana_4 banana_peeled bell_pepper blackberry blueberry broccoli cabbage
+        cauliflower cherry cocoa_pod cocoa_pod_cut coconut corn cranberry cucumber dragonfruit eggplant garlic kiwi lemon
+        lime mango onion orange peach pear pineapple plum pomegranate radish raspberry strawberry tomato""".split(),
+    "bread": """bagel brioche challah ciabatta cinnamon_roll corn_bread croissant english_muffin focaccia garlic_bread naan
+        pita pretzel sourdough_boule""".split(),
+    "jar": "bbq_sauce honey_jar jam_jar maple_syrup mustard olive_oil pesto pickle_jar soy_sauce sriracha teriyaki vinegar".split(),
+    "cheese": "blue_cheese brie_wheel butter_block cheese_wheel mozzarella_ball".split(),
+    "glass": """bubble_tea cold_brew dirty_matcha_latte frappuccino horchata iced_coffee iced_latte iced_tea kombucha
+        lemonade_pitcher milkshake nitro_cold_brew smoothie""".split(),
+}
+for _shape, _names in PLACED.items():
+    for _n in _names: MODEL_BLOCKS["cp:placed_" + _n] = PLACED_SHAPES[_shape][:2] + ("cp_placed_" + _n, PLACED_SHAPES[_shape][2], None) + PLACED_SHAPES[_shape][3:]
+# How long a block takes to break by hand (seconds), and what every block file of the table must say besides.
+HARDNESS = {"cp:coffee": 0.8, "cp:water_filter": 0.8, "cp:knife_block": 0.6, "cp:air_fryer": 0.9, "cp:chocolate_fountain": 0.9, "cp:slushy_maker": 0.9}
+HARDNESS_PLACED = 0.3
+BLOCK_FORMAT = "1.21.80"
+MENU = {"category": "items"}
+# The still and the running model of one block: so many parts of the still one stand at exactly the same place
+# in the running one (counted in his Blockbench files) - they must not move when the block is switched.
+SAME_PARTS = {"geometry.cp_chocolate_fountain_off": ("geometry.cp_chocolate_fountain_on", 61),
+              "geometry.cp_slushy_maker_empty": ("geometry.cp_slushy_maker", 75)}
+PINS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pinned.json")
+# Compared with v0.20.3: the Coffee Machine and the Water Filter were plain cubes and are his models now (the
+# table above says what they must be); every other block of the table is new, with its textures.
+BLOCKS_REDONE = {"cp:coffee", "cp:water_filter"}
+NEW_BLOCKS = set(MODEL_BLOCKS) - BLOCKS_REDONE
+NEW_TEXTURES = ({"textures/blocks/%s.png" % t for v in MODEL_BLOCKS.values() for t in [v[2]] + ([v[4][2]] if v[4] else [])}
+                | {f + ".png" for f, n, ticks in FLIPBOOKS.values()})
+TEXTURE_KEYS_CHANGED = ({t for v in MODEL_BLOCKS.values() for t in [v[2]] + ([v[4][2]] if v[4] else [])}
+                        | {"cp_coffee_block", "cp_water_filter_block"})
 # =====================================================================================================
 # END OF THE HAND-TYPED TABLES
 # =====================================================================================================
@@ -566,7 +651,7 @@ def compare_with_old(P, O, fail):
         g = P.blocks[bid].get("components", {}).get("minecraft:geometry")
         ident = g if isinstance(g, str) else (g.get("identifier") if isinstance(g, dict) else None)
         if not isinstance(ident, str) or ident.startswith("minecraft:") or ident not in P.geo: continue      # (said in step 1)
-        if bid not in O.blocks: continue                      # (said below, with the block files)
+        if bid not in O.blocks or bid in BLOCKS_REDONE: continue      # (said below, with the block files / held against the table of step 9)
         what = "%s picture 0 (the rest pose, %s)" % (bid, ident) if bid in MOVING else "%s (model %s)" % (bid, ident)
         if ident not in O.geo: fail("%s: the older add-on has no model of that name to compare with" % what); continue
         if ident in P.unreadable or ident in O.broken: fail("%s: cannot be compared with the older add-on (parts that cannot be read)" % what); continue
@@ -617,6 +702,7 @@ def compare_with_old(P, O, fail):
         if bid not in O.blocks:
             if bid not in NEW_BLOCKS: fail("the block %s is new (the older add-on does not have it, and the list NEW_BLOCKS does not name it)" % bid)
             continue
+        if bid in BLOCKS_REDONE: continue                     # (a cube before, his model now: step 9 says what it must be)
         n_blocks += 1
         new, old = copy.deepcopy(P.block_docs[bid]), copy.deepcopy(O.block_docs[bid])
         for doc in (new, old):
@@ -630,8 +716,223 @@ def compare_with_old(P, O, fail):
         if len(probs) > 6: fail("block file of %s: ... and %d more difference(s) from the older add-on" % (bid, len(probs) - 6))
     return n_models, n_tex, n_blocks
 
+def check_model_blocks(P, fail):
+    """step 9: the blocks made from his models, against the table MODEL_BLOCKS"""
+    n = 0
+    for bid in sorted(MODEL_BLOCKS):
+        model, parts, tex, how, on, corner, size = MODEL_BLOCKS[bid]
+        b = P.blocks.get(bid)
+        if not b: fail("%s is not in the add-on (the table MODEL_BLOCKS names it)" % bid); continue
+        n += 1; d = b.get("description", {}); c = b.get("components", {})
+        fmt = P.block_docs[bid].get("format_version")
+        if fmt != BLOCK_FORMAT: fail("%s: its block file says format_version %s - it must be \"%s\" (older: the game refuses the facing; newer: a game that is not up to date refuses the block)" % (bid, short(fmt), BLOCK_FORMAT))
+        if not same(d.get("menu_category"), MENU): fail("%s: menu_category is %s, it must be %s - or the block is not in the creative list" % (bid, short(d.get("menu_category")), short(MENU)))
+        hard = HARDNESS.get(bid, HARDNESS_PLACED)
+        if not same(c.get("minecraft:destructible_by_mining"), {"seconds_to_destroy": hard}):
+            fail("%s: breaking it by hand (minecraft:destructible_by_mining) is %s, the table says %s" % (bid, short(c.get("minecraft:destructible_by_mining")), short({"seconds_to_destroy": hard})))
+        for key in [tex] + ([on[2]] if on else []):
+            if key in P.terrain and not same(P.terrain[key], {"textures": "textures/blocks/" + key}):
+                fail("%s: terrain_texture.json must give the texture %s the file textures/blocks/%s, it says %s" % (bid, key, key, short(P.terrain[key])))
+        more = sorted(set(d) - {"identifier", "menu_category", "states", "traits"})
+        if more: fail("%s: its description holds %s - the table does not know that" % (bid, ", ".join(more)))
+        if not same(d.get("states"), {"cp:on": [False, True]} if on else None):
+            fail("%s: its states are %s - it must have %s" % (bid, short(d.get("states")), "the one state cp:on (off, on)" if on else "none"))
+        if not same(d.get("traits"), {"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}}):
+            fail("%s: it must turn to face the player who puts it down (traits: minecraft:placement_direction with minecraft:cardinal_direction), found %s" % (bid, short(d.get("traits"))))
+        want = ["minecraft:collision_box", "minecraft:destructible_by_mining", "minecraft:geometry", "minecraft:material_instances", "minecraft:selection_box"]
+        if sorted(c) != want: fail("%s: its components are %s - the table knows exactly %s" % (bid, ", ".join(sorted(c)), ", ".join(want)))
+        if c.get("minecraft:geometry") != model: fail("%s: its model is %s, the table says %s" % (bid, short(c.get("minecraft:geometry")), model))
+        def look(t): return {"*": {"texture": t, "render_method": how, "face_dimming": True, "ambient_occlusion": True}}
+        if not same(c.get("minecraft:material_instances"), look(tex)):
+            fail("%s: it must be drawn with the texture %s, \"%s\" (found %s)" % (bid, tex, how, short(c.get("minecraft:material_instances"))))
+        box = {"origin": corner, "size": size}
+        for w, words in (("minecraft:collision_box", "the box a player bumps into"), ("minecraft:selection_box", "the box a player points at")):
+            if not same(c.get(w), box): fail("%s: %s is %s, the table says %s" % (bid, words, short(c.get(w)), short(box)))
+        if corner[0] < -8 or corner[2] < -8 or corner[1] < 0 or corner[0] + size[0] > 8 or corner[2] + size[2] > 8 or corner[1] + size[1] > 16:
+            fail("%s: its box %s reaches outside the block" % (bid, short(box)))
+        perms = b.get("permutations", [])
+        wanted = [{"condition": "q.block_state('minecraft:cardinal_direction') == '%s'" % way, "components": {"minecraft:transformation": {"rotation": [0, turn, 0]}}}
+                  for way, turn in FACING.items()]
+        if on:
+            oc = {"minecraft:material_instances": look(on[2])}
+            if on[0] != model: oc["minecraft:geometry"] = on[0]
+            wanted.append({"condition": "q.block_state('cp:on') == true", "components": oc})
+        for w in wanted:
+            if not any(same(p, w) for p in perms):
+                got = [p for p in perms if isinstance(p, dict) and p.get("condition") == w["condition"]]
+                fail("%s: the state entry %s must be %s%s" % (bid, short(w["condition"]), short(w["components"]), (", found " + short(got[0].get("components"))) if got else " - it is missing"))
+        if len(perms) != len(wanted): fail("%s has %d state entries (permutations), the table knows %d (four ways to face%s)" % (bid, len(perms), len(wanted), ", switched on" if on else ""))
+        # the model(s): the number of parts, no turned part, and the outline = the box
+        for ident, count in [(model, parts)] + ([(on[0], on[1])] if on and on[0] != model else []):
+            if ident not in P.geo or ident in P.unreadable: continue          # (said in step 1)
+            cubes = P.cubes(ident)
+            if len(cubes) != count: fail("%s: model %s has %d parts, the table says %d" % (bid, ident, len(cubes), count))
+            if any(cu.get("rotation") and any(cu["rotation"]) for cu in cubes): fail("%s: model %s has a turned part - his models have none" % (bid, ident)); continue
+            if not cubes: continue
+            lo = [min(cu["origin"][i] for cu in cubes) for i in range(3)]; hi = [max(cu["origin"][i] + cu["size"][i] for cu in cubes) for i in range(3)]
+            if not same(lo, corner) or not same([hi[i] - lo[i] for i in range(3)], size):
+                fail("%s: model %s reaches from %s to %s - its box (%s, size %s) must be the model's outline" % (bid, ident, short(lo), short(hi), short(corner), short(size)))
+            for k, cu in enumerate(cubes):
+                for v in cu["origin"] + cu["size"]:
+                    if not min((abs(v) * 10) % 1, 1 - (abs(v) * 10) % 1) <= 1e-6: fail("%s: model %s, part %d: %s has more than one decimal place (the game rounds it)" % (bid, ident, k, v)); break
+                if min(cu["size"]) < 0.1 - 1e-6: fail("%s: model %s, part %d is thinner than 0.1 (%s) - the game would round it to nothing" % (bid, ident, k, short(cu["size"])))
+        if model in SAME_PARTS and on and model in P.geo and on[0] in P.geo and model not in P.unreadable and on[0] not in P.unreadable:
+            other, count = SAME_PARTS[model]
+            there = {(tuple(cu["origin"]), tuple(cu["size"])) for cu in P.cubes(other)}
+            got = sum((tuple(cu["origin"]), tuple(cu["size"])) in there for cu in P.cubes(model))
+            if got != count: fail("%s: %d parts of the model %s stand at the same place in %s, the table SAME_PARTS says %d - a part would jump when the block is switched" % (bid, got, model, other, count))
+        # the texture(s): solid when drawn "opaque"; partly see-through (and nowhere fully) when drawn "blend"
+        for key in [tex] + ([on[2]] if on else []):
+            files = []
+            fn, wrong = P.texture_file(key)
+            if not wrong: files.append(fn)
+            if key in FLIPBOOKS and P.rp_root + FLIPBOOKS[key][0] + ".png" in P.names: files.append(P.rp_root + FLIPBOOKS[key][0] + ".png")
+            for fn in files:
+                im = P.png(fn)[0]
+                if im is None: continue
+                a_lo, a_hi = im.getchannel("A").getextrema()
+                if how == "opaque" and a_lo < 255: fail("%s is drawn \"opaque\", but its texture %s has see-through dots (alpha down to %d) - they would show their hidden colour" % (bid, fn.split("_RP/")[-1], a_lo))
+                if how == "blend" and (a_lo == 255 or a_lo == 0): fail("%s is drawn \"blend\" for its glass: its texture %s must have glass that is partly see-through and nothing fully see-through (alpha %d..%d)" % (bid, fn.split("_RP/")[-1], a_lo, a_hi))
+    return n
+
+def check_names(P, fail):
+    """step 9, the names: every block of the add-on has its line in texts/en_US.lang, once"""
+    name = P.rp_root + "texts/en_US.lang"
+    if name not in P.names: fail("texts/en_US.lang is missing - no block would have a name"); return 0
+    lines = {}; twice = set()
+    for line in P.z.read(name).decode("utf-8", "replace").splitlines():
+        if "=" not in line or line.lstrip().startswith("#"): continue
+        k, v = line.split("=", 1)
+        if k in lines: twice.add(k)
+        lines[k] = v
+    for k in sorted(twice)[:5]: fail("texts/en_US.lang holds the line %s twice" % k)
+    n = 0
+    for bid in sorted(P.blocks):
+        v = lines.get("tile.%s.name" % bid)
+        if v is None or not v.strip(): fail("%s has no name: texts/en_US.lang needs the line tile.%s.name=<its name> (the game would show the bare id)" % (bid, bid))
+        else: n += 1
+    return n
+
+def part_sum(cu):
+    faces = [[f] + [("%.3f" % float(v)) for v in cu["uv"][f]["uv"] + cu["uv"][f]["uv_size"]] for f in FACES]
+    return hashlib.sha256(json.dumps([[("%.3f" % float(v)) for v in cu["origin"] + cu["size"]], faces]).encode()).hexdigest()[:12]
+def dots_sum(im): return hashlib.sha256(("%dx%d " % im.size).encode() + im.tobytes()).hexdigest()[:24]
+def pinned_things(P):
+    """({model: [one sum per part]}, {texture file: sum or [one per picture]}) of this add-on, for everything the tables name"""
+    models = {}; textures = {}
+    for bid in sorted(MODEL_BLOCKS):
+        v = MODEL_BLOCKS[bid]
+        for ident in [v[0]] + ([v[4][0]] if v[4] else []):
+            if ident in models or ident not in P.geo or ident in P.unreadable: continue
+            g = P.geo[ident][1]["description"]
+            models[ident] = ["%sx%s" % (g.get("texture_width"), g.get("texture_height"))] + [part_sum(cu) for cu in P.cubes(ident)]
+    strips = {f + ".png": n for f, n, ticks in FLIPBOOKS.values()}
+    for t in sorted(NEW_TEXTURES):
+        im = P.png(P.rp_root + t)[0] if P.rp_root + t in P.names else None
+        if im is None: continue
+        if t in strips and im.size[1] % strips[t] == 0:
+            h = im.size[1] // strips[t]
+            textures[t] = [dots_sum(im.crop((0, h * k, im.size[0], h * (k + 1)))) for k in range(strips[t])]
+        else: textures[t] = dots_sum(im)
+    return models, textures
+
+def check_pins(P, fail):
+    """step 11: the new models and textures as they were looked at (pinned.json)"""
+    try: pins = json.load(open(PINS_FILE))
+    except Exception as e: fail("pinned.json (the check sums of the models and textures that were looked at) cannot be read (%s)" % str(e)[:80]); return 0, 0
+    models, textures = pinned_things(P)
+    for ident in sorted(pins.get("models", {})):
+        want, got = pins["models"][ident], models.get(ident)
+        if got is None: fail("model %s is pinned, and the add-on does not have it (or it cannot be read)" % ident); continue
+        if got[0] != want[0]: fail("model %s: its texture size is %s, as it was looked at: %s" % (ident, got[0], want[0]))
+        wrong = [k for k in range(min(len(got), len(want)) - 1) if got[k + 1] != want[k + 1]]
+        if len(got) != len(want): fail("model %s has %d parts, as it was looked at: %d" % (ident, len(got) - 1, len(want) - 1))
+        elif wrong: fail("model %s is not the model that was looked at: %d of its %d parts differ in place, size or the piece of the texture on a face (part %s) - if that is on purpose: draw it, look, then --write-pins" % (
+            ident, len(wrong), len(got) - 1, ", ".join(str(k) for k in wrong[:6]) + (" ..." if len(wrong) > 6 else "")))
+    for ident in sorted(set(models) - set(pins.get("models", {}))): fail("model %s is not pinned (pinned.json does not know it)" % ident)
+    for t in sorted(pins.get("textures", {})):
+        want, got = pins["textures"][t], textures.get(t)
+        if got is None: fail("texture %s is pinned, and the add-on does not have it (or it cannot be read)" % t); continue
+        if isinstance(want, list):
+            if not isinstance(got, list) or len(got) != len(want): fail("%s does not hold the %d pictures that were looked at" % (t, len(want))); continue
+            wrong = [k for k in range(len(want)) if got[k] != want[k]]
+            if wrong:
+                moved = [k for k in wrong if got[k] in want]
+                fail("%s: picture %s %s not the picture that was looked at%s" % (t, ", ".join(str(k) for k in wrong[:8]) + (" ..." if len(wrong) > 8 else ""), "is" if len(wrong) == 1 else "are",
+                     " (picture %d is the one that belongs at place %d: the order is wrong)" % (moved[0], want.index(got[moved[0]])) if moved else ""))
+        elif got != want:
+            twin = [o for o, v in pins["textures"].items() if v == got and o != t]
+            fail("%s is not the picture that was looked at: its dots differ%s - if that is on purpose: look, then --write-pins" % (t, " (it is the picture of %s)" % twin[0] if twin else ""))
+    for t in sorted(set(textures) - set(pins.get("textures", {}))): fail("texture %s is not pinned (pinned.json does not know it)" % t)
+    return len(pins.get("models", {})), len(pins.get("textures", {}))
+
+def check_flipbooks(P, fail):
+    """step 10: the textures that move, against the table FLIPBOOKS"""
+    name = P.rp_root + "textures/flipbook_textures.json"
+    if name not in P.names:
+        if FLIPBOOKS: fail("textures/flipbook_textures.json is missing - the table FLIPBOOKS names %d texture(s) that must move" % len(FLIPBOOKS))
+        return 0
+    doc = P.json(name)
+    if not isinstance(doc, list) or any(not isinstance(e, dict) for e in doc): fail("textures/flipbook_textures.json is not a list of entries"); return 0
+    seen = {}
+    for e in doc:
+        tile = e.get("atlas_tile")
+        if not isinstance(tile, str) or tile not in FLIPBOOKS: fail("flipbook_textures.json makes the texture %s move - the table FLIPBOOKS does not name it" % short(tile)); continue
+        if tile in seen: fail("flipbook_textures.json names the texture %s twice" % tile); continue
+        seen[tile] = e
+    users = {}                                                   # texture key -> [(block, model)] that are drawn with it
+    for bid, b in P.blocks.items():
+        base = b.get("components", {})
+        for comp in [base] + [p.get("components", {}) for p in b.get("permutations", [])]:
+            mi = comp.get("minecraft:material_instances")
+            if isinstance(mi, dict) and isinstance(mi.get("*"), dict) and isinstance(mi["*"].get("texture"), str):
+                g = comp.get("minecraft:geometry", base.get("minecraft:geometry"))
+                users.setdefault(mi["*"]["texture"], []).append((bid, g))
+    for tile in sorted(FLIPBOOKS):
+        strip, count, ticks = FLIPBOOKS[tile]
+        e = seen.get(tile)
+        if e is None: fail("flipbook_textures.json does not make the texture %s move (the table FLIPBOOKS says: %d pictures from %s)" % (tile, count, strip)); continue
+        want = {"flipbook_texture": strip, "atlas_tile": tile, "ticks_per_frame": ticks, "frames": list(range(count)), "blend_frames": False}
+        for d in tree_diff(e, want): fail("flipbook_textures.json, %s: %s" % (tile, d.replace("the older add-on has", "the table FLIPBOOKS says").replace("is new:", "is there, and the table does not know it:")))
+        if tile not in users: fail("the moving texture %s is not the texture of any block" % tile); continue
+        fn, wrong = P.texture_file(tile)
+        if wrong: fail("the moving texture: %s" % wrong); continue
+        still = P.png(fn)[0]; sn = P.rp_root + strip + ".png"
+        if sn not in P.names: fail("the file %s.png with the %d pictures of %s is missing" % (strip, count, tile)); continue
+        tall = P.png(sn)[0]
+        if still is None or tall is None: continue                # (said in step 0)
+        w, h = still.size
+        if tall.size != (w, h * count): fail("%s.png is %dx%d - %d pictures of %dx%d one under the other are %dx%d" % (strip, tall.size[0], tall.size[1], count, w, h, w, h * count)); continue
+        frames = [tall.crop((0, h * k, w, h * (k + 1))) for k in range(count)]
+        if frames[0].tobytes() != still.tobytes(): fail("the first picture of %s.png is not the block texture %s (the block would change its look when the movement starts)" % (strip, tile))
+        for k in range(count):
+            if frames[k].tobytes() == frames[(k + 1) % count].tobytes(): fail("%s.png: picture %d and picture %d are the same - nothing would move there" % (strip, k, (k + 1) % count))
+        raw = [f.tobytes() for f in frames]
+        for k in range(count):
+            for m in range(k + 2, count):
+                if raw[k] == raw[m] and not (k == 0 and m == count - 1): fail("%s.png: picture %d is picture %d again - all %d pictures of his movement are different" % (strip, m, k, count))
+        for bid, ident in users[tile]:                            # no face of the block may be cut from a see-through piece in ANY picture
+            if not isinstance(ident, str) or ident not in P.geo or ident in P.unreadable: continue
+            holes = 0
+            for k, fr in enumerate(frames):
+                alpha = fr.getchannel("A")
+                for ci, cu in enumerate(P.cubes(ident)):
+                    for face in FACES:
+                        uv = cu["uv"].get(face)
+                        if not uv: continue
+                        u0, v0 = uv["uv"]; u1, v1 = u0 + uv["uv_size"][0], v0 + uv["uv_size"][1]
+                        x0, y0 = max(0, math.floor(min(u0, u1) + 1e-6)), max(0, math.floor(min(v0, v1) + 1e-6))
+                        box = (x0, y0, max(x0 + 1, math.ceil(max(u0, u1) - 1e-6)), max(y0 + 1, math.ceil(max(v0, v1) - 1e-6)))
+                        if alpha.crop(box).getextrema()[1] == 0:
+                            holes += 1
+                            if holes <= 3: fail("%s: in picture %d of %s.png the %s face of part %d of model %s is cut from a fully see-through piece" % (bid, k, strip, face, ci, ident))
+            if holes > 3: fail("%s: ... and %d more such faces in %s.png" % (bid, holes - 3, strip))
+    return len(seen)
+
 def main():
     args = sys.argv[1:]; old = None
+    write_pins = "--write-pins" in args
+    if write_pins: args.remove("--write-pins")
     if "--old" in args:
         i = args.index("--old")
         if i + 1 >= len(args): print("usage: check_blocks.py <addon.mcaddon> [--old <older.mcaddon>]"); print("  FAIL --old needs the name of the older add-on"); print("RESULT: 1 PROBLEM(S)"); sys.exit(1)
@@ -704,6 +1005,17 @@ def main():
             if t is not None and not (isinstance(t, dict) and set(t) <= {"rotation"} and numbers(t.get("rotation", [0, 0, 0]), 3) and t.get("rotation", [0, 0, 0])[0] == 0
                                       and t.get("rotation", [0, 0, 0])[2] == 0 and t.get("rotation", [0, 0, 0])[1] % 90 == 0):
                 fail("%s%s moves, tips or resizes the whole block (minecraft:transformation %s) - the sizes measured here would be wrong; only a quarter turn around the upright axis is known" % (bid, where, short(t)))
+        # which texture is drawn on which model: a state entry that sets both (a block that is switched on:
+        # its own model with its own texture) pairs just those two; one that sets only the model (a picture
+        # of a moving machine) or only the texture pairs with what the block or the other entries set
+        def _tex(comp):
+            mi = comp.get("minecraft:material_instances")
+            return mi["*"].get("texture") if isinstance(mi, dict) and isinstance(mi.get("*"), dict) else None
+        def _geo(comp):
+            g = comp.get("minecraft:geometry"); return g if isinstance(g, str) else (g.get("identifier") if isinstance(g, dict) else None)
+        base = b.get("components", {}); entries = [p.get("components", {}) for p in b.get("permutations", [])]
+        only_tex = [_tex(c) for c in entries if _tex(c) and not _geo(c)]; only_geo = [_geo(c) for c in entries if _geo(c) and not _tex(c)]
+        pairs = {(t, g) for t in [_tex(base)] + only_tex for g in [_geo(base)] + only_geo} | {(_tex(c), _geo(c)) for c in entries if _tex(c) and _geo(c)}
         textures = []                                         # (key, way of drawing, picture or None)
         tex_size = None
         for key, how in looks:
@@ -752,7 +1064,7 @@ def main():
                     x0, y0 = max(0, math.floor(min(u0, u1) + 1e-6)), max(0, math.floor(min(v0, v1) + 1e-6))
                     box = (x0, y0, max(x0 + 1, math.ceil(max(u0, u1) - 1e-6)), max(y0 + 1, math.ceil(max(v0, v1) - 1e-6)))
                     for key, how, im, fn in textures:         # is anything of that piece of the texture not see-through?
-                        if im.size != (tw, th): continue      # (said below)
+                        if im.size != (tw, th) or (key, ident) not in pairs: continue      # (said below / never drawn together)
                         if (fn, box) not in alpha_seen: alpha_seen[(fn, box)] = alpha_of[fn].crop(box).getextrema()[1]
                         if alpha_seen[(fn, box)] == 0 and (k, face) not in HIDDEN_FACES.get(ident, ()):
                             face_probs.append("model %s, part %d: its %s face is cut from a piece of the texture %s that is fully see-through (at %s: alpha 0 everywhere) - the face would not show (or, drawn \"opaque\", show the hidden colour of those dots)" % (
@@ -767,6 +1079,7 @@ def main():
                 if length > LIMIT_LEN + 1e-6: fail("%s: model %s is %.2f px long along %s (more than %g)" % (bid, ident, length, ax, LIMIT_LEN))
                 if lo[i] < a - 1e-6 or hi[i] > z + 1e-6: fail("%s: model %s reaches %.2f..%.2f along %s (allowed %g..%g)" % (bid, ident, lo[i], hi[i], ax, a, z))
             for key, how, im, fn in textures:
+                if (key, ident) not in pairs: continue        # (never drawn together)
                 if (desc.get("texture_width"), desc.get("texture_height")) != tuple(im.size):
                     fail("%s: model %s is made for a %sx%s texture, the file of %s is %sx%s" % (bid, ident, desc.get("texture_width"), desc.get("texture_height"), key, im.size[0], im.size[1]))
         for p in face_probs[:6]: fail("%s: %s" % (bid, p))
@@ -852,6 +1165,28 @@ def main():
         print("8. NOT DONE: the older add-on %s could not be opened, so nothing was compared with it" % old)
     else:
         print("8. NOT DONE: no older add-on was given (--old <older .mcaddon>), so nothing was compared with the last release")
+    print("9. the blocks made from his models (v0.20.4), against the table typed in by hand: model, parts, texture, way of drawing, box, the four ways to face, the look while switched on")
+    try: print("  held against the table: %d blocks (%d of them placeable foods)" % (check_model_blocks(P, fail), len([b for b in MODEL_BLOCKS if b.startswith("cp:placed_") and b in P.blocks])))
+    except Exception as e: fail("the blocks of the table MODEL_BLOCKS could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
+    try: print("  names in texts/en_US.lang: %d of %d blocks" % (check_names(P, fail), len(P.blocks)))
+    except Exception as e: fail("the names of the blocks could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
+    known = set(MOVING) | set(MODEL_BLOCKS)
+    for bid in sorted(P.blocks):                                  # a block with states or a facing that no table knows
+        d = P.blocks[bid].get("description", {})
+        if bid not in known and (d.get("traits") or (bid.startswith("cp:placed_"))): fail("%s turns or is a placeable food, and no table of this checker names it" % bid)
+    print("10. the textures that move (textures/flipbook_textures.json), against the table typed in by hand: file, number of pictures, speed, every picture")
+    try: print("  held against the table: %d moving texture(s)" % check_flipbooks(P, fail))
+    except Exception as e: fail("the moving textures could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
+    if write_pins:
+        models, textures = pinned_things(P)
+        json.dump({"what": "check sums of the new models (one per part: place, size, the piece of the texture on each face) and of every dot of the new textures, "
+                           "written from an add-on whose models and textures were drawn and looked at; see check_blocks.py step 11",
+                   "version": P.version(), "models": models, "textures": textures}, open(PINS_FILE, "w"), indent=1, sort_keys=True)
+        print("11. WROTE %s: %d models, %d textures - only do this after looking at them" % (os.path.basename(PINS_FILE), len(models), len(textures)))
+    else:
+        print("11. the new models and textures as they were looked at (pinned.json): every part, every face's piece of the texture, every dot")
+        try: print("  held against the pins: %d models, %d textures" % check_pins(P, fail))
+        except Exception as e: fail("the pinned models and textures could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
     print("models checked:", seen_models)
     done()
 

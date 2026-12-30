@@ -17,7 +17,7 @@ RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
 # Step only the THIRD number from now on (0.20.1 -> 0.20.2 ...). A world whose saved pack version is gone finds a
 # higher third number by itself, but never a higher second number: it then runs without the mod and the mod's
 # items vanish from chests (measured on a real 1.26.71 server, see CLAUDE.md).
-VER=[0,20,3]; ENG=[1,21,80]
+VER=[0,20,4]; ENG=[1,21,80]
 VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----
@@ -108,7 +108,6 @@ json.dump(hotplate, open(os.path.join(OUT_BP,"blocks","cp_hot_plate.json"),"w"),
 # images. Do NOT regenerate these without being asked + given art. Their code is in git history
 # (commit 3f252fe and earlier) and can be restored verbatim if Cam sends textures.
 
-# ---- coffee + water filter: simple cube blocks (no custom model) so their GUIs are reachable ----
 def simple_block(ident, tex):
     return {"format_version":"1.21.80","minecraft:block":{
       "description":{"identifier":ident,"menu_category":{"category":"items"}},
@@ -116,8 +115,110 @@ def simple_block(ident, tex):
         "minecraft:geometry":"minecraft:geometry.full_block",
         "minecraft:material_instances":{"*":{"texture":tex}},
         "minecraft:destructible_by_mining":{"seconds_to_destroy":0.8}}}}
-json.dump(simple_block("cp:coffee","cp_coffee_block"), open(os.path.join(OUT_BP,"blocks","cp_coffee.json"),"w"), indent=1)
-json.dump(simple_block("cp:water_filter","cp_water_filter_block"), open(os.path.join(OUT_BP,"blocks","cp_water_filter.json"),"w"), indent=1)
+
+# ---- v0.20.4: the block models Cam sent (Water Filter, Knife Block, Coffee Machine, Air Fryer, Chocolate Fountain) ----
+# import_models.py turned his files (assets/uploads/) into the cp_<name>.geo.json / .png files here and wrote
+# imported_blocks.json (the outline of each model = the box a player bumps into and points at).
+# Up to v0.20.3 the Coffee Machine and the Water Filter were plain cubes. Their ids stay (cp:coffee,
+# cp:water_filter), so the ones standing in a world simply get the new look.
+# All five turn to face the player who puts them down. The table is Microsoft's (model front = north):
+# a block that was placed before has the state "south" = not turned, as it stood.
+IMPORTED=json.load(open(os.path.join(HERE,"imported_blocks.json")))
+FACING=[("north",180),("south",0),("east",90),("west",270)]
+def _facing_perms():
+    return [{"condition":"q.block_state('minecraft:cardinal_direction') == '%s'"%d,
+             "components":{"minecraft:transformation":{"rotation":[0,r,0]}}} for d,r in FACING]
+def _mat(tex, how="opaque"):
+    return {"*":{"texture":tex,"render_method":how,"face_dimming":True,"ambient_occlusion":True}}
+def model_block(ident, key, tex, seconds, on=None):
+    """A block with one of his models. on = (model key, texture, light) for the look while it is switched on."""
+    m=IMPORTED[key]; how=m.get("render","opaque")
+    desc={"identifier":ident,"menu_category":{"category":"items"},
+          "traits":{"minecraft:placement_direction":{"enabled_states":["minecraft:cardinal_direction"]}}}
+    perms=_facing_perms()
+    if on:
+        desc["states"]={"cp:on":[False,True]}
+        okey,otex,light=on
+        assert IMPORTED[okey]["box"]==m["box"], (key,okey)       # one outline, on or off
+        oc={"minecraft:material_instances":_mat(otex,how)}
+        if okey!=key: oc["minecraft:geometry"]="geometry.cp_"+okey
+        if light: oc["minecraft:light_emission"]=light
+        perms.append({"condition":"q.block_state('cp:on') == true","components":oc})
+    return {"format_version":"1.21.80","minecraft:block":{
+      "description":desc,
+      "components":{
+        "minecraft:geometry":"geometry.cp_"+key,
+        "minecraft:material_instances":_mat(tex,how),
+        "minecraft:collision_box":m["box"],
+        "minecraft:selection_box":m["box"],
+        "minecraft:destructible_by_mining":{"seconds_to_destroy":seconds}},
+      "permutations":perms}}
+NEW_BLOCKS={   # file name -> block
+ "cp_coffee":            model_block("cp:coffee","coffee","cp_coffee",0.8),
+ "cp_water_filter":      model_block("cp:water_filter","water_filter","cp_water_filter",0.8),
+ "cp_knife_block":       model_block("cp:knife_block","knife_block","cp_knife_block",0.6),
+ # Air Fryer: his two models are one shape with two fronts (idle / active). A tap switches between them.
+ "cp_air_fryer":         model_block("cp:air_fryer","air_fryer","cp_air_fryer",0.9,on=("air_fryer","cp_air_fryer_on",0)),
+ # Chocolate Fountain: off = his still model; on = his model with the chocolate, whose texture is 8 pictures
+ # that the game plays one after another (textures/flipbook_textures.json, as in his zip: 2 ticks a picture).
+ "cp_chocolate_fountain":model_block("cp:chocolate_fountain","chocolate_fountain_off","cp_chocolate_fountain_off",0.9,
+                                     on=("chocolate_fountain_on","cp_chocolate_fountain_on",0)),
+ # Slushy Maker: off = his empty model; on = his model with the ice, whose texture is 16 pictures of moving ice.
+ "cp_slushy_maker":      model_block("cp:slushy_maker","slushy_maker_empty","cp_slushy_maker_empty",0.9,
+                                     on=("slushy_maker","cp_slushy_maker",0)),
+}
+# His 170 placeable foods: eight shapes (plate, bowl, cup, fruit, bread, jar, cheese, tall glass), one texture
+# picture per food. 63 of them share their name with an item of the mod, and a block may not have an item's
+# id - so every one is cp:placed_<name>, shown as "<Name> (Block)". They are for putting down and looking at:
+# no tap, no eating (nothing he asked for is left out; nothing is made up).
+PLACED=IMPORTED["foods"]                     # name -> shape
+for _n,_shape in sorted(PLACED.items()):
+    NEW_BLOCKS["cp_placed_"+_n]=model_block("cp:placed_"+_n,"food_"+_shape,"cp_placed_"+_n,0.3)
+for _fn,_blk in NEW_BLOCKS.items():
+    json.dump(_blk, open(os.path.join(OUT_BP,"blocks",_fn+".json"),"w"), indent=1)
+NEW_GEOS=(["coffee","water_filter","knife_block","air_fryer","chocolate_fountain_off","chocolate_fountain_on",
+           "slushy_maker_empty","slushy_maker"]+["food_"+_s for _s in sorted(set(PLACED.values()))])
+NEW_TEX=(["cp_coffee","cp_water_filter","cp_knife_block","cp_air_fryer","cp_air_fryer_on",
+          "cp_chocolate_fountain_off","cp_chocolate_fountain_on","cp_slushy_maker_empty","cp_slushy_maker"]
+         +["cp_placed_"+_n for _n in sorted(PLACED)])
+# The textures that move: (the block texture it replaces, the file with the pictures one under the other, how many)
+FLIPBOOKS=[("cp_chocolate_fountain_on","cp_chocolate_fountain_on_flow",8),("cp_slushy_maker","cp_slushy_maker_animated",16)]
+for _tile,_strip,_n in FLIPBOOKS: assert IMPORTED[_tile[3:]]["frames"]==_n, _tile
+
+# ---- crafting recipes from his "assets and recipes" pack (v0.20.4) ----
+# Of its 11 recipes four are made at the crafting table from things the mod has: Hot Plate, Machete, Garlic
+# Bread and Tiramisu. Pattern and ingredients are his; the Bedrock layout needs "tags" and - from 1.20.10
+# on - "unlock", or the game refuses the recipe. In his pack a food that can be put down IS the food (one id),
+# so his "ciabatta", "brioche", "espresso" and "tiramisu" are the blocks cp:placed_<name> here.
+# Left out: Nachos Supreme (crafting, but there is no Tortilla Chips) and the six that belong to a machine
+# (coffee_brewing: Bubble Tea needs Tapioca Pearls, Matcha Latte needs Matcha Powder; stand_mixing: Churro
+# Dough, no Stand Mixer; deep_frying: Churros, no Deep Fryer; air_frying: Onion Rings need Sliced Onion,
+# Mozzarella Sticks have everything - but nothing says yet how the Air Fryer is filled and emptied).
+def shaped(name, pattern, key, result):
+    return {"format_version":"1.20.10","minecraft:recipe_shaped":{
+      "description":{"identifier":"cp:"+name},"tags":["crafting_table"],
+      "pattern":pattern,"key":{k:{"item":v} for k,v in key.items()},
+      "unlock":{"context":"AlwaysUnlocked"},
+      "result":{"item":result,"count":1}}}
+def shapeless(name, ingredients, result):
+    return {"format_version":"1.20.10","minecraft:recipe_shapeless":{
+      "description":{"identifier":"cp:"+name},"tags":["crafting_table"],
+      "ingredients":[{"item":i} for i in ingredients],
+      "unlock":{"context":"AlwaysUnlocked"},
+      "result":result}}
+os.makedirs(os.path.join(OUT_BP,"recipes"),exist_ok=True)
+json.dump(shapeless("garlic_bread",["cp:placed_ciabatta","cp:butter","cp:garlic"],{"item":"cp:garlic_bread","count":2}),
+          open(os.path.join(OUT_BP,"recipes","cp_garlic_bread.json"),"w"), indent=1)
+# (his file says "in any order" - shapeless. The milk bucket is used up: a real 1.26.71 server refuses a shapeless
+#  recipe that lists the empty bucket as a second result - "unsupported multiple output types for result list
+#  in shapeless" - and without that line nothing comes back. Only a shaped recipe can hand a bucket back.)
+json.dump(shapeless("tiramisu",["cp:placed_brioche","cp:placed_espresso","minecraft:milk_bucket","minecraft:cocoa_beans","minecraft:sugar"],
+                    {"item":"cp:placed_tiramisu","count":1}),
+          open(os.path.join(OUT_BP,"recipes","cp_tiramisu.json"),"w"), indent=1)
+json.dump(shaped("hot_plate",["III","IRI","CCC"],{"I":"minecraft:iron_ingot","R":"minecraft:redstone","C":"minecraft:cobblestone"},"cp:hot_plate"),
+          open(os.path.join(OUT_BP,"recipes","cp_hot_plate.json"),"w"), indent=1)
+json.dump(shaped("machete",["  I"," I ","S  "],{"I":"minecraft:iron_ingot","S":"minecraft:stick"},"cp:machete"),
+          open(os.path.join(OUT_BP,"recipes","cp_machete.json"),"w"), indent=1)
 
 # ---- cocoa tree set (Cam's EXACT Java models + textures) ----
 # log = full block (all faces cocoa_bark); leaves = full block, cutout; hanging pod = converted geo.
@@ -216,6 +317,8 @@ for i in range(16):   # 0 = at rest, 1..15 = one round of the movement
 shutil.copy(os.path.join(HERE,"cp_vending.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_vending.geo.json"))
 shutil.copy(os.path.join(HERE,"hot_plate.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_hot_plate.geo.json"))
 shutil.copy(os.path.join(HERE,"cocoa_pod_block.geo.json"), os.path.join(OUT_RP,"models","blocks","cp_cocoa_pod_block.geo.json"))
+for _g in NEW_GEOS:   # Cam's models (v0.20.4), written by import_models.py
+    shutil.copy(os.path.join(HERE,"cp_%s.geo.json"%_g), os.path.join(OUT_RP,"models","blocks","cp_%s.geo.json"%_g))
 
 # ---- RP textures ----
 shutil.copy(os.path.join(HERE,"cp_blender.png"), os.path.join(OUT_RP,"textures","blocks","cp_blender.png"))
@@ -229,12 +332,14 @@ shutil.copy(os.path.join(HERE,"cp_hot_plate.png"), os.path.join(OUT_RP,"textures
 shutil.copy(os.path.join(HERE,"cp_hot_plate_on.png"), os.path.join(OUT_RP,"textures","blocks","cp_hot_plate_on.png"))
 for t in ["cp_cocoa_bark","cp_cocoa_leaves","cp_cocoa_pod_block"]:
     shutil.copy(os.path.join(HERE,t+".png"), os.path.join(OUT_RP,"textures","blocks",t+".png"))
-# simple-block textures for coffee + water filter (their GUIs attach to these blocks)
-for t in ["cp_coffee_block","cp_water_filter_block"]:
+# the textures of Cam's models (v0.20.4), the 8 pictures of flowing chocolate and the 16 of moving ice
+for t in NEW_TEX+[_strip for _tile,_strip,_n in FLIPBOOKS]:
     shutil.copy(os.path.join(HERE,t+".png"), os.path.join(OUT_RP,"textures","blocks",t+".png"))
+# What moves, as in the flipbook_textures.json of his two zips (only the names are the mod's): 2 ticks a picture.
+json.dump([{"flipbook_texture":"textures/blocks/"+_strip,"atlas_tile":_tile,
+            "ticks_per_frame":2,"frames":list(range(_n)),"blend_frames":False} for _tile,_strip,_n in FLIPBOOKS],
+          open(os.path.join(OUT_RP,"textures","flipbook_textures.json"),"w"), indent=1)
 terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","texture_data":{
-  "cp_coffee_block":{"textures":"textures/blocks/cp_coffee_block"},
-  "cp_water_filter_block":{"textures":"textures/blocks/cp_water_filter_block"},
   "cp_blender":{"textures":"textures/blocks/cp_blender"},
   "cp_toaster":{"textures":"textures/blocks/cp_toaster"},
   "cp_microwave":{"textures":"textures/blocks/cp_microwave"},
@@ -247,6 +352,7 @@ terrain={"resource_pack_name":"cooking_plus","texture_name":"atlas.terrain","tex
   "cp_cocoa_bark":{"textures":"textures/blocks/cp_cocoa_bark"},
   "cp_cocoa_leaves":{"textures":"textures/blocks/cp_cocoa_leaves"},
   "cp_cocoa_pod_block":{"textures":"textures/blocks/cp_cocoa_pod_block"}}}
+for t in NEW_TEX: terrain["texture_data"][t]={"textures":"textures/blocks/"+t}
 terrain["texture_data"].update(dine_terrain)
 json.dump(terrain, open(os.path.join(OUT_RP,"textures","terrain_texture.json"),"w"), indent=1)
 
@@ -331,6 +437,10 @@ FOOD={
  "honey":(4,0.6),"maple_syrup":(4,0.6),"sugar_cube":(1,0.3),
  # v0.18: Cam's roast chicken sprite (creative inventory only for now, no recipe yet)
  "roast_chicken":(10,0.8),
+ # v0.20.4: from his Chocolate Fountain pack. A dipped food fills 2 more than the plain one
+ # (strawberry 2, vanilla apple 4, vanilla cookie 2, marshmallow 1).
+ "marshmallow":(1,0.3),"chocolate_dipped_strawberry":(4,0.6),"chocolate_dipped_marshmallow":(3,0.3),
+ "chocolate_dipped_apple":(6,0.6),"chocolate_dipped_cookie":(4,0.3),
 }
 # v0.20.3: Cam's Filtered Water Bucket (what the Water Filter gives). Made like the one in his own Water
 # Filter add-on: a drink that fills nothing, can always be drunk, hands the empty bucket back, does not stack.
@@ -404,7 +514,13 @@ print("custom items:",len(item_tex))
 tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:microwave.name=Microwave\n"
            "tile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
            "tile.cp:coffee.name=Coffee Machine\ntile.cp:water_filter.name=Water Filter\ntile.cp:hot_plate.name=Hot Plate\n"
-           "tile.cp:cocoa_log.name=Cocoa Log\ntile.cp:cocoa_leaves.name=Cocoa Leaves\ntile.cp:cocoa_pod_block.name=Hanging Cocoa Pod\n")
+           "tile.cp:cocoa_log.name=Cocoa Log\ntile.cp:cocoa_leaves.name=Cocoa Leaves\ntile.cp:cocoa_pod_block.name=Hanging Cocoa Pod\n"
+           "tile.cp:knife_block.name=Knife Block\ntile.cp:air_fryer.name=Air Fryer\ntile.cp:chocolate_fountain.name=Chocolate Fountain\n"
+           "tile.cp:slushy_maker.name=Slushy Maker\n")
+# A placeable food is named like the item of that name - except where the item is another thing (the item
+# cp:chai_tea is a tea bag, his block is a cup of chai; the item cp:onion is yellow, his block's onion is not).
+PLACED_NICE={"chai_tea":"Chai Tea","onion":"Onion","butter_block":"Butter"}
+tile_lang += "".join("tile.cp:placed_%s.name=%s (Block)\n"%(_n, PLACED_NICE.get(_n, NICE.get(_n, _n.replace("_"," ").title()))) for _n in sorted(PLACED))
 tile_lang += "\n".join(dine_lang) + "\n"
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
   tile_lang + "\n".join(item_lang) + "\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")

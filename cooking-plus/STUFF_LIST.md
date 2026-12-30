@@ -1,34 +1,211 @@
 # Cooking Plus - everything the mod adds
 
-Everything here is NOT vanilla Minecraft. Taken straight from the mod file (19 blocks + 286 items = 305 things).
+Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.4 (193 blocks + 298 items = 491 things).
 The name after the dash is what you type in commands, like `/give @s cp:taco`.
 
-## Machines (blocks you place and tap) (10)
+## Machines (blocks you place and tap) (13)
 
+- Air Fryer - `cp:air_fryer`
 - Blender - `cp:blender`
+- Chocolate Fountain - `cp:chocolate_fountain`
 - Coffee Machine - `cp:coffee`
 - Fridge - `cp:fridge`
 - Hot Plate - `cp:hot_plate`
 - Microwave - `cp:microwave`
 - Oven - `cp:oven`
+- Slushy Maker - `cp:slushy_maker`
 - Teapot - `cp:teapot`
 - Toaster - `cp:toaster`
 - Vending Machine - `cp:vending`
 - Water Filter - `cp:water_filter`
 
-## Other blocks (9)
+## Other blocks (10)
 
 - Bowl - `cp:bowl`
 - Cocoa Leaves - `cp:cocoa_leaves`
 - Cocoa Log - `cp:cocoa_log`
 - Drinking Glass - `cp:drinking_glass`
 - Hanging Cocoa Pod - `cp:cocoa_pod_block`
+- Knife Block - `cp:knife_block`
 - Mug - `cp:mug`
 - Plate - `cp:plate`
 - Sauce Boat - `cp:sauce_boat`
 - Serving Tray - `cp:serving_tray`
 
-## Ingredients, sauces and tools (not eaten) (26)
+## Foods you can put down (blocks to look at; they are not eaten) (170)
+
+- Alfajor (Block) - `cp:placed_alfajor`
+- Alfredo (Block) - `cp:placed_alfredo`
+- Americano (Block) - `cp:placed_americano`
+- Apple Cider (Block) - `cp:placed_apple_cider`
+- Arepa (Block) - `cp:placed_arepa`
+- Avocado (Block) - `cp:placed_avocado`
+- Bacon (Block) - `cp:placed_bacon`
+- Bagel (Block) - `cp:placed_bagel`
+- Baklava (Block) - `cp:placed_baklava`
+- Banana 1 (Block) - `cp:placed_banana_1`
+- Banana 2 (Block) - `cp:placed_banana_2`
+- Banana 3 (Block) - `cp:placed_banana_3`
+- Banana 4 (Block) - `cp:placed_banana_4`
+- Banana Peeled (Block) - `cp:placed_banana_peeled`
+- BBQ Sauce (Block) - `cp:placed_bbq_sauce`
+- Bibimbap (Block) - `cp:placed_bibimbap`
+- Black Coffee (Block) - `cp:placed_black_coffee`
+- Blackberry (Block) - `cp:placed_blackberry`
+- Blue Cheese (Block) - `cp:placed_blue_cheese`
+- Blueberry (Block) - `cp:placed_blueberry`
+- Brie Wheel (Block) - `cp:placed_brie_wheel`
+- Brioche (Block) - `cp:placed_brioche`
+- Broccoli (Block) - `cp:placed_broccoli`
+- Brownie (Block) - `cp:placed_brownie`
+- Bubble Tea (Block) - `cp:placed_bubble_tea`
+- Burger (Block) - `cp:placed_burger`
+- Burrito (Block) - `cp:placed_burrito`
+- Butter (Block) - `cp:placed_butter_block`
+- Cabbage (Block) - `cp:placed_cabbage`
+- Cafe Au Lait (Block) - `cp:placed_cafe_au_lait`
+- Cafe Mocha (Block) - `cp:placed_cafe_mocha`
+- Cannoli (Block) - `cp:placed_cannoli`
+- Cappuccino (Block) - `cp:placed_cappuccino`
+- Caramel Macchiato (Block) - `cp:placed_caramel_macchiato`
+- Cauliflower (Block) - `cp:placed_cauliflower`
+- Cereal (Block) - `cp:placed_cereal`
+- Chai Tea (Block) - `cp:placed_chai_tea`
+- Challah (Block) - `cp:placed_challah`
+- Cheese Wheel (Block) - `cp:placed_cheese_wheel`
+- Cheesecake (Block) - `cp:placed_cheesecake`
+- Cherry (Block) - `cp:placed_cherry`
+- Churros (Block) - `cp:placed_churros`
+- Ciabatta (Block) - `cp:placed_ciabatta`
+- Cinnamon Roll (Block) - `cp:placed_cinnamon_roll`
+- Cocoa Pod (Block) - `cp:placed_cocoa_pod`
+- Coconut (Block) - `cp:placed_coconut`
+- Cold Brew (Block) - `cp:placed_cold_brew`
+- Corn (Block) - `cp:placed_corn`
+- Corn Bread (Block) - `cp:placed_corn_bread`
+- Cranberry (Block) - `cp:placed_cranberry`
+- Creme Brulee (Block) - `cp:placed_creme_brulee`
+- Croissant (Block) - `cp:placed_croissant`
+- Cucumber (Block) - `cp:placed_cucumber`
+- Curry (Block) - `cp:placed_curry`
+- Cut Cocoa Pod (Block) - `cp:placed_cocoa_pod_cut`
+- Dirty Matcha Latte (Block) - `cp:placed_dirty_matcha_latte`
+- Donut (Block) - `cp:placed_donut`
+- Double Espresso (Block) - `cp:placed_double_espresso`
+- Dragonfruit (Block) - `cp:placed_dragonfruit`
+- Dumplings (Block) - `cp:placed_dumplings`
+- Eclair (Block) - `cp:placed_eclair`
+- Edamame (Block) - `cp:placed_edamame`
+- Eggplant (Block) - `cp:placed_eggplant`
+- Empanada (Block) - `cp:placed_empanada`
+- English Muffin (Block) - `cp:placed_english_muffin`
+- Espresso (Block) - `cp:placed_espresso`
+- Falafel (Block) - `cp:placed_falafel`
+- Flat White (Block) - `cp:placed_flat_white`
+- Focaccia (Block) - `cp:placed_focaccia`
+- Frappuccino (Block) - `cp:placed_frappuccino`
+- French Fries (Block) - `cp:placed_french_fries`
+- Fried Rice (Block) - `cp:placed_fried_rice`
+- Fudge Square (Block) - `cp:placed_fudge_square`
+- Garlic (Block) - `cp:placed_garlic`
+- Garlic Bread (Block) - `cp:placed_garlic_bread`
+- Granola Bar (Block) - `cp:placed_granola_bar`
+- Guacamole (Block) - `cp:placed_guacamole`
+- Gyro (Block) - `cp:placed_gyro`
+- Honey Jar (Block) - `cp:placed_honey_jar`
+- Horchata (Block) - `cp:placed_horchata`
+- Hot Chocolate (Block) - `cp:placed_hot_chocolate`
+- Hot Dog (Block) - `cp:placed_hot_dog`
+- Hummus Bowl (Block) - `cp:placed_hummus_bowl`
+- Iced Coffee (Block) - `cp:placed_iced_coffee`
+- Iced Latte (Block) - `cp:placed_iced_latte`
+- Iced Tea (Block) - `cp:placed_iced_tea`
+- Irish Coffee (Block) - `cp:placed_irish_coffee`
+- Jalapeno Poppers (Block) - `cp:placed_jalapeno_poppers`
+- Jam Jar (Block) - `cp:placed_jam_jar`
+- Jerky (Block) - `cp:placed_jerky`
+- Kimchi (Block) - `cp:placed_kimchi`
+- Kiwi (Block) - `cp:placed_kiwi`
+- Kombucha (Block) - `cp:placed_kombucha`
+- Latte (Block) - `cp:placed_latte`
+- Lemon (Block) - `cp:placed_lemon`
+- Lemonade Pitcher (Block) - `cp:placed_lemonade_pitcher`
+- Lime (Block) - `cp:placed_lime`
+- Macaron (Block) - `cp:placed_macaron`
+- Macchiato (Block) - `cp:placed_macchiato`
+- Mango (Block) - `cp:placed_mango`
+- Maple Syrup (Block) - `cp:placed_maple_syrup`
+- Marinara (Block) - `cp:placed_marinara`
+- Matcha Latte (Block) - `cp:placed_matcha_latte`
+- Milkshake (Block) - `cp:placed_milkshake`
+- Mochi (Block) - `cp:placed_mochi`
+- Mozzarella Ball (Block) - `cp:placed_mozzarella_ball`
+- Mozzarella Sticks (Block) - `cp:placed_mozzarella_sticks`
+- Muffin (Block) - `cp:placed_muffin`
+- Mustard (Block) - `cp:placed_mustard`
+- Naan (Block) - `cp:placed_naan`
+- Nachos Supreme (Block) - `cp:placed_nachos_supreme`
+- Nitro Cold Brew (Block) - `cp:placed_nitro_cold_brew`
+- Olive Bowl (Block) - `cp:placed_olive_bowl`
+- Olive Oil (Block) - `cp:placed_olive_oil`
+- Omelette (Block) - `cp:placed_omelette`
+- Onion (Block) - `cp:placed_onion`
+- Onion Rings (Block) - `cp:placed_onion_rings`
+- Orange (Block) - `cp:placed_orange`
+- Pad Thai (Block) - `cp:placed_pad_thai`
+- Pancakes (Block) - `cp:placed_pancakes`
+- Panna Cotta (Block) - `cp:placed_panna_cotta`
+- Pavlova (Block) - `cp:placed_pavlova`
+- Peach (Block) - `cp:placed_peach`
+- Pear (Block) - `cp:placed_pear`
+- Pesto (Block) - `cp:placed_pesto`
+- Pho (Block) - `cp:placed_pho`
+- Pickle Jar (Block) - `cp:placed_pickle_jar`
+- Pickled Ginger (Block) - `cp:placed_pickled_ginger`
+- Pie Slice (Block) - `cp:placed_pie_slice`
+- Pineapple (Block) - `cp:placed_pineapple`
+- Pita (Block) - `cp:placed_pita`
+- Pizza Slice (Block) - `cp:placed_pizza_slice`
+- Plum (Block) - `cp:placed_plum`
+- Pomegranate (Block) - `cp:placed_pomegranate`
+- Potato Skins (Block) - `cp:placed_potato_skins`
+- Pretzel (Block) - `cp:placed_pretzel`
+- Prosciutto (Block) - `cp:placed_prosciutto`
+- Pumpkin Spice Latte (Block) - `cp:placed_pumpkin_spice_latte`
+- Radish (Block) - `cp:placed_radish`
+- Ramen (Block) - `cp:placed_ramen`
+- Ranch (Block) - `cp:placed_ranch`
+- Raspberry (Block) - `cp:placed_raspberry`
+- Red Bell Pepper (Block) - `cp:placed_bell_pepper`
+- Red Eye (Block) - `cp:placed_red_eye`
+- Rice Cake (Block) - `cp:placed_rice_cake`
+- Salami Slices (Block) - `cp:placed_salami_slices`
+- Salsa (Block) - `cp:placed_salsa`
+- Samosa (Block) - `cp:placed_samosa`
+- Sauerkraut (Block) - `cp:placed_sauerkraut`
+- Shawarma (Block) - `cp:placed_shawarma`
+- Smoothie (Block) - `cp:placed_smoothie`
+- Smoothie Bowl (Block) - `cp:placed_smoothie_bowl`
+- Soup (Block) - `cp:placed_soup`
+- Sourdough Boule (Block) - `cp:placed_sourdough_boule`
+- Soy Sauce (Block) - `cp:placed_soy_sauce`
+- Sriracha (Block) - `cp:placed_sriracha`
+- Stew (Block) - `cp:placed_stew`
+- Strawberry (Block) - `cp:placed_strawberry`
+- Sushi Rolls (Block) - `cp:placed_sushi`
+- Taco (Block) - `cp:placed_taco`
+- Teriyaki (Block) - `cp:placed_teriyaki`
+- Tiramisu (Block) - `cp:placed_tiramisu`
+- Toast Butter (Block) - `cp:placed_toast_butter`
+- Tomato (Block) - `cp:placed_tomato`
+- Trail Mix (Block) - `cp:placed_trail_mix`
+- Truffle Chocolate (Block) - `cp:placed_truffle_chocolate`
+- Turkish Coffee (Block) - `cp:placed_turkish_coffee`
+- Vienna Coffee (Block) - `cp:placed_vienna_coffee`
+- Vinegar (Block) - `cp:placed_vinegar`
+- Waffle (Block) - `cp:placed_waffle`
+
+## Ingredients, sauces and tools (not eaten) (33)
 
 - Acorn - `cp:acorn`
 - BBQ Sauce - `cp:bbq_sauce`
@@ -43,9 +220,14 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Cut Cocoa Pod - `cp:cocoa_pod_cut`
 - Dough - `cp:dough`
 - Egg - `cp:egg`
+- Empty Slushy Cup - `cp:empty_slushy_cup`
 - Flour - `cp:flour`
+- Fruit Syrup - `cp:fruit_syrup`
 - Hot Sauce - `cp:hot_sauce`
+- Ice - `cp:ice`
 - Ketchup - `cp:ketchup`
+- Liquid Chocolate - `cp:liquid_chocolate`
+- Liquid Sugar - `cp:liquid_sugar`
 - Machete - `cp:machete`
 - Mayonnaise - `cp:mayo_jar`
 - Mustard - `cp:mustard`
@@ -53,11 +235,13 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Pasta - `cp:pasta`
 - Pink Salt - `cp:pink_salt`
 - Salt - `cp:salt`
+- Slushy Mixture - `cp:slushy_mixture`
 - Soy Sauce - `cp:soy_sauce`
 - Strawberry Jam - `cp:strawberry_jam`
+- Straws - `cp:straws`
 - Yeast - `cp:yeast`
 
-## Foods and drinks (you can eat or drink these) (260)
+## Foods and drinks (you can eat or drink these) (265)
 
 - Aether Fruit Pie - `cp:aether_pie`
 - Amethyst Truffle - `cp:amethyst_truffle`
@@ -118,6 +302,10 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Chicken Noodle Soup - `cp:chicken_noodle_soup`
 - Chicken Nuggets - `cp:chicken_nuggets`
 - Chili - `cp:chili`
+- Chocolate Dipped Apple - `cp:chocolate_dipped_apple`
+- Chocolate Dipped Cookie - `cp:chocolate_dipped_cookie`
+- Chocolate Dipped Marshmallow - `cp:chocolate_dipped_marshmallow`
+- Chocolate Dipped Strawberry - `cp:chocolate_dipped_strawberry`
 - Chocolate Donut - `cp:chocolate_donut`
 - Cinnamon Roll - `cp:cinnamon_roll`
 - Citrus Tea Bag - `cp:citrus_tea`
@@ -207,6 +395,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Mango - `cp:mango`
 - Mangosteen - `cp:mangosteen`
 - Maple Syrup - `cp:maple_syrup`
+- Marshmallow - `cp:marshmallow`
 - Matcha Tea Bag - `cp:matcha_tea`
 - Melted Popsicle - `cp:popsicle_melted`
 - Milkshake - `cp:milkshake`

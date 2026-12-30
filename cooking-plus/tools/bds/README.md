@@ -170,9 +170,28 @@ the script in small wrong ways: steps with letter digits and the last step, flam
 brew uses up a fire level, live parts in the plain list, the make button with only some of the things,
 a live part pressed on a screen that is out of date, coal under a half-done tea.
 
-Before a file goes out, run all eleven (`taps_and_eating`, `held_items`, `painted_menus`,
+`play/new_blocks.js` (since v0.20.4, 21 cases) checks the blocks made from Cam's models: the 170 placeable
+foods, the Slushy Maker, the Chocolate Fountain, the Air Fryer and the Knife Block are in the game and can
+stand turned four ways; a player who puts one down gets it turned the way he looks; the fountain switches
+on with a tap, dips one strawberry / marshmallow / apple / cookie per tap while it runs (Survival: one is
+used up; Creative: none; full pockets: the dipped one lies at the player's feet) and switches off with a
+tap with an empty hand or with Liquid Chocolate (a tap with anything else leaves it running); the Air Fryer
+and the Slushy Maker switch on and off; the game itself crafts his four recipes in a Crafter block (filled
+with `replaceitem block ... slot.container <n>`, started by a redstone block on top) and crafts nothing
+when an ingredient is missing; "use" with eggs in the hand
+throws nothing at a fountain; a tap another add-on refused switches nothing; each block drops itself.
+
+`play/update_data.js` (written by the review of v0.20.4) is for one step only, v0.20.3 -> v0.20.4, where
+the Coffee Machine and the Water Filter turned from cubes into models: run it with
+`HOOK_OLD=1 OLD_ADDON=<the v0.20.3 file>` in front (`HOOK_OLD=1` adds the test hook to the OLD pack too, so
+the test can read what the old script saved). First start: coffee made, two filters with a waiting bucket.
+Second start: the same data is saved, the screens show it, the bucket is handed out once, a broken filter
+drops its bucket.
+
+Before a file goes out, run all twelve (`taps_and_eating`, `held_items`, `painted_menus`,
 `live_machines`, `hand_out`, `reload`, `protected`, `block_motion`, `left_moving`, `update`,
-`edge_cases`), each into its own new folder.
+`edge_cases`, `new_blocks`), each into its own new folder. Run `update` twice: once with the last
+release as `OLD_ADDON` and once with an older one.
 
 For all of them, `hook.js` (appended to a COPY of the pack script) answers `form.show()` from a queue and
 reports forms, chat lines, sounds, action-bar texts and commands as script events; an answer can be a

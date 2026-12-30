@@ -22,7 +22,11 @@ const BLOCKS = ['cp:blender', 'cp:bowl', 'cp:cocoa_leaves', 'cp:cocoa_log', 'cp:
 const MID = [['cp:fridge', 4, -2, 6], ['cp:microwave', 2, 0, 6], ['cp:teapot', 3, 2, 6], ['cp:toaster', 4, -2, 10], ['cp:oven', 3, 0, 10], ['cp:blender', 2, 2, 10]];   // (not picture 1: the new movement starts with 1, the test could not tell the two apart)
 const ROUNDS = { 'cp:microwave': 3, 'cp:toaster': 3, 'cp:oven': 4, 'cp:teapot': 5, 'cp:blender': 5 };
 const FOOD = [['cp:hot_dog', 3], ['cp:tea', 1], ['cp:bread_loaf', 5], ['cp:ketchup', 2]];
-const NEW_ITEM = 'cp:filtered_water_bucket';              // only v0.20.3 and later have it
+// Since v0.20.4 the Coffee Machine and the Water Filter are his models and turn to face the player. One that an
+// older version put down had no such state: it must come back as the same block, not turned ("south").
+const TURNS = ['cp:coffee', 'cp:water_filter'];
+const kept = s => TURNS.includes(s) ? s + '{"minecraft:cardinal_direction":"south"}' : s;
+const NEW_ITEM = 'cp:marshmallow';                       // only v0.20.4 and later have it (OLD_ADDON must be older than that)
 const CHEST = { x: C.x + 6, y: C.y, z: 8 };
 const rowAt = i => ({ x: C.x - 9 + i, y: C.y, z: 2 });
 const midAt = m => ({ x: C.x + m[2], y: C.y, z: m[3] });
@@ -61,8 +65,9 @@ function* run(dim) {
   const left = JSON.parse(world.getDynamicProperty('update:left'));
   yield 40;                                                 // (nobody is in the world yet: the new version leaves everything as it finds it)
   verdict('the world now runs the NEW version (it knows ' + NEW_ITEM + ')', knows(NEW_ITEM), 'knows it: ' + knows(NEW_ITEM));
+  const want = left.row.map(kept);
   const now = { row: BLOCKS.map((id, i) => st(dim, rowAt(i))), mid: MID.map(m => st(dim, midAt(m))), chest: chestList(dim) };
-  verdict('every block still stands, as the same block and in the same state', same(now.row, left.row), j(now.row.map((s, i) => s === left.row[i] ? 'same' : left.row[i] + ' -> ' + s)));
+  verdict('every block still stands, as the same block and in the same state (a Coffee Machine / Water Filter from before v0.20.4: not turned)', same(now.row, want), j(now.row.map((s, i) => s === left.row[i] ? 'same' : left.row[i] + ' -> ' + s)));
   verdict('the six machines left in the middle of a movement are still on the picture they were left on (nobody is in the world yet)', same(now.mid, left.mid), j(now.mid.map((s, i) => s === left.mid[i] ? s : left.mid[i] + ' -> ' + s)));
   verdict('the chest still holds the mod\'s food', same(now.chest.map(String), left.chest.map(String)), j(now.chest));
 
@@ -80,7 +85,7 @@ function* run(dim) {
     return go > 0 && go + way.length <= 45 && same(l.slice(go, go + way.length), way) && l.slice(go + way.length).every(v => v === 0); });
   const blocksNow = BLOCKS.map((id, i) => st(dim, rowAt(i)));
   verdict('a player joins: within 45 ticks the six machines have come to rest by themselves - picture by picture, no jump (the door shuts, a round is played to its end) - and no other block changed',
-    rested.every(Boolean) && same(blocksNow, left.row), j(MID.map((m, i) => m[0] + ': ' + m[1] + ' for ' + setOff[i] + ' ticks, then ' + (rested[i] ? ways[i].length + ' pictures to rest' : j(seen[i].slice(0, 60))))) + ' | other blocks the same: ' + same(blocksNow, left.row));
+    rested.every(Boolean) && same(blocksNow, want), j(MID.map((m, i) => m[0] + ': ' + m[1] + ' for ' + setOff[i] + ' ticks, then ' + (rested[i] ? ways[i].length + ' pictures to rest' : j(seen[i].slice(0, 60))))) + ' | other blocks the same: ' + same(blocksNow, want));
 
   // a tap on each of them: it moves the new way and comes to rest
   for (const m of MID) {

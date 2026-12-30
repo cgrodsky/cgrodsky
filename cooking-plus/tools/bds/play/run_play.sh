@@ -38,7 +38,8 @@ cat > "$W/tester/manifest.json" <<'JSON'
  "dependencies":[{"module_name":"@minecraft/server","version":"beta"},{"module_name":"@minecraft/server-gametest","version":"beta"}]}
 JSON
 FIRST="$W/pack"                                                       # the add-on the world is made with
-if [ -n "$OLD_ADDON" ]; then mkdir -p "$W/old"; unzip -q "$OLD_ADDON" -d "$W/old"; FIRST="$W/old"; fi   # (an older file gets no test hook)
+# (an older file gets no test hook - unless HOOK_OLD=1 asks for it: update_data.js reads what the OLD script saved)
+if [ -n "$OLD_ADDON" ]; then mkdir -p "$W/old"; unzip -q "$OLD_ADDON" -d "$W/old"; FIRST="$W/old"; [ -z "$HOOK_OLD" ] || cat "$HERE/hook.js" >> "$W/old/CookingPlus_BP/scripts/main.js"; fi
 # the world's pack list: the tester first, then the add-on (PACK_ORDER=mod-first turns that round - see play/protected.js)
 if [ "$PACK_ORDER" = "mod-first" ]; then BPS="--bp main=$FIRST/CookingPlus_BP --bp tester=$W/tester"; else BPS="--bp tester=$W/tester --bp main=$FIRST/CookingPlus_BP"; fi
 python3 -I "$TOOLS/bds_setup.py" "$BASE" "$W/run" w $BPS --rp main="$FIRST/CookingPlus_RP" > "$W/setup.log"

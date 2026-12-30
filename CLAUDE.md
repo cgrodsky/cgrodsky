@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20.3** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.4** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -78,7 +78,7 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
 - Its manifest dependencies stay `"beta"`.
-- **Version numbers: from now on step only the THIRD number** (`VER` 0.20.3 -> 0.20.4 -> ...), never
+- **Version numbers: from now on step only the THIRD number** (`VER` 0.20.4 -> 0.20.5 -> ...), never
   hand out a number lower than one already handed out, and never two different files with one version.
   How a world finds its pack (measured on a real 1.26.71 server; the game app could not be tested): the
   exact version it was saved with; if that is gone, the smallest higher third number with the same first
@@ -86,7 +86,7 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   WITHOUT the mod and the mod's items are deleted from chests in loaded areas (placed blocks and
   dropped items survive). 0.18 -> 0.19 -> 0.20 were all such steps. With old and new both installed
   the world stays on the old one until its Behavior AND Resource pack are switched.
-- Both pack names carry the version (`Cooking Plus v0.20.3`, from `VTXT` in the build script), so two
+- Both pack names carry the version (`Cooking Plus v0.20.4`, from `VTXT` in the build script), so two
   installed versions can be told apart. Update note to hand over with every file: copy the world first,
   import the new file WITHOUT deleting the old pack, then check in the world's settings that Behavior
   Packs and Resource Packs both show the new name before pressing Play; "pack missing" = do not open.
@@ -105,9 +105,16 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   off by unloading or by closing the world is put right; `play/update.js` with
   `OLD_ADDON=<an older cooking-plus.mcaddon>` in front of the command: a world made with the older
   file keeps every block, state and chest item when the new files take its place;
-  `play/edge_cases.js`: the corners a review found unguarded).
-  Run all eleven before a file goes out (each into its own new folder; the last line must be
-  `--- clean`); up to three servers at once work fine.
+  `play/edge_cases.js`: the corners a review found unguarded; `play/new_blocks.js`: the blocks made
+  from Cam's models - there, turned four ways, the fountain's dipping, the switches, his crafting
+  recipes made by the game in a Crafter block).
+  One more, only for the step from v0.20.3 (the two cubes that became models):
+  `HOOK_OLD=1 OLD_ADDON=<v0.20.3 file> run_play.sh <bds_base> <new folder> play/update_data.js` -
+  what the Coffee Machine and the Water Filter hold is still there after the update (`HOOK_OLD=1` puts
+  the test hook into the old pack too, so the test can read what the old script saved).
+  Run all twelve before a file goes out (each into its own new folder; the last line must be
+  `--- clean`; `update` once with the last release and once with an older one); up to three servers
+  at once work fine.
   Each scenario says in its first lines what a full run of it is (`// starts: 2`, `// needs: OLD_ADDON`,
   `// verdicts: 3 4` = how many verdicts each start must give) and `run_play.sh` holds the run to that:
   a run with a start missing, a start that gave fewer verdicts, or a server that did not stop the
@@ -267,11 +274,51 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
     **For a release always give `--old`** (without it the run says that it is not the release
     check). A movement changed on purpose needs its table entry typed in - do not derive the tables
     from the generators. `tools/blocks/selftest_check_blocks.py <addon> <new folder> --old <file>`
-    makes 77 broken copies and looks that each is noticed with the words that belong to its fault
+    makes 157 broken copies and looks that each is noticed with the words that belong to its fault
     (a review's 80 broken add-ons are all noticed too). Looks are NOT checked: after changing a
     movement draw it (`cpmodel.sheet`) and look. `python3 cooking-plus/tools/blocks/front_view.py cooking-plus/build
     <new folder>` draws what the preview sheets hide: the Microwave straight from the front with the
     door left out (light, plate, food), its plate alone, the Blender's inside and its blades alone.
+- **Blocks made from Cam's models (v0.20.4).** `python3 cooking-plus/build/import_models.py` turns his
+  files in `assets/uploads/` into `build/cp_<name>.geo.json`, `build/cp_<name>.png` and
+  `build/imported_blocks.json` (parts, outline = the block's box, how it is drawn); `--check` only
+  compares. The build reads those files, never the uploads. What is in:
+  - Water Filter and Coffee Machine (ids kept: `cp:water_filter`, `cp:coffee`; cubes up to v0.20.3),
+    Knife Block, Air Fryer, Chocolate Fountain, Slushy Maker, and 170 placeable foods
+    `cp:placed_<name>` in eight shapes (a block may not have an item's id, and 63 of the names are
+    items). All turn to face the player (trait + four rotations, see the platform rules).
+  - A block that is switched on has the state `cp:on` (a permutation swaps the texture, and for the
+    fountain and the Slushy Maker the model too). `flipOn()` in `cp_main.js`; the three are in
+    `TAP_BLOCKS`. Fountain: off + any tap = on; on + a tap with a thing from `DIPS` in the hand = one
+    dipped food; on + an empty hand or Liquid Chocolate = off (the note in his zip); on + anything else
+    = nothing (so the dipped food in the hand does not switch it off).
+  - Crafting recipes from his files (`recipes/`): Hot Plate, Machete, Garlic Bread, Tiramisu. In his
+    pack a placeable food IS the food, so an ingredient like his `ciabatta` is `cp:placed_ciabatta`.
+  - Rules the converter keeps (it stops if one breaks): Blockbench projects are converted the way
+    Blockbench exports (X mirrored, up/down UVs reversed) - the `.geo.json` files inside his zips are
+    mirror images of his own projects, so the `.bbmodel` files are the source. All face positions of a
+    model are rounded to one decimal TOGETHER and keep their order (`snap_boxes`: no part thinner
+    than 0.1, a face that could be seen in front of another stays at least 0.1 in front - rounding
+    part by part doubled the faces lying in one plane). The still and the running model of one
+    block are rounded TOGETHER (`snap_models`), so a part both have does not move when the block is
+    switched. Faces he put in one plane himself stay there. See-through dots of a texture that no face
+    shows are filled with the colour next to them so the block can be drawn `"opaque"`; a dot that a
+    face shows is never changed. His clear glass (the coffee pot, the tall glasses) keeps its alpha
+    and those blocks are drawn `"blend"`.
+  - Textures that move: `textures/flipbook_textures.json` (see the platform rules). The block's
+    texture file is the first picture of the tall file.
+  - `check_blocks.py` holds all of this against hand tables (`MODEL_BLOCKS`, `PLACED`, `FLIPBOOKS`,
+    `HARDNESS`, `SAME_PARTS`) and, as step 11, against `tools/blocks/pinned.json`: a check sum of every
+    part of every new model (place, size, each face's piece of the texture) and of every dot of every
+    new texture, per picture for the moving ones. The tables alone did not notice a mirrored model, a
+    moved inner part, two swapped pictures or a strip played backwards (a review made 30 such copies).
+    The pins were written from the build whose models a review had compared with his Blockbench files
+    face by face. After a change made on purpose: draw the models, LOOK, then
+    `check_blocks.py <addon> --write-pins`. Never write the pins just to make a run pass.
+  - `python3 cooking-plus/tools/stuff_list.py` writes `STUFF_LIST.md` from the built add-on.
+  - `cooking-plus/tools/sprites/slushy_items_from_sheet.py` reads item pictures out of his JPEG sheet
+    (one painted dot = about 16 screen dots; the Straws have their own grid, measured on the sheet:
+    two dots per stripe, three per row. Never scale a pixel painting down - it blurs; find its grid).
 - **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
   the plain files on, so they are NOT in git (`.gitignore`; names and sources in
   `cooking-plus/assets/uploads/sounds/SOURCES.md`). `python3 cooking-plus/tools/sounds/make_sounds.py`
@@ -350,6 +397,22 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
     `(((a) = (b)) and ((c) = (d)))` is NOT "both": never join several bracketed comparisons with
     `and` / `or` in one rule. Chain instead: `(title - 'a' - 'b')` works from the left (measured).
   - A text and a number are equal only when both are "nothing" (empty text / 0).
+- **The dedicated server does not read the resource pack's block files.** A `flipbook_textures.json`
+  that is not even JSON, a block that asks for a model that does not exist, a texture key missing from
+  `terrain_texture.json`, a box 20 px high: no log line (planted and run on 1.26.71). It does report too
+  many state values, a bad `render_method`, a condition on an unknown state, the old icon form, a recipe
+  without `unlock` and a recipe whose result does not exist. So "the server gave no warning" says
+  nothing about models, textures or moving textures: only `check_blocks.py` and a game client do.
+- **A block texture that moves (flipbook)** - the shape below is the one in Cam's zips and in published
+  packs; NOT confirmed by the server (see above) or by a client here: the
+  resource pack's `textures/flipbook_textures.json` is a list of
+  `{"flipbook_texture": "textures/blocks/<tall file>", "atlas_tile": "<key of terrain_texture.json>",
+  "ticks_per_frame": 2, "frames": [0, 1, ...], "blend_frames": false}`; the tall file holds the
+  pictures one under the other, each as big as the tile's own texture. A block shows it by using that
+  texture key. (How a game client draws it on a block with its own model was not seen here.)
+- **A simulated player puts a block down with** `useItemInSlotOnBlock(slot, <floor block>, Direction.Up)`;
+  with the trait `minecraft:placement_direction` the state then reads the way the player looks
+  (yaw 180 = north, 0 = south, -90 = east, 90 = west; seen on 1.26.71).
 - **Do NOT add a custom block COMPONENT (Custom Components V2) at block `format_version`
   1.21.80** — the flattened form is experiment-gated / mid-transition there, and a bad/
   unregistered component reference makes the block **fail to load (vanish)**. For block
@@ -377,7 +440,14 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   `"unlock": {"context": "AlwaysUnlocked"}` (an object, not inside an array) or a list like
   `[{"item": "minecraft:wheat"}]`. Every vanilla recipe at 1.20.10+ has one.
 - **Crafting does not hand empty buckets back by itself.** List them as a second result, like the
-  vanilla cake: `"result": [{...}, {"item": "minecraft:bucket", "count": 2, "data": 0}]`.
+  vanilla cake: `"result": [{...}, {"item": "minecraft:bucket", "count": 2, "data": 0}]`. **Only a
+  SHAPED recipe may do that:** a shapeless one with two kinds of result is refused by a real 1.26.71
+  server (`unsupported multiple output types for result list in shapeless`), and with one result the
+  bucket is simply used up.
+- **Testing a crafting recipe on the server:** put a `minecraft:crafter` down, fill it with
+  `replaceitem block <x y z> slot.container <0..8> <item> 1`, set a `minecraft:redstone_block` on top:
+  after about a second the result lies next to it (a Crafter has no inventory component for scripts).
+  A block's item works as an ingredient (`cp:placed_ciabatta`).
 - **Blockbench exports Bedrock geometry with X mirrored** (`origin.x = -(from.x + size.x)`) **and
   the up/down face UVs reversed** (`uv += uv_size; uv_size = -uv_size`). A converter that skips this
   gives a model that is a mirror image of what Blockbench shows.

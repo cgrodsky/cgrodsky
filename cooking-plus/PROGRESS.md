@@ -482,3 +482,98 @@ Every piece that shows is cut from Cam's own pictures (nothing drawn new).
 - Left for Cam to send: `popcorn_maker_top.png` is saved (`assets/uploads/`) - a block needs its sides
   or a model too. `baguette.png` and `roast-turkey.png` are the same files the mod already has. The
   right name for "Tomed Sandwich" (`cp:tome_sandwich`), if that was a typo.
+
+## v0.20.4 (Dec 30) - Cam's new models: Water Filter, Knife Block, Coffee Machine, Air Fryer, Chocolate Fountain, Slushy Maker, 170 foods to put down
+
+Cam sent (mostly without words) his Blockbench models, three zips of models and textures, the chocolate
+fountain pack, the slushy pack and a sheet of slushy item pictures. Said: "if you tap on the chocolate
+fountain, it turns on, like with the animated texture, and you can dip anything in it" (the things he
+sends pictures for), "Some are duplicates. I didn't know which ones." and "Ignore textures we already
+have." Everything below is his model and his texture; nothing is drawn new.
+
+- **Water Filter and Coffee Machine** are his 3D models now (plain cubes before). Same block ids, so the
+  ones standing in a world simply get the new look and keep what they hold. One thing to know: a cube had
+  no front, so every one that already stands shows its front to the NORTH after the update. To turn one:
+  take out what it holds, break it, put it down again while facing it.
+- **Knife Block** (new, decoration), **Air Fryer** (new; a tap switches between his idle and his active
+  front), **Slushy Maker** (new; a tap switches between his empty model and his model with the ice,
+  whose texture is 16 pictures that the game plays), **Chocolate Fountain** (new; a tap switches it on:
+  his model with the chocolate, 8 pictures that the game plays. While it runs, a tap with a Strawberry,
+  Marshmallow, Apple or Cookie in the hand dips ONE and hands out the dipped food; a tap with an empty
+  hand - or with Liquid Chocolate - switches it off, as the note in his zip says; a tap with anything
+  else does nothing, so the dipped food in the hand never switches it off by accident).
+- **170 foods to put down** (`cp:placed_<name>`, shown as "<Name> (Block)"): his eight shapes (plate,
+  bowl, cup, fruit, bread, jar, cheese wheel, tall glass), each with its own texture. They are blocks to
+  look at - no tap, no eating. 63 of them have the name of a food item of the mod; a block may not have
+  an item's id, so every one got the `placed_` name. Three got a name of their own because the item of
+  that name is another thing: Chai Tea (the item is a tea bag, his block a cup), Onion (the item is the
+  yellow one, his block's is not), Butter.
+- Every new block turns to face the player who puts it down.
+- **New items:** Marshmallow, Liquid Chocolate, Chocolate Dipped Strawberry / Marshmallow / Apple /
+  Cookie (his 16 x 16 pictures, byte for byte); Liquid Sugar, Fruit Syrup, Ice, Slushy Mixture, Empty
+  Slushy Cup, Straws (read out of his sheet, see below). All in the creative inventory.
+- **Recipes** from his pack, all at the crafting table: Hot Plate (top row 3 iron ingots, middle row
+  iron - redstone - iron, bottom row 3 cobblestone), Machete (2 iron ingots and a stick, in a diagonal),
+  Garlic Bread (Ciabatta + Butter + Garlic, any order, makes 2) and Tiramisu (Brioche + Espresso + milk
+  bucket + cocoa beans + sugar, any order). In his pack a food that can be put down IS the food, so his
+  Ciabatta, Brioche, Espresso and Tiramisu are the "(Block)" ones here. **The milk bucket is used up by
+  the Tiramisu:** the game refuses a recipe "in any order" that also hands back an empty bucket
+  (measured on the server); only a recipe with fixed places can do that.
+- **Duplicates:** the second and third Chocolate Fountain zip, the second `knife_block.bbmodel` and the
+  second `water_filter.bbmodel` were the same files again. The 28 machine and cocoa textures in the big
+  textures zip are the same as in the "assets and recipes" zip. The slushy picture he attached is the
+  same as the one inside the slushy zip. The sheet's Filtered Water was left out (the mod has his
+  Filtered Water Bucket), and the fountain zip's small strawberry too (the mod has his strawberry).
+- **How the files were made** (`build/import_models.py`, run once, `--check` compares): Blockbench
+  projects are converted the way Blockbench itself exports (left and right as he sees them). The game
+  rounds a model's numbers to one decimal place; his models have parts as thin as 0.03, so all faces of a
+  model are rounded together and keep their order (no part vanishes, nothing that lay in front of
+  something ends up inside it). His textures are see-through where no face looks; those dots are filled
+  with the colour next to them so the blocks can be drawn solid (no pin holes, no vanishing at a
+  distance). Dots that a face shows are never touched - the script stops if one would be.
+- **The slushy items** come from a JPEG sheet, not from PNG files. Five of them have a clean grid (one
+  painted dot = about 16 screen dots) and were read out dot by dot (they are up to 17 x 18 dots, so
+  each got an 18 x 18 picture). The **Straws** are painted finer and not in even squares (six straws of
+  four stripes each, about 11.6 / 9.7 / 9.7 / 11.6 screen dots wide, rows 16.1 high), so they are read on
+  their own grid: two dots across per stripe, three down per row, 48 x 51 dots - flat colours and hard
+  edges as he painted them (a review showed that the first try, a scaled-down cut-out, was blurred). The
+  little steps at the caps are half a row high and land on the nearest dot. JPEG shifts a colour by two or
+  three levels; squares within 4 levels of each other got one colour. With the real PNG files all six
+  would be exact.
+- **Not done, and why:** 7 of his 11 recipes. Nachos Supreme needs Tortilla Chips, which the mod does not
+  have. The other six belong to a machine: Bubble Tea (needs Tapioca Pearls) and Matcha Latte (needs Matcha
+  Powder) to coffee brewing, Churro Dough to a Stand Mixer and Churros to a Deep Fryer (neither exists),
+  Onion Rings (need Sliced Onion) and Mozzarella Sticks (everything is there) to the Air Fryer - and
+  nothing says yet how the Air Fryer is filled and emptied. The Air Fryer and the Slushy Maker switch on
+  and off but make nothing yet (no finished slushy picture, nothing said about how they should work).
+  Marshmallow, Liquid Chocolate and the slushy things can only be taken from the creative inventory; the
+  170 foods to put down too, apart from the Tiramisu. More things to dip: send the pictures.
+- **Checked:** the game's own server (1.26.71) loads every block, item and recipe without a warning; a
+  simulated player there taps, dips (Survival, Creative, full pockets, the last one of a stack), puts
+  blocks down facing four ways and breaks them, and the game itself crafts the four recipes in a Crafter
+  block (`tools/bds/play/new_blocks.js`, 21 cases); a world made with v0.20.3 and one made with v0.20.2
+  keep every block and item. `tools/blocks/check_blocks.py` got hand tables for the new blocks and the two
+  moving textures, and check sums of every new model and texture as they were looked at
+  (`tools/blocks/pinned.json`; 157 broken copies, all noticed).
+- **A review before the file went out** (five reviewers, each checked by a second one) compared the
+  models with his Blockbench files by its own converter: all 2604 faces show exactly his piece of the
+  texture, every dot a face shows is his, left and right are as Blockbench shows them. What it found and
+  what was done: the fountain switched off on ANY item in the hand (now as his note says); the first
+  Straws were blurred (read again, see above); two of his crafting recipes needed nothing missing (added);
+  three parts of the fountain stood a tenth of a dot apart in the still and the running model (the two
+  models of a pair are rounded together now - nothing moves when it is switched); the block checker did
+  not notice a mirrored model, a moved part, swapped pictures or a missing name (it does now). The review
+  also wrote the test for what the two changed machines HOLD across the update (`play/update_data.js`: a
+  Coffee Machine with 4 power bars and Water Filters with a waiting bucket in a v0.20.3 world - all still
+  there after the update, the bucket is handed out once, a broken filter drops its bucket). Measured once
+  by the review and not kept as a test: torches, levers and rails standing on the old cubes stay.
+- **Left as it is, on purpose:** the rounding moves a few faces up to 0.11 of a dot, so some parts that
+  are equal in his file differ by a tenth (the fountain's top falling sheets, the Slushy Maker's tank
+  posts) - a better rounding exists (the review tried one) and can go in later. In his own fountain model
+  the corner pieces of the basin rim lie in the same plane as the rim, and on the Knife Block a thin strip
+  at the front top edge: such faces can flicker in the game. They are his model, so they stay; if it
+  flickers he can shorten those parts in Blockbench.
+- **Not seen:** the game's screen. The server does not even read the file that makes textures move (a
+  broken one gives no warning), so whether the chocolate and the ice really move on a block with its own
+  model, how the glass of the Coffee Machine's pot and of the tall glasses looks, and how long the
+  creative list is with 170 more blocks - only Cam's game can show that.

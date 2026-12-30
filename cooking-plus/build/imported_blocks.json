@@ -1,0 +1,568 @@
+{
+ "air_fryer": {
+  "bounds": [
+   -6,
+   0,
+   -7.5,
+   6,
+   14,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -7.5
+   ],
+   "size": [
+    12,
+    14,
+    13.5
+   ]
+  },
+  "from": "cooking_plus_assets_and_recipes.zip / air_fryer.json + air_fryer_active.json",
+  "parts": 3
+ },
+ "chocolate_fountain_off": {
+  "bounds": [
+   -7.4,
+   0,
+   -7.4,
+   7.4,
+   15.2,
+   7.4
+  ],
+  "box": {
+   "origin": [
+    -7.4,
+    0,
+    -7.4
+   ],
+   "size": [
+    14.8,
+    15.2,
+    14.8
+   ]
+  },
+  "from": "Cooking_Plus_Chocolate_Fountain_Assets.zip / chocolate_fountain_off.bbmodel",
+  "moved": 0.11,
+  "parts": 61
+ },
+ "chocolate_fountain_on": {
+  "bounds": [
+   -7.4,
+   0,
+   -7.4,
+   7.4,
+   15.2,
+   7.4
+  ],
+  "box": {
+   "origin": [
+    -7.4,
+    0,
+    -7.4
+   ],
+   "size": [
+    14.8,
+    15.2,
+    14.8
+   ]
+  },
+  "frames": 8,
+  "from": "Cooking_Plus_Chocolate_Fountain_Assets.zip / chocolate_fountain_on.bbmodel",
+  "moved": 0.11,
+  "parts": 110
+ },
+ "coffee": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   14,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    14,
+    12
+   ]
+  },
+  "from": "cooking_plus_assets_and_recipes.zip / coffee_machine.json",
+  "parts": 4,
+  "render": "blend"
+ },
+ "food_bowl": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   5,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    5,
+    10
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the bowl shape",
+  "parts": 6
+ },
+ "food_bread": {
+  "bounds": [
+   -5,
+   0,
+   -3.5,
+   5,
+   6,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -3.5
+   ],
+   "size": [
+    10,
+    6,
+    7
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the bread shape",
+  "parts": 2
+ },
+ "food_cheese": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   5,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    5,
+    10
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the cheese shape",
+  "parts": 1
+ },
+ "food_cup": {
+  "bounds": [
+   -4.5,
+   0,
+   -2.5,
+   2.5,
+   7,
+   2.5
+  ],
+  "box": {
+   "origin": [
+    -4.5,
+    0,
+    -2.5
+   ],
+   "size": [
+    7,
+    7,
+    5
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the cup shape",
+  "parts": 5
+ },
+ "food_fruit": {
+  "bounds": [
+   -3,
+   0,
+   -3,
+   3,
+   7.5,
+   3
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -3
+   ],
+   "size": [
+    6,
+    7.5,
+    6
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the fruit shape",
+  "parts": 2
+ },
+ "food_glass": {
+  "bounds": [
+   -2.5,
+   0,
+   -2.5,
+   2.5,
+   10,
+   2.5
+  ],
+  "box": {
+   "origin": [
+    -2.5,
+    0,
+    -2.5
+   ],
+   "size": [
+    5,
+    10,
+    5
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the glass shape",
+  "parts": 3,
+  "render": "blend"
+ },
+ "food_jar": {
+  "bounds": [
+   -3,
+   0,
+   -3,
+   3,
+   10.0,
+   3
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -3
+   ],
+   "size": [
+    6,
+    10,
+    6
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the jar shape",
+  "parts": 3
+ },
+ "food_plate": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   4,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    4,
+    12
+   ]
+  },
+  "from": "cooking_plus_all_placeable_models.zip, the plate shape",
+  "parts": 6
+ },
+ "foods": {
+  "alfajor": "plate",
+  "alfredo": "bowl",
+  "americano": "cup",
+  "apple_cider": "cup",
+  "arepa": "plate",
+  "avocado": "fruit",
+  "bacon": "plate",
+  "bagel": "bread",
+  "baklava": "plate",
+  "banana_1": "fruit",
+  "banana_2": "fruit",
+  "banana_3": "fruit",
+  "banana_4": "fruit",
+  "banana_peeled": "fruit",
+  "bbq_sauce": "jar",
+  "bell_pepper": "fruit",
+  "bibimbap": "bowl",
+  "black_coffee": "cup",
+  "blackberry": "fruit",
+  "blue_cheese": "cheese",
+  "blueberry": "fruit",
+  "brie_wheel": "cheese",
+  "brioche": "bread",
+  "broccoli": "fruit",
+  "brownie": "plate",
+  "bubble_tea": "glass",
+  "burger": "plate",
+  "burrito": "plate",
+  "butter_block": "cheese",
+  "cabbage": "fruit",
+  "cafe_au_lait": "cup",
+  "cafe_mocha": "cup",
+  "cannoli": "plate",
+  "cappuccino": "cup",
+  "caramel_macchiato": "cup",
+  "cauliflower": "fruit",
+  "cereal": "bowl",
+  "chai_tea": "cup",
+  "challah": "bread",
+  "cheese_wheel": "cheese",
+  "cheesecake": "plate",
+  "cherry": "fruit",
+  "churros": "plate",
+  "ciabatta": "bread",
+  "cinnamon_roll": "bread",
+  "cocoa_pod": "fruit",
+  "cocoa_pod_cut": "fruit",
+  "coconut": "fruit",
+  "cold_brew": "glass",
+  "corn": "fruit",
+  "corn_bread": "bread",
+  "cranberry": "fruit",
+  "creme_brulee": "plate",
+  "croissant": "bread",
+  "cucumber": "fruit",
+  "curry": "bowl",
+  "dirty_matcha_latte": "glass",
+  "donut": "plate",
+  "double_espresso": "cup",
+  "dragonfruit": "fruit",
+  "dumplings": "plate",
+  "eclair": "plate",
+  "edamame": "bowl",
+  "eggplant": "fruit",
+  "empanada": "plate",
+  "english_muffin": "bread",
+  "espresso": "cup",
+  "falafel": "plate",
+  "flat_white": "cup",
+  "focaccia": "bread",
+  "frappuccino": "glass",
+  "french_fries": "plate",
+  "fried_rice": "bowl",
+  "fudge_square": "plate",
+  "garlic": "fruit",
+  "garlic_bread": "bread",
+  "granola_bar": "plate",
+  "guacamole": "bowl",
+  "gyro": "plate",
+  "honey_jar": "jar",
+  "horchata": "glass",
+  "hot_chocolate": "cup",
+  "hot_dog": "plate",
+  "hummus_bowl": "bowl",
+  "iced_coffee": "glass",
+  "iced_latte": "glass",
+  "iced_tea": "glass",
+  "irish_coffee": "cup",
+  "jalapeno_poppers": "plate",
+  "jam_jar": "jar",
+  "jerky": "plate",
+  "kimchi": "bowl",
+  "kiwi": "fruit",
+  "kombucha": "glass",
+  "latte": "cup",
+  "lemon": "fruit",
+  "lemonade_pitcher": "glass",
+  "lime": "fruit",
+  "macaron": "plate",
+  "macchiato": "cup",
+  "mango": "fruit",
+  "maple_syrup": "jar",
+  "marinara": "bowl",
+  "matcha_latte": "cup",
+  "milkshake": "glass",
+  "mochi": "plate",
+  "mozzarella_ball": "cheese",
+  "mozzarella_sticks": "plate",
+  "muffin": "plate",
+  "mustard": "jar",
+  "naan": "bread",
+  "nachos_supreme": "plate",
+  "nitro_cold_brew": "glass",
+  "olive_bowl": "bowl",
+  "olive_oil": "jar",
+  "omelette": "plate",
+  "onion": "fruit",
+  "onion_rings": "plate",
+  "orange": "fruit",
+  "pad_thai": "plate",
+  "pancakes": "plate",
+  "panna_cotta": "plate",
+  "pavlova": "plate",
+  "peach": "fruit",
+  "pear": "fruit",
+  "pesto": "jar",
+  "pho": "bowl",
+  "pickle_jar": "jar",
+  "pickled_ginger": "bowl",
+  "pie_slice": "plate",
+  "pineapple": "fruit",
+  "pita": "bread",
+  "pizza_slice": "plate",
+  "plum": "fruit",
+  "pomegranate": "fruit",
+  "potato_skins": "plate",
+  "pretzel": "bread",
+  "prosciutto": "plate",
+  "pumpkin_spice_latte": "cup",
+  "radish": "fruit",
+  "ramen": "bowl",
+  "ranch": "bowl",
+  "raspberry": "fruit",
+  "red_eye": "cup",
+  "rice_cake": "plate",
+  "salami_slices": "plate",
+  "salsa": "bowl",
+  "samosa": "plate",
+  "sauerkraut": "bowl",
+  "shawarma": "plate",
+  "smoothie": "glass",
+  "smoothie_bowl": "bowl",
+  "soup": "bowl",
+  "sourdough_boule": "bread",
+  "soy_sauce": "jar",
+  "sriracha": "jar",
+  "stew": "bowl",
+  "strawberry": "fruit",
+  "sushi": "plate",
+  "taco": "plate",
+  "teriyaki": "jar",
+  "tiramisu": "plate",
+  "toast_butter": "plate",
+  "tomato": "fruit",
+  "trail_mix": "plate",
+  "truffle_chocolate": "plate",
+  "turkish_coffee": "cup",
+  "vienna_coffee": "cup",
+  "vinegar": "jar",
+  "waffle": "plate"
+ },
+ "knife_block": {
+  "bounds": [
+   -5.7,
+   0,
+   -4.8,
+   5.7,
+   13.4,
+   4.8
+  ],
+  "box": {
+   "origin": [
+    -5.7,
+    0,
+    -4.8
+   ],
+   "size": [
+    11.4,
+    13.4,
+    9.6
+   ]
+  },
+  "from": "knife_block.bbmodel",
+  "moved": 0.07,
+  "parts": 35
+ },
+ "slushy_maker": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "frames": 16,
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel",
+  "moved": 0.11,
+  "parts": 99
+ },
+ "slushy_maker_empty": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_empty.bbmodel",
+  "moved": 0.11,
+  "parts": 85
+ },
+ "water_filter": {
+  "bounds": [
+   -7,
+   0,
+   -7.3,
+   7,
+   15.3,
+   6.1
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7.3
+   ],
+   "size": [
+    14,
+    15.3,
+    13.4
+   ]
+  },
+  "from": "water_filter.bbmodel",
+  "moved": 0.08,
+  "parts": 44
+ }
+}
