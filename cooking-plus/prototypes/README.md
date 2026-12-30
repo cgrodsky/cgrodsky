@@ -61,6 +61,7 @@ into the next version; line numbers are for `src/coffee_main.js`):
   `collect(p, k)`: `if (!ok(p)) return;`
 - The chat line says "You got a Espresso!" (also Americano, Iced Coffee, Iced Latte, Affogato). Fix:
   `tell(p, 'You got ' + (/^[AEIOU]/i.test(drinkName(id)) ? 'an ' : 'a ') + drinkName(id) + '!');`
+  (then `tests/fuzz_coffee.mjs` must count both: `if (/\] You got an? /.test(m)) cover.collects++;`)
 - Leave the world during a brew and come back: the drink is fine, but the progress bar and the
   "is ready!" notice do not come back. Fix: in `menu()`, after `settle(k, s);` add
   `if (s.brew && !watchers.has(k)) watchers.set(k, { pid: p.id, dimId: dim.id, x: loc.x, y: loc.y, z: loc.z });`

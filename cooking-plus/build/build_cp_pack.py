@@ -14,11 +14,12 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,20,0]; ENG=[1,21,80]
+VER=[0,20,1]; ENG=[1,21,80]
+VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
- "header":{"name":"Cooking Plus","description":"Cooking Plus — animated kitchen machines (beta).","uuid":BP_HEADER,"version":VER,"min_engine_version":ENG},
+ "header":{"name":"Cooking Plus "+VTXT,"description":"Cooking Plus — animated kitchen machines (beta).","uuid":BP_HEADER,"version":VER,"min_engine_version":ENG},
  "modules":[
    {"type":"data","uuid":BP_DATA,"version":VER},
    {"type":"script","language":"javascript","uuid":BP_SCRIPT,"version":VER,"entry":"scripts/main.js"}],
@@ -30,7 +31,7 @@ json.dump(bp_manifest, open(os.path.join(OUT_BP,"manifest.json"),"w"), indent=1)
 
 # ---- RP manifest ----
 rp_manifest={"format_version":2,
- "header":{"name":"Cooking Plus Resources","description":"Cooking Plus — block models & textures.","uuid":RP_HEADER,"version":VER,"min_engine_version":ENG},
+ "header":{"name":"Cooking Plus Resources "+VTXT,"description":"Cooking Plus — block models & textures.","uuid":RP_HEADER,"version":VER,"min_engine_version":ENG},
  "modules":[{"type":"resources","uuid":RP_MOD,"version":VER}]}
 json.dump(rp_manifest, open(os.path.join(OUT_RP,"manifest.json"),"w"), indent=1)
 

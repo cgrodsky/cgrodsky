@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.1** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -78,11 +78,15 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
 - Its manifest dependencies stay `"beta"`.
+- Both pack names carry the version (`Cooking Plus v0.20.1`, from `VTXT` in the build script): a world
+  keeps using the exact pack version it was saved with, and two installed versions with the same name
+  cannot be told apart in the game's pack list. Never hand out two different files with one version.
 - **Check packs on the real engine before shipping:** Mojang's Bedrock Dedicated Server runs offline
   in the sandbox and its content log shows what the game really rejects. How-to + helper scripts:
   `cooking-plus/tools/bds/README.md`. (No screen: it cannot show looks or press menu buttons.)
-  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder>` play-tests the built add-on with a
-  simulated player in about two minutes (taps, sneaking, menus opening, eating at machines).
+  `cooking-plus/tools/bds/play/run_play.sh <bds_base> <new folder> [scenario.js]` play-tests the built
+  add-on with a simulated player in about two minutes (default scenario: taps, sneaking, menus opening,
+  eating at machines; `play/held_items.js`: a machine tap never uses the held item).
 - The resource pack's `ui/server_form.json` repaints ANY script form (from any pack) whose title
   contains `Coffee Machine`, `Fridge`, `Microwave`, `Teapot` or `Water Filter` (a substring test;
   whether the game ignores upper/lower case there is NOT confirmed): buttons are hidden and the whole
@@ -164,9 +168,11 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   included: use it, set `ev.cancel = true`, and do the work in `system.run` (before-events are
   read-only). A cancelled before-event gets no after-event. Seen on a real 1.26.71 server; it broke
   every Cooking Plus machine up to v0.19.
-- **Cancelling the block tap does not stop the game from then USING the held item** (eating, drinking).
-  Also cancel `beforeEvents.itemUse` while the player is aiming at the block
-  (`getBlockFromViewDirection`).
+- **Cancelling the block tap does not stop the game from then USING the held item** - ANY item, not only
+  food: an egg, snowball or ender pearl is thrown, milk or a potion drunk, a bow drawn. Also cancel
+  `beforeEvents.itemUse` (1) for a few ticks after the script took a tap from that player and (2) while
+  the player is aiming at the block (`getBlockFromViewDirection`) and not sneaking. Cooking Plus up to
+  v0.20 guarded food only. A simulated player cannot show the full sequence (see `tools/bds/README.md`).
 - **Most vanilla foods (bread, beef, potato, chicken...) have no `minecraft:food` component that scripts
   can see** (1.26.71: only `minecraft:apple` and custom foods do). They all carry the tag
   `minecraft:is_food`: test `stack.hasTag("minecraft:is_food")` as well.

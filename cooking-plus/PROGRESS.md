@@ -269,3 +269,43 @@ machine as well.
   (they are in `build/food3d/` now), writes the add-on next to the `cooking-plus` folder instead of a
   fixed path, and gives the same bytes on every run. Cam's uploaded asset zips are saved in
   `assets/uploads/`.
+
+## v0.20.1 (Dec 30) - a tap on a machine never uses what you hold
+
+Reviewers went over v0.20 on the real server after it was sent. One real thing came out: v0.20 only
+stopped FOOD from being used when a machine took a tap. With eggs, a snowball, an ender pearl, milk or
+a potion in the hand, "use item" still went through while the crosshair was on a machine. In the real
+game a tap on the oven with eggs in the hand (17 recipes need eggs) would open the menu AND throw an
+egg; an ender pearl would pull the player into the machine. (v0.19 and older did the same.)
+
+- New rule for every item: "use item" is cancelled (1) for 4 ticks after a machine took a tap from that
+  player and (2) while a standing player has the crosshair on a machine. Nothing is blocked when
+  sneaking, when looking somewhere else, or when a mob, a player or an armor stand stands in front of
+  the machine (feeding a cow in the kitchen still works).
+- To know: while you stand and aim at a machine you cannot eat, drink milk or a potion, throw or shoot -
+  look away or sneak. A chest in the normal game does the same: the block gets the click.
+- Both pack names now carry the version ("Cooking Plus v0.20.1"), so the pack list of the game shows
+  which one a world uses.
+- Small fixes found by the same review: the Fridge's Salmon cooks on the hot plate like a fished one;
+  the buttons for BBQ Sauce, Mustard and Black Pepper say that they need 2 of the first ingredient; the
+  Water Filter says "Made Clean Water!" (was "Made Potion!", also in the Recipe Book); Creative no
+  longer gets a free wooden bowl for every soup eaten (with a completely full Creative inventory one
+  bowl still drops on the floor).
+- Updating a world (found by the review, not new): a world keeps the exact pack version it was saved
+  with. Copy the world first, import the new file WITHOUT deleting the old pack, then switch the world's
+  Behavior Pack and Resource Pack to the new version before pressing Play. Opening a world while its
+  pack version is missing runs it without the mod and deletes the mod's items from loaded chests.
+- New test scenario `tools/bds/play/held_items.js` (39 cases): v0.20 fails 17 of them, v0.20.1 none.
+- Checked on the server (1.26.71, Beta APIs on) with the final build: the two kit scenarios (21 + 39
+  cases), and every test set of v0.20 again - taps on all 19 blocks, all 286 menu buttons, the sneak
+  rule, leaving players, a restart in the middle of a cook, all 259 foods eaten, the Full Course Meal,
+  loading together with Coffee Machine V1.4.1 and Water Filter V1.2. Same results as v0.20 except the
+  changes listed here. No error or warning from the pack.
+- Not checkable here: a simulated player cannot do "tap, then use" in one press like a real game does,
+  so the two halves were tested apart (the tap opens the menu and keeps the item; a use right after a
+  tap or with the crosshair on a machine is cancelled). The 4 ticks are a guess at how soon a real game
+  sends the "use" after the tap. Not seen on a screen.
+- Still for Cam to decide (unchanged): machines do not turn to face the player (a fix is worked out -
+  the Fridge's door sits on the other side of its model, so it needs a look in the real game); the
+  decoration block "Bowl" is not accepted by the soup recipes (only the wooden bowl is); the Fridge's
+  Salmon now gives free Cooked Salmon.

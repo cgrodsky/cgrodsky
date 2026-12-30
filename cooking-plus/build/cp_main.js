@@ -99,7 +99,7 @@ function craft(player, recipe) {
         try { player.runCommand(recipe.cmd); ok = true; } catch (e) { ok = false; }
         if (!ok) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return false; }
         for (const [id, n] of recipe.inputs) removeItem(c, id, n);
-        player.sendMessage(`§aMade §f${pretty(recipe.out)}§a!`);
+        player.sendMessage(`§aMade §f${recipe.name || pretty(recipe.out)}§a!`);
         return true;
     }
     try { new mc.ItemStack(recipe.out, recipe.n || 1); }           // validate output BEFORE consuming inputs (no silent loss on a bad id)
@@ -174,7 +174,8 @@ const lastTap = new Map();          // debounce the multi-fire-per-click (MCPE-1
 // Base ingredients come from the Fridge (pantry) or creative; processed items
 // (flour, dough, butter, cheese, sauce, pasta) are themselves craftable below,
 // so the whole tree is self-consistent. Every id here is validated by build QA.
-function rcp(label, out, inputs, n, cmd) { return { t: label, recipe: { out, inputs, n: n || 1, cmd } }; }
+// name: what the chat calls a result that is handed out by command (the Water Filter's potion is "Clean Water", not "Potion")
+function rcp(label, out, inputs, n, cmd) { return { t: label, recipe: { out, inputs, n: n || 1, cmd, name: cmd ? label.replace(/ §8.*$/, "") : undefined } }; }
 function gv(label, give) { return { t: label, give }; }
 const MACHINE_META = {
     "cp:blender":      { title: "Blender",         body: "§7Blend, grind or juice:",         anim: 5 },
@@ -189,10 +190,10 @@ const MACHINE_META = {
 };
 const RECIPES = {
     "cp:blender": [
-        rcp("BBQ Sauce \u00a78(tomato + sugar)", "cp:bbq_sauce", [["cp:tomato", 2], ["minecraft:sugar", 1]]),
+        rcp("BBQ Sauce \u00a78(2 tomato + sugar)", "cp:bbq_sauce", [["cp:tomato", 2], ["minecraft:sugar", 1]]),
         rcp("Hot Sauce \u00a78(tomato + pepper)", "cp:hot_sauce", [["cp:tomato", 1], ["cp:bell_pepper", 1]]),
         rcp("Ketchup \u00a78(2 tomato)", "cp:ketchup", [["cp:tomato", 2]]),
-        rcp("Mustard \u00a78(sunflower seeds)", "cp:mustard", [["cp:sunflower_seeds", 2]]),
+        rcp("Mustard \u00a78(2 sunflower seeds)", "cp:mustard", [["cp:sunflower_seeds", 2]]),
         rcp("Mayonnaise \u00a78(egg + oil)", "cp:mayo_jar", [["minecraft:egg", 1], ["cp:cooking_oil", 1]]),
         rcp("Soy Sauce \u00a78(2 edamame)", "cp:soy_sauce", [["cp:edamame", 2]]),
         rcp("Cooking Oil \u00a78(2 corn kernels)", "cp:cooking_oil", [["cp:corn_kernels", 2]]),
@@ -201,7 +202,7 @@ const RECIPES = {
         rcp("Honey \u00a78(2 honeycomb)", "cp:honey", [["minecraft:honeycomb", 2]]),
         rcp("Salt \u00a78(prismarine shard)", "cp:salt", [["minecraft:prismarine_shard", 1]]),
         rcp("Pink Salt \u00a78(amethyst shard)", "cp:pink_salt", [["minecraft:amethyst_shard", 1]]),
-        rcp("Black Pepper \u00a78(chia seeds)", "cp:black_pepper", [["cp:chia_seeds", 2]]),
+        rcp("Black Pepper \u00a78(2 chia seeds)", "cp:black_pepper", [["cp:chia_seeds", 2]]),
         rcp("Sugar Cube \u00a78(2 sugar)", "cp:sugar_cube", [["minecraft:sugar", 2]]),
         rcp("Yeast \u00a78(flour + sugar)", "cp:yeast", [["cp:flour", 1], ["minecraft:sugar", 1]]),
         rcp("Cheese \u00a78(milk bucket)", "cp:cheese", [["minecraft:milk_bucket", 1]]),
@@ -449,7 +450,7 @@ function showCookbook(player) {
         for (const o of list) {
             if (o.recipe) {
                 const ins = o.recipe.inputs.map(([id, n]) => `${n > 1 ? n + "x " : ""}${pretty(id)}`).join(" + ");
-                body += `§f${pretty(o.recipe.out)} §8= §7${ins}\n`;
+                body += `§f${o.recipe.name || pretty(o.recipe.out)} §8= §7${ins}\n`;
             } else if (o.give) {
                 body += `§f${pretty(o.give)} §8(free)\n`;
             }
@@ -471,6 +472,7 @@ const GRILL = {
     "minecraft:rabbit":   "minecraft:cooked_rabbit",
     "minecraft:cod":      "minecraft:cooked_cod",
     "minecraft:salmon":   "minecraft:cooked_salmon",
+    "cp:salmon":          "minecraft:cooked_salmon",     // the Fridge's Salmon (same name in the game as the fished one)
     "minecraft:potato":   "minecraft:baked_potato",
     "cp:bacon_raw":       "cp:bacon_cooked",
 };
@@ -529,6 +531,7 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
 // (Plates, mugs, the log and the other decoration blocks stay ordinary blocks.)
 const TAP_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
     "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block"]);
+const machineTap = new Map();            // player id -> tick of the last tap a machine took from that player
 
 // The BEFORE event is the one the game sends for EVERY tap on a block. The "after" event only comes when the
 // tap did something by itself (a block was placed, a bucket poured), so with it a tap with an empty hand or
@@ -543,6 +546,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     if (!TAP_BLOCKS.has(tid)) return;
     if (sneaking && ev.itemStack) return;    // sneak + something in the hand: build against the machine like any other block
     ev.cancel = true;                        // on every event, also while the button is held
+    try { machineTap.set(player.id, system.currentTick); } catch (e) {}   // the held item must not be used by this tap (see the itemUse guard)
     if (ev.isFirstEvent === false) return;   // button still held: one press counts once
     system.run(() => tapMachine(block, player, tid, sneaking));
 });
@@ -736,6 +740,9 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
         }
     }
     try { checkCombo(player, BITE_DISH[stack.typeId] || stack.typeId); } catch (e) {}
+    // Creative: the dish is not used up, but the game still hands out the empty bowl of a soup (using_converts_to;
+    // it does not do that for its own stews). Take that extra bowl back.
+    try { const _f = stack.getComponent("minecraft:food"); if (_f && _f.usingConvertsTo && String(player.getGameMode()).toLowerCase() === "creative") removeItem(invOf(player), _f.usingConvertsTo, 1); } catch (e) {}
     const _next = BITE_CHAIN[stack.typeId];                         // leave the next bite stage
     if (_next) { try {
         const _inv = invOf(player), _slot = player.selectedSlotIndex;
@@ -745,24 +752,43 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
     } catch (e) {} }
 });
 
-// ---- stop a held FOOD from being eaten when you tap a machine ----
-// Cancelling the tap on the block (above) does not stop the game from then USING the held item, so holding a
-// food and tapping a machine would open the menu and also start eating. itemUse is a separate before-event:
-// cancel it (food only) while aiming at a machine. Most vanilla foods (beef, bread, potato...) have no
-// "minecraft:food" component that scripts can see, but they all carry the tag minecraft:is_food
-// (checked on a real 1.26.71 server), so both are tested.
+// ---- a tap that a machine took must not ALSO use the thing in the hand ----
+// Cancelling the tap on the block (above) does not stop the game from then USING the held item: for a block
+// with nothing built in, a real player's tap is followed by "use item". Food would be eaten, an egg or a
+// snowball thrown, milk drunk - while the menu opens. itemUse is a separate before-event. It is cancelled
+//   1. for a few ticks after a machine took a tap from that player (machineTap, set in the tap handler), and
+//   2. while the crosshair is on a machine and the player is not sneaking (covers a "use" that arrives before
+//      the tap). A mob or a player standing in front of the machine takes the click, so nothing is blocked then.
+// Sneaking with something in the hand keeps a machine an ordinary block: no tap is taken, nothing is blocked.
+// (Up to v0.20 only food was guarded, so tapping the oven with eggs in the hand threw an egg.)
+const USE_BLOCK_TICKS = 4;
+function aimsAtMachine(p) {
+    const hit = p.getBlockFromViewDirection({ maxDistance: 6, includePassableBlocks: true });   // grass, flowers and torches count; water does not
+    if (!hit || !hit.block || !TAP_BLOCKS.has(hit.block.typeId)) return false;
+    try {                                // something alive in front of the machine? then the click is not the machine's
+        const eye = p.getHeadLocation(), b = hit.block.location, f = hit.faceLocation || { x: 0.5, y: 0.5, z: 0.5 }, face = String(hit.face);
+        // faceLocation is only the part after the decimal point of the hit position: on the east / top / south face of
+        // a full block it reads 0 where the hit is 1 block further along (seen on a real 1.26.71 server)
+        const hx = b.x + (face === "East" && f.x < 1e-4 ? 1 : f.x), hy = b.y + (face === "Up" && f.y < 1e-4 ? 1 : f.y), hz = b.z + (face === "South" && f.z < 1e-4 ? 1 : f.z);
+        const dist = Math.hypot(hx - eye.x, hy - eye.y, hz - eye.z);
+        for (const h of p.getEntitiesFromViewDirection({ maxDistance: dist })) {
+            let living = false;
+            try { living = !!(h && h.entity && h.entity.getComponent("minecraft:health")); } catch (e) {}
+            if (living) return false;    // (dropped items, XP orbs and arrows have no health: they do not count)
+        }
+    } catch (e) {}
+    return true;
+}
 world.beforeEvents.itemUse.subscribe((ev) => {
-    const p = ev.source; if (!p || !p.getBlockFromViewDirection) return;
-    const stack = ev.itemStack;
-    let food = false;
-    try { food = !!(stack && ((stack.getComponent && stack.getComponent("minecraft:food")) || (stack.hasTag && stack.hasTag("minecraft:is_food")))); } catch (e) {}
-    if (!food) return;                                   // ONLY guard food — never block ender pearls, potions, bows, snowballs, etc.
+    const p = ev.source;
     try {
+        if (!p || p.typeId !== "minecraft:player") return;
+        const t = machineTap.get(p.id);
+        if (t !== undefined && Math.abs(system.currentTick - t) <= USE_BLOCK_TICKS) { ev.cancel = true; return; }
         if (p.isSneaking === true) return;               // sneaking: the machine counts as a normal block (same rule as the tap)
-        const hit = p.getBlockFromViewDirection({ maxDistance: 6, includePassableBlocks: true });   // the block the crosshair is on (grass, flowers and torches count; water does not)
-        const tid = hit && hit.block && hit.block.typeId;
-        if (tid && TAP_BLOCKS.has(tid)) ev.cancel = true;
+        if (aimsAtMachine(p)) ev.cancel = true;
     } catch (e) {}
 });
+world.afterEvents.playerLeave.subscribe((ev) => { try { machineTap.delete(ev.playerId); } catch (e) {} });
 
 console.log("[CookingPlus] loaded");
