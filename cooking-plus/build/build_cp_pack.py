@@ -14,7 +14,10 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,20,1]; ENG=[1,21,80]
+# Step only the THIRD number from now on (0.20.1 -> 0.20.2 ...). A world whose saved pack version is gone finds a
+# higher third number by itself, but never a higher second number: it then runs without the mod and the mod's
+# items vanish from chests (measured on a real 1.26.71 server, see CLAUDE.md).
+VER=[0,20,2]; ENG=[1,21,80]
 VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----

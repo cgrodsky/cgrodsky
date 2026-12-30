@@ -51,6 +51,36 @@ name the game will look up, stack size, food yes/no) and every `cp:` block. Edit
 - Cooking Plus v0.20: with the crosshair on a machine, "use item" still threw an egg / snowball / ender
   pearl, drank milk or a potion and shot a bow (only food was guarded), so a real tap on the oven with
   eggs in the hand would open the menu and throw an egg. Fixed in v0.20.1 (every item is guarded).
+- Cooking Plus v0.20.1 (never handed out): the new guard asked `getEntitiesFromViewDirection` with a
+  distance like 2.8, which the game cuts down to 2 - a villager or armor stand touching the machine was
+  missed from about half of the standing distances and a click on it was swallowed. And in Creative the
+  take-back of a soup's free bowl took the first bowl it found, also a renamed one. Fixed in v0.20.2.
+
+## Which pack version a world gets (1.26.71.1)
+
+`worlds/<world>/world_behavior_packs.json` / `world_resource_packs.json` name a pack id + version. Tried
+with about 30 short starts (asked version -> installed versions -> what ran):
+
+| asked | installed | runs |
+|---|---|---|
+| 0.19.0 | 0.19.0 + 0.19.1 | 0.19.0 (exact wins, no hint that a newer one exists) |
+| 0.19.0 | 0.19.1 | 0.19.1 |
+| 0.19.0 | 0.19.2 + 0.19.9 + 0.19.20 | 0.19.2 (smallest higher third number) |
+| 0.19.5 | 0.19.4 + 0.19.20 | 0.19.20 (higher third number before a lower one) |
+| 0.19.5 | 0.19.1 + 0.19.4 | 0.19.4 (else the highest lower version) |
+| 0.19.0 | 0.18.5 + 0.20.0 | 0.18.5 |
+| 0.21.0 | 0.18.5 + 0.19.9 + 0.20.0 | 0.20.0 |
+| 0.19.0 | 0.20.1 | NOTHING: `Configured pack ... was not found and was ignored`, `Pack Stack - None` |
+
+In the last case the world runs without the add-on: its items are deleted from chests, barrels, shulker
+boxes, hoppers and chest minecarts in every area that gets loaded (even with nobody online), for good.
+Placed blocks and items lying on the ground come back when the pack is back. So an update must step
+only the third number, or the world's two pack lists must be changed to the new version first.
+
+The server never rewrites those two lists: a world that asked for 0.20.0 and ran 0.20.2 because only
+that was installed still asks for 0.20.0 afterwards, and goes back to it without a message when the old
+pack is installed again. (Seen for 0.20.0 -> 0.20.1 and 0.20.0 -> 0.20.2: every block, chest item and
+running hot-plate cook was intact.)
 
 ## Play tests with simulated players
 
@@ -68,9 +98,13 @@ script: it closes / answers the menus from a queue (`/scriptevent cptest:answer`
 menu and chat line. The same kit run against v0.19 fails 13 of the 21 cases, so the checks do bite.
 
 `play/held_items.js` (pass it as the third argument) checks that a tap a machine took never also USES
-the thing in the hand: 39 cases with eggs, snowballs, milk, potions, food, a bow, a fishing rod, plus
-controls (plain stone, sneaking, a mob in front of / behind the machine, a use that comes long after
-the tap). v0.20 fails 17 of them, v0.20.1 none.
+the thing in the hand: 42 cases with eggs, snowballs, milk, potions, food, a bow, a fishing rod, plus
+controls (plain stone, sneaking, a mob in front of / touching / behind the machine, a use that comes
+long after the tap). v0.20 fails 17 of them, v0.20.1 fails 2 (a villager and an armor stand that touch
+the machine), v0.20.2 none.
+
+Run at most 3 servers at once on 4 cores. When several start together a chunk at the edge of the test
+floor can still be missing; `lib.js` then starts the scenario again a tick later.
 
 With Beta APIs on, a tester pack can depend on `@minecraft/server-gametest` (`"beta"`) and call
 `spawnSimulatedPlayer`. What works on 1.26.71 and what does not:
@@ -90,6 +124,15 @@ With Beta APIs on, a tester pack can depend on `@minecraft/server-gametest` (`"b
   the part after the decimal point of the hit position. On the east / top / south face of a full block it
   reads 0 on that axis although the hit is 1 block further along, so `block.location + faceLocation` is up
   to 1 block short there (add 1 on that axis when `face` is East / Up / South and the value is 0).
+- `getEntitiesFromViewDirection({ maxDistance })` cuts `maxDistance` down to a whole number (1.99 acts as
+  1; below 1 nothing is found). Round up with `Math.ceil`. The ray stops at the first solid block, so a
+  mob behind a machine is not returned. It does return the horse or camel the player is riding.
+  The cut-off goes by the distance from the head to the near side of the mob (the `distance` the call
+  reports is about 0.1 shorter).
+- `getBlockFromViewDirection({ maxDistance: 6 })` reaches less than 6 blocks on a line that points down
+  (an oven 5.0 to 5.6 blocks away was not returned; on a level line a fridge at 5.95 was).
+- `dimension.spawnEntity()` hands out a BABY cow or villager in about 7 of 100 spawns. A test that needs
+  the mob on a line of sight must replace it (`getComponent('minecraft:is_baby')`), as `held_items.js` does.
 - `interactWithBlock()` and `interact()` raise NO script tap events - do not use them to test taps.
 - A simulated player cannot answer a form: `form.show()` never resolves for it. To test what a menu
   button does, append a small hook to a COPY of the pack script that answers `show()` from a queue.

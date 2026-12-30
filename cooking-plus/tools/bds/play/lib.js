@@ -93,7 +93,7 @@ export function start(run, opts) {
     const dim = world.getDimension('overworld');
     try { dim.runCommand('tickingarea add circle ' + C.x + ' ' + C.y + ' ' + C.z + ' 4 gt true'); } catch (e) { out('tickingarea: ' + e); }
     for (const c of ['gamerule domobspawning false', 'gamerule dodaylightcycle false', 'time set 6000', 'gamerule doweathercycle false', 'gamerule sendcommandfeedback false', 'gamerule commandblockoutput false']) { try { dim.runCommand(c); } catch (e) { out('setup cmd failed: ' + c + ' ' + e); } }
-    let tries = 0, gen = null, wait = 0;
+    let tries = 0, gen = null, wait = 0, stepped = false;
     const h = system.runInterval(() => {
       if (!gen) {
         tries++;
@@ -105,9 +105,15 @@ export function start(run, opts) {
       if (wait > 0) { wait--; return; }
       try {
         const r = gen.next();
+        stepped = true;
         if (r.done) { system.clearRun(h); out('DONE'); return; }
         wait = r.value | 0;
-      } catch (e) { system.clearRun(h); out('TEST ERROR ' + e + ' ' + (e && e.stack)); out('DONE'); }
+      } catch (e) {
+        // A scenario builds its floor first. On a busy machine a chunk at the edge of that floor can still be
+        // missing although the middle is there: start the scenario again a tick later (seen with 4 servers at once).
+        if (!stepped && tries <= 600 && String(e).includes('UnloadedChunk')) { gen = null; return; }
+        system.clearRun(h); out('TEST ERROR ' + e + ' ' + (e && e.stack)); out('DONE');
+      }
     }, 1);
   });
 }

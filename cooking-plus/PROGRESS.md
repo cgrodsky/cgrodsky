@@ -272,6 +272,9 @@ machine as well.
 
 ## v0.20.1 (Dec 30) - a tap on a machine never uses what you hold
 
+(Never handed out: a last check of this file found two more small things, fixed in v0.20.2 below. Cam
+got v0.20 and then v0.20.2.)
+
 Reviewers went over v0.20 on the real server after it was sent. One real thing came out: v0.20 only
 stopped FOOD from being used when a machine took a tap. With eggs, a snowball, an ender pearl, milk or
 a potion in the hand, "use item" still went through while the crosshair was on a machine. In the real
@@ -291,10 +294,14 @@ egg; an ender pearl would pull the player into the machine. (v0.19 and older did
   Water Filter says "Made Clean Water!" (was "Made Potion!", also in the Recipe Book); Creative no
   longer gets a free wooden bowl for every soup eaten (with a completely full Creative inventory one
   bowl still drops on the floor).
-- Updating a world (found by the review, not new): a world keeps the exact pack version it was saved
-  with. Copy the world first, import the new file WITHOUT deleting the old pack, then switch the world's
-  Behavior Pack and Resource Pack to the new version before pressing Play. Opening a world while its
-  pack version is missing runs it without the mod and deletes the mod's items from loaded chests.
+- Updating a world (found by the review, not new - 0.18 -> 0.19 -> 0.20 had it too): a world looks for
+  the exact pack version it was saved with. If that one is gone the server takes the next higher THIRD
+  number (0.20.0 -> 0.20.1 works by itself), else a lower version, but never a higher second number
+  (0.19.0 -> 0.20.x does not): the world then runs without the mod and the mod's items are deleted from
+  chests in loaded areas. So: copy the world first, import the new file WITHOUT deleting the old pack,
+  then check that the world's Behavior Packs and Resource Packs both show the new name before
+  pressing Play. From now on only the third number is stepped (0.20.2, 0.20.3 ...). Measured on the
+  server; what the game app does on import could not be tested.
 - New test scenario `tools/bds/play/held_items.js` (39 cases): v0.20 fails 17 of them, v0.20.1 none.
 - Checked on the server (1.26.71, Beta APIs on) with the final build: the two kit scenarios (21 + 39
   cases), and every test set of v0.20 again - taps on all 19 blocks, all 286 menu buttons, the sneak
@@ -308,4 +315,37 @@ egg; an ender pearl would pull the player into the machine. (v0.19 and older did
 - Still for Cam to decide (unchanged): machines do not turn to face the player (a fix is worked out -
   the Fridge's door sits on the other side of its model, so it needs a look in the real game); the
   decoration block "Bowl" is not accepted by the soup recipes (only the wooden bowl is); the Fridge's
-  Salmon now gives free Cooked Salmon.
+  Salmon now gives free Cooked Salmon; all 22 drinks are built like food ("only when hungry"), so with
+  a full hunger bar a Coffee probably cannot be drunk for its effect (the build script has an "always"
+  switch per food; not changed, and a simulated player cannot show it); a placed cocoa pod gives a pod
+  on every tap without end; the mod's own Honeycomb item (`cp:honey`) is not accepted where a recipe
+  asks for vanilla honeycomb.
+
+## v0.20.2 (Dec 30) - two small fixes on top of v0.20.1
+
+A last independent check of the v0.20.1 file on the real server found two things, both in code that was
+new in v0.20.1. This is the update Cam gets after v0.20.
+
+- A mob, a pet, an armor stand or a friend standing right at a machine: from about half of the standing
+  distances a click on them was swallowed (no throw, no eating, no message). The game cuts the search
+  distance for "what is in front of me" down to a whole number, so a mob touching the machine was not
+  seen. The distance is rounded up now.
+- Creative: eating a soup while carrying a RENAMED wooden bowl could take that bowl instead of the plain
+  one the game hands out (the name was lost). Now only a plain bowl is taken back.
+- Test kit: `held_items.js` has three more cases (a cow, a villager and an armor stand that touch the
+  front of the fridge), 42 in all: v0.20 fails 17, v0.20.1 fails 2, v0.20.2 none. The kit also starts a
+  scenario again when a chunk at the edge of its floor is not ready yet (seen with 4 servers at once).
+- Checked on the server (1.26.71, Beta APIs on) with the final build: both kit scenarios (21 + 42 cases),
+  the reviewers' scenarios for the two fixes (renamed / lore / keep-on-death bowls keep their data; a mob
+  in front of a machine: 55 of 55 cases at 11 distances, 53 edge cases, 336 aiming poses; a mob BEHIND a
+  machine never unblocks the use) and every test set of v0.20.1 again, with the same results. No error
+  or warning from the pack.
+- Update from v0.20, measured on the server: a world saved with v0.20 that finds only v0.20.2 installed
+  runs v0.20.2 with every block, chest item and running cook intact (0.20.0 -> 0.20.2 is a third-number
+  step). With both installed it stays on v0.20 until both lists are switched. The server never rewrites
+  a world's two pack lists, so a world that moved up by itself goes back to v0.20 without a message if
+  the old file is installed again.
+- Known and left alone: a rider whose own horse or camel crosses the line of sight counts as "a mob in
+  front", so a bare "use" is not blocked there (the normal order - tap, then use - still is, by the
+  4-tick rule). Blue and brown eggs (from chickens in cold / warm places) are not taken where a recipe
+  asks for an egg; the Fridge hands out eggs for free.

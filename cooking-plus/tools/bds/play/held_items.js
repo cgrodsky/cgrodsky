@@ -47,7 +47,12 @@ function* run(dim) {
     sp.lookAtBlock(o.at); yield 6; sp.isSneaking = !!o.sneak; yield 3;
     let mob = null;
     const ml = { x: C.x + 0.5, y: C.y, z: o.mobZ || 7.5 };       // 7.5 = between the player and the machine; the mob must be tall enough to be in the line of sight
-    if (o.mob) { mob = dim.spawnEntity(o.mob, ml); for (let i = 0; i < 4; i++) { try { mob.teleport(ml); } catch (e) { } yield 0; } }
+    if (o.mob) {
+      mob = dim.spawnEntity(o.mob, ml);
+      // about 7 of 100 cows and villagers come out as a baby, too small for this line of sight: take a grown one
+      for (let n = 0; n < 40 && mob.getComponent('minecraft:is_baby'); n++) { mob.remove(); mob = dim.spawnEntity(o.mob, ml); }
+      for (let i = 0; i < 4; i++) { try { mob.teleport(ml); } catch (e) { } yield 0; }
+    }
     const inv0 = invList(sp), ent0 = entList(dim);
     takeEventList(sp.name); forms.length = 0;
     let tap = '-', use = '-';
@@ -99,6 +104,12 @@ function* run(dim) {
     verdict('B. a ' + short(mob) + ' stands in front of the fridge, use mc:snowball: thrown like normal', worked(r), j(r));
   }
 
+  // the same with the mob right at the machine: the game cuts the search distance down to a whole number, so a
+  // mob that touches the front was missed from many standing distances (v0.20.1)
+  for (const [mob, mobZ] of [['minecraft:cow', 7.35], ['minecraft:villager_v2', 7.2], ['minecraft:armor_stand', 7.15]]) {
+    r = yield* useCase({ name: 'B mob close ' + short(mob), block: 'cp:fridge', at: NEAR, item: 'minecraft:snowball', count: 16, ticks: 2, mob, mobZ });
+    verdict('B. a ' + short(mob) + ' touches the front of the fridge, use mc:snowball: thrown like normal', worked(r), j(r));
+  }
   r = yield* useCase({ name: 'B mob BEHIND', block: 'cp:fridge', at: NEAR, item: 'minecraft:snowball', count: 16, ticks: 2, mob: 'minecraft:cow', mobZ: 5.5 });
   verdict('A. a mc:cow stands right BEHIND the fridge, use mc:snowball: NOT used (the machine is what the crosshair is on)', blocked(r), j(r));
 

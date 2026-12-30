@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20.1** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.2** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -78,9 +78,18 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
 - Its manifest dependencies stay `"beta"`.
-- Both pack names carry the version (`Cooking Plus v0.20.1`, from `VTXT` in the build script): a world
-  keeps using the exact pack version it was saved with, and two installed versions with the same name
-  cannot be told apart in the game's pack list. Never hand out two different files with one version.
+- **Version numbers: from now on step only the THIRD number** (`VER` 0.20.2 -> 0.20.3 -> ...), never
+  hand out a number lower than one already handed out, and never two different files with one version.
+  How a world finds its pack (measured on a real 1.26.71 server; the game app could not be tested): the
+  exact version it was saved with; if that is gone, the smallest higher third number with the same first
+  two; else the highest lower version. A higher SECOND number is never taken: the world then runs
+  WITHOUT the mod and the mod's items are deleted from chests in loaded areas (placed blocks and
+  dropped items survive). 0.18 -> 0.19 -> 0.20 were all such steps. With old and new both installed
+  the world stays on the old one until its Behavior AND Resource pack are switched.
+- Both pack names carry the version (`Cooking Plus v0.20.2`, from `VTXT` in the build script), so two
+  installed versions can be told apart. Update note to hand over with every file: copy the world first,
+  import the new file WITHOUT deleting the old pack, then check in the world's settings that Behavior
+  Packs and Resource Packs both show the new name before pressing Play; "pack missing" = do not open.
 - **Check packs on the real engine before shipping:** Mojang's Bedrock Dedicated Server runs offline
   in the sandbox and its content log shows what the game really rejects. How-to + helper scripts:
   `cooking-plus/tools/bds/README.md`. (No screen: it cannot show looks or press menu buttons.)
@@ -173,6 +182,14 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   `beforeEvents.itemUse` (1) for a few ticks after the script took a tap from that player and (2) while
   the player is aiming at the block (`getBlockFromViewDirection`) and not sneaking. Cooking Plus up to
   v0.20 guarded food only. A simulated player cannot show the full sequence (see `tools/bds/README.md`).
+- **Ray casts from script (1.26.71):** `getEntitiesFromViewDirection({ maxDistance })` cuts `maxDistance`
+  down to a whole number (1.99 acts as 1, below 1 nothing is found) - round up with `Math.ceil`; the ray
+  stops at the first solid block anyway. `getBlockFromViewDirection()`'s `faceLocation` holds only the
+  part after the decimal point of the hit position (it reads 0 on the east / top / south face of a full
+  block although the hit is 1 block further along).
+- **A food's `using_converts_to` item is handed out in Creative too** (the dish is not used up, so every
+  soup eaten gives a free bowl; vanilla stews do not do that). To take it back, remove one from a stack
+  that `isStackableWith(new ItemStack(id))` - a plain one only; a renamed bowl is the player's own.
 - **Most vanilla foods (bread, beef, potato, chicken...) have no `minecraft:food` component that scripts
   can see** (1.26.71: only `minecraft:apple` and custom foods do). They all carry the tag
   `minecraft:is_food`: test `stack.hasTag("minecraft:is_food")` as well.

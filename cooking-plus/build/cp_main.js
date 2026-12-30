@@ -472,7 +472,7 @@ const GRILL = {
     "minecraft:rabbit":   "minecraft:cooked_rabbit",
     "minecraft:cod":      "minecraft:cooked_cod",
     "minecraft:salmon":   "minecraft:cooked_salmon",
-    "cp:salmon":          "minecraft:cooked_salmon",     // the Fridge's Salmon (same name in the game as the fished one)
+    "cp:salmon":          "minecraft:cooked_salmon",     // the Fridge's Salmon (the recipes take it as salmon too, see TWIN)
     "minecraft:potato":   "minecraft:baked_potato",
     "cp:bacon_raw":       "cp:bacon_cooked",
 };
@@ -741,8 +741,17 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
     }
     try { checkCombo(player, BITE_DISH[stack.typeId] || stack.typeId); } catch (e) {}
     // Creative: the dish is not used up, but the game still hands out the empty bowl of a soup (using_converts_to;
-    // it does not do that for its own stews). Take that extra bowl back.
-    try { const _f = stack.getComponent("minecraft:food"); if (_f && _f.usingConvertsTo && String(player.getGameMode()).toLowerCase() === "creative") removeItem(invOf(player), _f.usingConvertsTo, 1); } catch (e) {}
+    // it does not do that for its own stews). Take that extra bowl back - a PLAIN one only: a renamed bowl is
+    // the player's own, never the one the game just added (v0.20.1 took the first bowl it found, renamed or not).
+    try { const _f = stack.getComponent("minecraft:food"); if (_f && _f.usingConvertsTo && String(player.getGameMode()).toLowerCase() === "creative") {
+        const _c = invOf(player), _plain = new mc.ItemStack(_f.usingConvertsTo, 1);
+        for (let i = 0; i < _c.size; i++) {
+            const it = _c.getItem(i);
+            if (!it || !it.isStackableWith(_plain)) continue;
+            if (it.amount > 1) { it.amount -= 1; _c.setItem(i, it); } else _c.setItem(i);
+            break;
+        }
+    } } catch (e) {}
     const _next = BITE_CHAIN[stack.typeId];                         // leave the next bite stage
     if (_next) { try {
         const _inv = invOf(player), _slot = player.selectedSlotIndex;
@@ -771,7 +780,8 @@ function aimsAtMachine(p) {
         // a full block it reads 0 where the hit is 1 block further along (seen on a real 1.26.71 server)
         const hx = b.x + (face === "East" && f.x < 1e-4 ? 1 : f.x), hy = b.y + (face === "Up" && f.y < 1e-4 ? 1 : f.y), hz = b.z + (face === "South" && f.z < 1e-4 ? 1 : f.z);
         const dist = Math.hypot(hx - eye.x, hy - eye.y, hz - eye.z);
-        for (const h of p.getEntitiesFromViewDirection({ maxDistance: dist })) {
+        // the game cuts maxDistance down to a whole number (1.99 acts as 1), so round up; the ray stops at the machine anyway
+        for (const h of p.getEntitiesFromViewDirection({ maxDistance: Math.ceil(dist) })) {
             let living = false;
             try { living = !!(h && h.entity && h.entity.getComponent("minecraft:health")); } catch (e) {}
             if (living) return false;    // (dropped items, XP orbs and arrows have no health: they do not count)
