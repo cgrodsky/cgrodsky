@@ -265,3 +265,7 @@ machine as well.
   "Honey"; drinks count as dishes for the Full Course Meal.
 - Known, not fixed: a machine that is in the middle of its animation when the world closes stays on that
   frame until it is tapped again.
+- Build clean-up (same pack contents): the build no longer reads the 3D apple models from a temp folder
+  (they are in `build/food3d/` now), writes the add-on next to the `cooking-plus` folder instead of a
+  fixed path, and gives the same bytes on every run. Cam's uploaded asset zips are saved in
+  `assets/uploads/`.

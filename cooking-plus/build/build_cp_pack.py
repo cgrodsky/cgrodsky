@@ -162,7 +162,10 @@ print("dining 3D blocks:",len(DINING))
 # Each food item (2D icon in inventory) also gets an attachable that renders its v2 3D
 # model when HELD. The geometry root bone binds to the hand slot; one shared hold pose
 # (tuned from Cam's screenshot) positions every food. Inventory icon stays 2D (Bedrock limit).
-BBV2="/tmp/claude-0/s/072294912861/scratchpad/bb_v2/cp"
+# The models come from Cam's "Minecraft-style asset pack V2" (cooking-plus/assets/uploads/
+# cooking_plus_minecraft_style_v2_complete.zip, folder cp/). The ones the build uses are copied,
+# unchanged, into build/food3d/ - add the files there when FOOD3D grows.
+BBV2=os.path.join(HERE,"food3d")
 FOOD3D=["apple","apple_bitten","apple_core"]      # prototype; expands to all 281 once the pose is confirmed
 os.makedirs(os.path.join(OUT_RP,"attachables"),exist_ok=True)
 os.makedirs(os.path.join(OUT_RP,"animations"),exist_ok=True)
@@ -172,7 +175,7 @@ HAND_BIND="q.item_slot_to_bone_name(context.item_slot)"
 f3d=0
 for _nm in FOOD3D:
     _bb=os.path.join(BBV2,_nm+".bbmodel"); _tx=os.path.join(BBV2,_nm+".png")
-    if not (os.path.exists(_bb) and os.path.exists(_tx)): print("  !! missing v2 asset:",_nm); continue
+    if not (os.path.exists(_bb) and os.path.exists(_tx)): raise SystemExit("missing 3D food model for "+_nm+" - expected "+_bb+" and "+_tx)
     _geo,_=bb_to_geo.convert(_bb,"geometry.cpf_"+_nm,binding=HAND_BIND)
     json.dump(_geo, open(os.path.join(OUT_RP,"models","entity","cpf","cpf_"+_nm+".geo.json"),"w"))
     shutil.copy(_tx, os.path.join(OUT_RP,"textures","cpf",_nm+".png"))
@@ -424,15 +427,19 @@ open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
 json.dump(["en_US"], open(os.path.join(OUT_RP,"texts","languages.json"),"w"))
 
 # ---- zip to mcaddon ----
-addon=os.path.join("/home/user/cgrodsky","cooking-plus.mcaddon")
+# Written next to the cooking-plus folder (the repo root). Files go in sorted, with one fixed time
+# stamp, so the same sources always give the same bytes (a rebuild without changes = no git diff).
+addon=os.path.normpath(os.path.join(HERE,"..","..","cooking-plus.mcaddon"))
 if os.path.exists(addon): os.remove(addon)
 with zipfile.ZipFile(addon,"w",zipfile.ZIP_DEFLATED) as z:
     for base,label in ((OUT_BP,"CookingPlus_BP"),(OUT_RP,"CookingPlus_RP")):
-        for root,_,files in os.walk(base):
-            for fn in files:
+        for root,dirs,files in os.walk(base):
+            dirs.sort()
+            for fn in sorted(files):
                 fp=os.path.join(root,fn)
-                arc=os.path.join(label, os.path.relpath(fp,base))
-                z.write(fp,arc)
+                arc=os.path.join(label, os.path.relpath(fp,base)).replace(os.sep,"/")
+                zi=zipfile.ZipInfo(arc,date_time=(2026,1,1,0,0,0)); zi.compress_type=zipfile.ZIP_DEFLATED; zi.external_attr=0o644<<16
+                z.writestr(zi,open(fp,"rb").read())
 print("built",addon, os.path.getsize(addon),"bytes")
 with zipfile.ZipFile(addon) as z:
     print("entries:",len(z.namelist()))

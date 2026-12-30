@@ -65,10 +65,15 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
 
 ## Working on Cooking Plus
 
-- Build: `python3 cooking-plus/build/build_cp_pack.py` (deterministic; writes `cooking-plus.mcaddon`
-  in the repo root). Every input lives in `cooking-plus/build/` (script source = `cp_main.js`), and
+- Build: `python3 cooking-plus/build/build_cp_pack.py` (deterministic: the same sources give the same
+  bytes, so a rebuild without changes shows no git diff; writes `cooking-plus.mcaddon` in the repo
+  root). Every input lives in `cooking-plus/build/` (script source = `cp_main.js`), and
   `build/items` is a symlink to `cooking-plus/items/`. Bump `VER`, rebuild, then
   `unzip -p cooking-plus.mcaddon CookingPlus_BP/scripts/main.js | node --input-type=module --check`.
+- **Never point a build at the scratchpad** - it is wiped between sessions. Up to v0.20 the build read
+  the 3D apple models from there and would have dropped them silently in a new session. Cam's original
+  asset zips (the 337-model "asset pack V2", the cocoa / machete / hot plate pack, his Blockbench
+  machine models) are kept untouched in `cooking-plus/assets/uploads/`.
 - New item = drop `cp_<name>.png` into `cooking-plus/items/` (becomes `cp:<name>`, shown in creative).
   It is edible if `<name>` is in `FOOD` (nutrition, saturation float) in the build script.
 - **Use Cam's exact art. Never redraw, recolor or generate art unless he asks for it.**
