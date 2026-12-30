@@ -43,3 +43,24 @@ name the game will look up, stack size, food yes/no) and every `cp:` block. Edit
   looked up as `item.cp:<name>` while the lang file only had `item.cp:<name>.name`. Fixed in v0.19.
 - Coffee machine prototype: a machine placed before the facing trait existed loads with the state
   default (`south`), so the facing table must leave `south` unrotated.
+- Cooking Plus v0.19 (play test with simulated players): no machine reacted to a tap with an empty hand
+  or with food, because the script only listened to the AFTER `playerInteractWithBlock` event, which the
+  game sends only when the tap did something by itself. Also: 8 recipes kept the milk bucket, the eating
+  block missed vanilla food, and a player leaving in the same tick as a tap gave a script error.
+  Fixed in v0.20.
+
+## Play tests with simulated players
+
+With Beta APIs on, a tester pack can depend on `@minecraft/server-gametest` (`"beta"`) and call
+`spawnSimulatedPlayer`. What works on 1.26.71 and what does not:
+
+- `useItemInSlotOnBlock(slot, location, Direction.South)` = one tap on a block (wait about 10 ticks
+  before the next use). `lookAtBlock(...)` + `startBuild(slot)` / `stopBuild()` = a held use button
+  (one event per tick; also works with an empty hand). `useItemInSlot(0)` / `stopUsingItem()` = eat.
+  `isSneaking = true` works.
+- `interactWithBlock()` and `interact()` raise NO script tap events - do not use them to test taps.
+- A simulated player cannot answer a form: `form.show()` never resolves for it. To test what a menu
+  button does, append a small hook to a COPY of the pack script that answers `show()` from a queue.
+- Flowing water pushes simulated players; teleport them back before every case.
+- Run controls next to every claim (a lever or crafting table for "the tap did something", plain stone
+  for "nothing built in").

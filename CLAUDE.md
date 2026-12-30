@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.19** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -150,6 +150,19 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   (bleed each face a couple of pixels into the gaps between faces).
 - **`playerInteractWithBlock` (before and after) fires every tick while the use button is held.**
   Act only when `e.isFirstEvent` is true (still set `e.cancel` on every event).
+- **The AFTER `playerInteractWithBlock` event only comes when the tap did something by itself** (a block
+  was placed, a bucket poured, a lever flipped). A custom block with nothing built in never gets it for
+  an empty hand, food or a tool - so a script that only listens to "after" opens its menu only while the
+  player holds a block (which then also gets placed). The BEFORE event comes for EVERY tap, empty hand
+  included: use it, set `ev.cancel = true`, and do the work in `system.run` (before-events are
+  read-only). A cancelled before-event gets no after-event. Seen on a real 1.26.71 server; it broke
+  every Cooking Plus machine up to v0.19.
+- **Cancelling the block tap does not stop the game from then USING the held item** (eating, drinking).
+  Also cancel `beforeEvents.itemUse` while the player is aiming at the block
+  (`getBlockFromViewDirection`).
+- **Most vanilla foods (bread, beef, potato, chicken...) have no `minecraft:food` component that scripts
+  can see** (1.26.71: only `minecraft:apple` and custom foods do). They all carry the tag
+  `minecraft:is_food`: test `stack.hasTag("minecraft:is_food")` as well.
 - **Stable `@minecraft/server` 2.x:** `isValid` is a PROPERTY on Block/Entity/Player (not a method);
   top-level script code runs before the world is ready (subscribing and `system.run*` are fine,
   reading the world is not).

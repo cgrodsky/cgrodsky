@@ -231,3 +231,37 @@ Cam picked "all" of: recipes / food powers / cookbook / combo meals. Built them 
 - Checked on the server: 0 warnings (was 285), 304 `cp:` item ids + 19 blocks registered, also together
   with Coffee Machine V1.4.1 and Water Filter V1.2. Not seen on a screen.
 - Helper scripts for running that server: `cooking-plus/tools/bds/`.
+
+## v0.20 (Dec 30) - machines open on every tap
+
+Play-testing v0.19 on the real server with simulated players showed that **no machine, the hot plate or
+the cocoa pod reacted to a tap with an empty hand or with food**. The script listened to the game's
+"after" tap event, and that one only comes when the tap did something by itself (a block placed, a
+bucket poured). So a menu only opened while holding a block - and the block was placed against the
+machine as well.
+
+- Taps now use the "before" event and are cancelled: every tap opens the machine, and what is in the
+  hand is not placed, poured or eaten.
+- Sneak + something in the hand: the machine is an ordinary block (build against it).
+  Sneak + empty hand: straight to the plain recipe list (skips the painted screen).
+- Eating is also blocked at a machine for vanilla food (bread, raw meat on the hot plate...) and at the
+  cocoa pod; it is no longer blocked by a machine that is hidden behind grass, a flower or a torch.
+- The 8 milk-bucket recipes hand the empty bucket(s) back. The 10 bowl dishes hand the bowl back when
+  eaten.
+- The Fridge's Egg, Carrot and Salmon count in the recipes that ask for the vanilla ones (17 + 3 + 1
+  recipes); vanilla apples count where the Fridge apple is asked for.
+- Chat uses the items' real names ("Made Mayonnaise!", was "Mayo Jar"; the hot plate says "Cooking Beef").
+- Apple bites: the bitten apple stays in the hand, Creative gets no free bitten apples, and one apple
+  counts as one dish for the Full Course Meal (was three).
+- No script error when a player leaves in the same moment as a tap. The start line is no longer a warning.
+- Checked on the server (1.26.71, Beta APIs on) with the final build: 228 taps (19 blocks, empty hand /
+  right item / stone, Survival and Creative, tap and held), all 286 menu buttons give exactly the right
+  items (menus answered by a stand-in, a simulated player cannot press buttons), 21 sneak and eating
+  cases, all 259 foods eaten, the Full Course Meal, and loading together with Coffee Machine V1.4.1 and
+  Water Filter V1.2. No error or warning from the pack. Not seen on a screen.
+- Left for Cam to decide: machines do not turn to face the player; the 11 foods with the Saturation
+  effect always fill the whole hunger bar; some items have no use yet (salts, sauces, the three teapot
+  items, acorn, two popsicle bite items); `cp:honey` is named "Honeycomb" while its recipe button says
+  "Honey"; drinks count as dishes for the Full Course Meal.
+- Known, not fixed: a machine that is in the middle of its animation when the world closes stays on that
+  frame until it is tapped again.

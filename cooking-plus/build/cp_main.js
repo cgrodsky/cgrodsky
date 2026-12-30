@@ -32,6 +32,11 @@ function invOf(player) {
     return c ? c.container : undefined;
 }
 
+// Is this player / block still there? (isValid is a property on current script APIs, a method on old ones.)
+function alive(x) {
+    try { const v = x.isValid; return typeof v === "function" ? v.call(x) === true : v !== false; } catch (e) { return false; }
+}
+
 // Give an item to a player, spawning any overflow so nothing is lost.
 function giveItem(player, typeId, count) {
     try {
@@ -41,12 +46,17 @@ function giveItem(player, typeId, count) {
     } catch (e) {}
 }
 
+// Same name, two items: the Fridge hands out its own Egg, Carrot and Salmon (cp:...), while the recipes ask
+// for the vanilla ones - and the recipes that want an Apple ask for the Fridge one. Either kind counts, so
+// "You need: 1x Egg" can no longer come up while the player is holding Eggs.
+const TWIN = { "minecraft:egg": "cp:egg", "minecraft:carrot": "cp:carrot", "minecraft:salmon": "cp:salmon", "cp:apple": "minecraft:apple" };
+
 // Count how many of an item a container holds (across all stacks).
 function countItem(container, typeId) {
     let n = 0;
     for (let i = 0; i < container.size; i++) {
         const it = container.getItem(i);
-        if (it && it.typeId === typeId) n += it.amount;
+        if (it && (it.typeId === typeId || it.typeId === TWIN[typeId])) n += it.amount;
     }
     return n;
 }
@@ -55,7 +65,7 @@ function countItem(container, typeId) {
 function removeItem(container, typeId, need) {
     for (let i = 0; i < container.size && need > 0; i++) {
         const it = container.getItem(i);
-        if (!it || it.typeId !== typeId) continue;
+        if (!it || (it.typeId !== typeId && it.typeId !== TWIN[typeId])) continue;
         const take = Math.min(it.amount, need);
         need -= take;
         if (it.amount === take) container.setItem(i);          // clear slot
@@ -64,8 +74,10 @@ function removeItem(container, typeId, need) {
     return need;
 }
 
-// Pretty item name for chat ("cp:hot_chocolate" -> "Hot Chocolate").
+// Item name for chat. Cooking Plus items carry their real name ("Mayonnaise" for cp:mayo_jar) as their
+// localizationKey; for everything else the name is made from the id ("minecraft:cooked_beef" -> "Cooked Beef").
 function pretty(id) {
+    try { const k = new mc.ItemStack(id, 1).localizationKey; if (k && !k.includes(".")) return k; } catch (e) {}
     return id.replace(/^[^:]*:/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -93,6 +105,7 @@ function craft(player, recipe) {
     try { new mc.ItemStack(recipe.out, recipe.n || 1); }           // validate output BEFORE consuming inputs (no silent loss on a bad id)
     catch (e) { player.sendMessage("§cThat recipe seems broken — nothing was used."); return false; }
     for (const [id, n] of recipe.inputs) removeItem(c, id, n);
+    for (const [id, n] of recipe.inputs) if (id === "minecraft:milk_bucket") giveItem(player, "minecraft:bucket", n);   // hand the empty buckets back
     giveItem(player, recipe.out, recipe.n || 1);
     player.sendMessage(`§aMade §f${recipe.n && recipe.n > 1 ? recipe.n + "x " : ""}${pretty(recipe.out)}§a!`);
     return true;
@@ -109,6 +122,7 @@ function menu(player, title, body, options) {
     const f = new ActionFormData().title(title).body(body || "");
     for (const o of options) f.button(o.t);
     system.run(() => {
+        if (!alive(player)) return;                                // the player left in the meantime (show() throws then)
         f.show(player).then((r) => {
             if (r.canceled || r.selection === undefined) return;
             const o = options[r.selection];
@@ -144,6 +158,7 @@ function openMachine(player, mid, skipImage) {
     // GUI machine: Cam's PNG IS the whole menu; tapping the art (invisible button 0) opens the list
     const entry = new ActionFormData().title(meta.title).body("").button("");
     system.run(() => {
+        if (!alive(player)) return;                                // the player left in the meantime
         entry.show(player).then((r) => {
             if (r.canceled || r.selection === undefined) return;
             menu(player, "§eCooking Plus", `§l${meta.title}§r\n${meta.body}`, opts);
@@ -510,10 +525,30 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
     } catch (e) {}
 });
 
-world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
-    if (ev.isFirstEvent === false) return;   // drop hold-repeats (fire every tick while held)
+// Blocks whose tap belongs to the script: the nine machines, the hot plate and the cocoa pod.
+// (Plates, mugs, the log and the other decoration blocks stay ordinary blocks.)
+const TAP_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
+    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block"]);
+
+// The BEFORE event is the one the game sends for EVERY tap on a block. The "after" event only comes when the
+// tap did something by itself (a block was placed, a bucket poured), so with it a tap with an empty hand or
+// with food was never seen and the machines only opened together with a stray block. Checked on a real
+// 1.26.71 server (v0.20). Cancelling the tap keeps the held block / bucket from being used on the machine.
+// The world cannot be changed inside a before-event, so the real work runs a moment later in tapMachine().
+world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     const block = ev.block, player = ev.player;
-    if (!block || !block.typeId || !block.typeId.startsWith("cp:") || !player) return;
+    if (!block || !player) return;
+    let tid, sneaking = false;
+    try { tid = block.typeId; sneaking = player.isSneaking === true; } catch (e) { return; }
+    if (!TAP_BLOCKS.has(tid)) return;
+    if (sneaking && ev.itemStack) return;    // sneak + something in the hand: build against the machine like any other block
+    ev.cancel = true;                        // on every event, also while the button is held
+    if (ev.isFirstEvent === false) return;   // button still held: one press counts once
+    system.run(() => tapMachine(block, player, tid, sneaking));
+});
+function tapMachine(block, player, tid, sneaking) {
+    if (!alive(player) || !alive(block)) return;                       // the player left / the chunk unloaded in the meantime
+    try { if (block.typeId !== tid) return; } catch (e) { return; }    // the block was swapped in the meantime
     const dk = `${player.id}:${block.typeId}:${locKey(block)}`;
     const now = Date.now(), last = lastTap.get(dk) || 0;
     if (now - last < 300) return;            // collapse the 3-7 fires of one click
@@ -536,7 +571,7 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
                     if (it.amount > 1) { it.amount -= 1; h.inv.setItem(h.slot, it); }
                     else h.inv.setItem(h.slot);
                 }
-                player.sendMessage(`§eCooking §f${pretty(raw)}§e…`);
+                player.sendMessage(`§eCooking §f${pretty(inId)}§e…`);
             } else {                                                 // nothing grillable in hand -> just flip the burner
                 const on = block.permutation.getState("cp:on") === true;
                 block.setPermutation(block.permutation.withState("cp:on", !on));
@@ -555,11 +590,11 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
         } catch (e) {} });
         return;
     }
-    const meta = MACHINE_META[block.typeId];
+    const meta = MACHINE_META[tid];
     if (!meta) return;
     if (meta.anim) animate(block, meta.anim);
-    openMachine(player, block.typeId, player.isSneaking === true);
-});
+    openMachine(player, tid, sneaking);      // sneak + empty hand: skip the painted picture, straight to the list
+}
 
 // ================= food powers + combo meals (v0.5) =================
 // Eating a Cooking Plus food can grant a themed effect: [effectId, durationTicks, amplifier]
@@ -690,6 +725,7 @@ function checkCombo(player, id) {
 }
 // Bite-states: eating a food stage leaves the next stage (the held 3D model changes because it's now a new item).
 const BITE_CHAIN = { "cp:apple": "cp:apple_bitten", "cp:apple_bitten": "cp:apple_core" };
+const BITE_DISH = { "cp:apple_bitten": "cp:apple", "cp:apple_core": "cp:apple" };   // the three bites of one apple are one dish
 world.afterEvents.itemCompleteUse.subscribe((ev) => {
     const stack = ev.itemStack, player = ev.source;
     if (!stack || !player || !stack.typeId || !stack.typeId.startsWith("cp:")) return;
@@ -699,28 +735,34 @@ world.afterEvents.itemCompleteUse.subscribe((ev) => {
             try { player.addEffect(id, dur, { amplifier: amp, showParticles: true }); } catch (e) {}
         }
     }
-    try { checkCombo(player, stack.typeId); } catch (e) {}
+    try { checkCombo(player, BITE_DISH[stack.typeId] || stack.typeId); } catch (e) {}
     const _next = BITE_CHAIN[stack.typeId];                         // leave the next bite stage
-    if (_next) { try { giveItem(player, _next, 1); } catch (e) {} }
+    if (_next) { try {
+        const _inv = invOf(player), _slot = player.selectedSlotIndex;
+        if (String(player.getGameMode()).toLowerCase() === "creative") { /* nothing was used up: hand out nothing */ }
+        else if (_inv && _slot !== undefined && !_inv.getItem(_slot)) _inv.setItem(_slot, new mc.ItemStack(_next, 1));   // last one eaten: the next stage stays in the hand
+        else giveItem(player, _next, 1);
+    } catch (e) {} }
 });
 
-// ---- stop a held FOOD from being eaten when you right-click an interactive machine ----
-// playerInteractWithBlock is an afterEvent (can't cancel item use), so holding a food and tapping a
-// machine to open its menu would eat the food. itemUse is a beforeEvent where cancel IS allowed;
-// cancel it (food only) while aiming at a machine. The interact afterEvent still opens the menu.
-const INTERACT_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
-    "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate"]);
+// ---- stop a held FOOD from being eaten when you tap a machine ----
+// Cancelling the tap on the block (above) does not stop the game from then USING the held item, so holding a
+// food and tapping a machine would open the menu and also start eating. itemUse is a separate before-event:
+// cancel it (food only) while aiming at a machine. Most vanilla foods (beef, bread, potato...) have no
+// "minecraft:food" component that scripts can see, but they all carry the tag minecraft:is_food
+// (checked on a real 1.26.71 server), so both are tested.
 world.beforeEvents.itemUse.subscribe((ev) => {
     const p = ev.source; if (!p || !p.getBlockFromViewDirection) return;
     const stack = ev.itemStack;
-    let food = null;
-    try { food = stack && stack.getComponent && stack.getComponent("minecraft:food"); } catch (e) {}
+    let food = false;
+    try { food = !!(stack && ((stack.getComponent && stack.getComponent("minecraft:food")) || (stack.hasTag && stack.hasTag("minecraft:is_food")))); } catch (e) {}
     if (!food) return;                                   // ONLY guard food — never block ender pearls, potions, bows, snowballs, etc.
     try {
-        const hit = p.getBlockFromViewDirection({ maxDistance: 6, includePassableBlocks: false });  // match interaction reach
+        if (p.isSneaking === true) return;               // sneaking: the machine counts as a normal block (same rule as the tap)
+        const hit = p.getBlockFromViewDirection({ maxDistance: 6, includePassableBlocks: true });   // the block the crosshair is on (grass, flowers and torches count; water does not)
         const tid = hit && hit.block && hit.block.typeId;
-        if (tid && INTERACT_BLOCKS.has(tid)) ev.cancel = true;
+        if (tid && TAP_BLOCKS.has(tid)) ev.cancel = true;
     } catch (e) {}
 });
 
-console.warn("[CookingPlus] loaded");
+console.log("[CookingPlus] loaded");

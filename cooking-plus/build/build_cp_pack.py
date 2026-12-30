@@ -1,4 +1,4 @@
-import json, os, shutil, zipfile
+import json, os, re, shutil, zipfile
 
 HERE=os.path.dirname(os.path.abspath(__file__))
 import sys; sys.path.insert(0, HERE); import bb_to_geo
@@ -14,7 +14,7 @@ BP_DATA  ="c0face01-0002-4a10-9b00-c00000000002"
 BP_SCRIPT="c0face01-0003-4a10-9b00-c00000000003"
 RP_HEADER="c0face01-0004-4a10-9b00-c00000000004"
 RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
-VER=[0,19,0]; ENG=[1,21,80]
+VER=[0,20,0]; ENG=[1,21,80]
 
 # ---- BP manifest ----
 bp_manifest={"format_version":2,
@@ -377,6 +377,9 @@ TOOLS={
 }
 NICE.setdefault("machete","Machete")
 NICE.setdefault("cocoa_pod","Cocoa Pod"); NICE.setdefault("cocoa_pod_cut","Cut Cocoa Pod")
+# Dishes whose machine recipe uses a wooden bowl (read from the script, so the two cannot drift apart).
+BOWL_DISHES={m.group(1) for m in re.finditer(r'rcp\("[^"]*",\s*"cp:([a-z0-9_]+)",\s*\[[^\n]*\["minecraft:bowl",\s*1\]', open(os.path.join(HERE,"cp_main.js"),encoding="utf-8").read())}
+assert len(BOWL_DISHES)==10 and BOWL_DISHES<=set(FOOD), sorted(BOWL_DISHES)
 item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple
@@ -392,6 +395,7 @@ for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     if name in FOOD:
         nut,sat,*rest=FOOD[name]; always=bool(rest and rest[0])
         comps["minecraft:food"]={"nutrition":nut,"saturation_modifier":sat,"can_always_eat":always}
+        if name in BOWL_DISHES: comps["minecraft:food"]["using_converts_to"]="minecraft:bowl"   # eaten -> empty bowl back, like vanilla stews
         comps["minecraft:use_animation"]="drink" if name in DRINKS else "eat"
         comps["minecraft:use_modifiers"]={"use_duration":1.6,"movement_modifier":0.35}
         comps["minecraft:tags"]={"tags":["minecraft:is_food"]}
