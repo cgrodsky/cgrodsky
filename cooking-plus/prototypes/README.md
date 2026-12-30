@@ -55,6 +55,21 @@ Still open:
   the old spot). Making the block immovable needs block format 1.21.100 (`minecraft:movable`), which
   has not been tried in the game yet.
 
+Small things found by the real-server play test of V1.4.1 (all checked there, none fixed yet - put them
+into the next version; line numbers are for `src/coffee_main.js`):
+- Pressing Collect and leaving the game in the same tick loses the drink. Fix: first line of
+  `collect(p, k)`: `if (!ok(p)) return;`
+- The chat line says "You got a Espresso!" (also Americano, Iced Coffee, Iced Latte, Affogato). Fix:
+  `tell(p, 'You got ' + (/^[AEIOU]/i.test(drinkName(id)) ? 'an ' : 'a ') + drinkName(id) + '!');`
+- Leave the world during a brew and come back: the drink is fine, but the progress bar and the
+  "is ready!" notice do not come back. Fix: in `menu()`, after `settle(k, s);` add
+  `if (s.brew && !watchers.has(k)) watchers.set(k, { pid: p.id, dimId: dim.id, x: loc.x, y: loc.y, z: loc.z });`
+- `cp:coffee_milk` ("Milk") and `cp:empty_cup` are in the creative list but nothing uses them
+  (the machine wants a vanilla Milk Bucket). Cam's call: keep for later recipes or hide.
+- With the main mod loaded, every coffee counts as a "dish" for its Full Course Meal bonus, and coffees
+  can always be drunk - five different coffees give the bonus with a full hunger bar. A main-mod
+  design question (its `checkCombo` counts every finished `cp:` item).
+
 ## Water Filter: V1 -> V1.2
 
 - Acacia planks could not be broken at all, and nothing could be placed against them. Fixed: the
@@ -68,3 +83,13 @@ Still open:
   hotbar instead. The menu now says that sneak + tap pours the water normally.
 
 Still open: the filter is still plain acacia planks until it gets its own block.
+
+Small things found by the real-server play test of V1.2 (checked there, not fixed yet; line numbers are
+for `src/water_main.js`):
+- A new tap in the very tick the 3 second wait ends shows the "hold a water bucket" hint instead of
+  "Filtered water ready!" (text only). Fix, line 51:
+  `if (input !== WATER && input !== UNFILTERED) { if (input === undefined) bar(p, HINT); return; }`
+- Scrolling to another hotbar slot during the 3 seconds still filters the bucket (the chat says to keep
+  it in the hand). Only if the stricter rule is wanted, line 72:
+  `if (p.selectedSlotIndex !== slot || c.getItem(slot)?.typeId !== input) {`
+- With the main mod loaded both water buckets count as "dishes" for its Full Course Meal bonus.
