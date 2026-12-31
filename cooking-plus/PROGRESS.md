@@ -1,5 +1,8 @@
 # Cooking Plus — Progress
 
+## Bare Bones look v1.0.0 (extra pack, for v0.20.7)
+- Every block and every placed food in flat, bright, simple colors. Goes above Cooking Plus in Resource Packs; take it off to get the normal look back.
+
 ## v0.20.7
 - Vending Machine recipe from his picture: any color of wool or concrete = that color of machine, any trapdoor works.
 - His new Waffle Iron model.

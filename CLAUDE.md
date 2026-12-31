@@ -34,6 +34,7 @@ file is committed to GitHub).
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
   Cam. **Current version: v0.20.7** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
+- **`cooking-plus-bare-bones.mcpack`** — optional simple look for Cooking Plus' blocks and placed foods (see "Bare Bones look").
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
   untouched in `uploads/`; `build_prototypes.py` applies the fixes; `tests/run.sh` runs Node tests
@@ -353,6 +354,13 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   model `waffle_iron.bbmodel` (Blockbench "Java block" project: a face's numbers are sixteenths of its texture, whatever
   its size); it still only stands there. `play/update.js` needs an item only the new version has: v0.20.7 has none over
   v0.20.6, so its update runs are from v0.20.5 and older.
+- **Bare Bones look:** `cooking-plus-bare-bones.mcpack` = a second, optional resource pack (own version, starts at v1.0.0) that
+  lies ABOVE Cooking Plus and holds only `textures/blocks/*.png`: every block texture made flat and bright out of the one in
+  the built add-on by `python3 cooking-plus/build/make_bare_bones.py` (needs numpy + scipy; run it after EVERY build that
+  changes a block texture or model, step `VER` in it, and hand the file over too - the pack fits only the textures it was
+  made from). `tools/barebones/check.py` holds it against the add-on, `tools/barebones/draw.py` draws before / after: look.
+  Textures of a dark thing whose parts melt together go into `GENTLE`, one-dot parts that must stay into `SMALL_PARTS`.
+  Nothing is taken from the Bare Bones pack by RobotPantaloons (its licence forbids passing changed copies on).
 - **PlayStation:** a console cannot open `.mcaddon` files. The way in is a world on the iPad (joined from the Friends tab)
   or a Realm with the packs on. Not tried here; whether a Realm keeps "Beta APIs" is not confirmed anywhere we looked.
 - **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
