@@ -68,6 +68,7 @@
 #   * Pixels below are positions in Cam's picture file. "crop" is the part of the picture that is shown
 #     (the Fridge and Teapot pictures have a wide empty border around the window).
 import json, math, os, shutil
+import cp_vend_art as VA
 
 # ---- the live parts: numbers shared by the picture (here) and the script (scripts/cp_ui.js) ----
 TEA_WATER = 4                # cups of water in the Teapot's tank (a Water Bucket fills it)
@@ -140,7 +141,23 @@ SCREENS = [
                 ("make", (87, 690, 898, 178))],                 # "Filtering..." and its bar
          extras=[], timed=True,
          exits=[(1335, 45, 80, 80)]),                           # the painted X
+    # v0.20.6: the Vending Machine - two windows out of one picture (what changes on them: cp_vend_art.py).
+    # Its buttons: 0 "<"  1 the info line  2 ">"  3 PURCHASE  then the extras in this order.
+    dict(key="vending", mid="cp:vending", n=6, title="V\u00a7rending M\u00a7rachine", pic="cp_gui_vending.png", crop=VA.MAIN,
+         kind="vend", make="BUY", arrows=True, round=True,
+         zones=[("row%d" % k, (VA.ROW_X[0] + 5, y0 + 3, VA.ROW_X[1] - VA.ROW_X[0] - 8, y1 - y0 - 6)) for k, (y0, y1) in enumerate(VA.ROW_Y)]
+             + [("prev", (426, 662, 40, 42)), ("next", (426, 1187, 40, 41)),        # the arrows of the scroll bar
+                ("make", (510, 1128, 255, 90)),                                      # PURCHASE
+                ("back", (805, 800, 70, 87))]                                        # the slot: the diamonds come back
+             + [("coin%d" % i, (804 + 63 * (i % 3), 898 + 103 * (i // 3), 60, 97)) for i in range(6)],
+         extras=["row%d" % k for k in range(5)] + ["coin%d" % i for i in range(6)] + ["back"],
+         exits=[(946, 572, 58, 58)]),
+    dict(key="vending_run", mid="cp:vending#run", n=7, title="P\u00a7rurchasing", pic="cp_gui_vending.png", crop=VA.RUN,
+         kind="vend", make=None, arrows=False, round=True, zones=[], extras=[], exits=[]),
 ]
+VEND_SECS, VEND_STEPS = 2, 8     # his "PROCESSING... 2s"; the title says in eighths how far it is
+VEND_SHOW = 2.5                  # seconds a message stays over the title
+BLANK_DIGIT = 10                 # the value of a digit place with nothing in it
 
 def _no_overlap():
     """Two tap spots must never lie over each other: the game would give the press to whichever it drew last."""
@@ -160,9 +177,11 @@ B_STORE0 = 3
 
 def extra0(s):
     """Number of a screen's first extra button (the live parts: water, fuel, power, stop). They come last."""
+    if s["kind"] == "vend" and not s["make"]: return B_INFO + 1         # (the "PURCHASING..." window: "<" and the info line only)
     return B_STORE0 + len(s["slots"]) if s["kind"] == "store" else B_MAKE + 1 + (1 if s.get("out") else 0) + len(s.get("ings", []))
 
 def zone_index(s, what):
+    if s["kind"] == "vend" and what in s["extras"]: return B_MAKE + 1 + s["extras"].index(what)
     base = {"prev": B_PREV, "list": B_INFO, "next": B_NEXT, "make": B_MAKE}
     return base[what] if what in base else extra0(s) + s["extras"].index(what)
 
@@ -236,7 +255,9 @@ def _bar(s):
 #   Water Filter          \u00a7q\u00a7<step, two digits 00-1f>
 #   after a press         \u00a7t\u00a7<what>\u00a7<old value>\u00a7<new value>: this changed just now, show it moving
 #                         (what: 1 water, 2 heat, 3 flames, 4 power bars, 5 the switch; only the pairs in MOVES)
-FLAG = {"run": "j", "step": "q", "water": "g", "heat": "h", "flames": "s", "bars": "m", "on": "n", "move": "t"}
+FLAG = {"run": "j", "step": "q", "water": "g", "heat": "h", "flames": "s", "bars": "m", "on": "n", "move": "t",
+        # the Vending Machine: the item picked, the two digits of PAY WITH DIAMONDS / YOU PAY and of CHANGE, a message
+        "item": "v", "paid1": "w", "paid2": "x", "back1": "y", "back2": "z", "msg": "s"}
 MOVE_KIND = {"water": 1, "heat": 2, "flames": 3, "bars": 4, "on": 5}
 # the changes one press can make (old value, new value) - the script sends a "move" flag only for these
 MOVES = {
@@ -253,6 +274,10 @@ def flag(what, *values):
 def step_flag(k, tier=None):
     """Where a bar stands: step k as two digits (after the tier, for the Teapot)."""
     return flag("step", *(([tier] if tier else []) + [k // 16, k % 16]))
+
+def step_flag1(k):
+    """the same with one digit (the Vending Machine)"""
+    return flag("step", k)
 
 def move_flag(what, old, new):
     return flag("move", MOVE_KIND[what], old, new)
@@ -291,10 +316,11 @@ class _Anims:
        after(t): invisible, there after t seconds.         unveil(t): a veil that lifts after t seconds.
        frame(t): the same as after(t), appearing faster (for a quick row of pictures: the switch).
        clip(t, a, b): the cut-away part goes from a to b in t seconds (1 = all hidden, 0 = all there).
-       fade(t): there, gone after t seconds."""
+       fade(t): there, gone after t seconds.             hold(t): there for t seconds, then fading away."""
     def __init__(self):
         self.defs = {"cpa_in": {"anim_type": "alpha", "duration": 0.1, "from": 0.0, "to": 1.0},
                      "cpa_snap": {"anim_type": "alpha", "duration": SNAP, "from": 0.0, "to": 1.0},
+                     "cpa_out": {"anim_type": "alpha", "duration": FADE, "from": 1.0, "to": 0.0},
                      "cpa_lift": {"anim_type": "alpha", "duration": 0.2, "from": 1.0 - GHOST, "to": 0.0}}
     @staticmethod
     def _ms(seconds):
@@ -316,6 +342,7 @@ class _Anims:
         name = "cpa_c%d_%d_%d%s" % (ms, int(round(start * 100000)), int(round(end * 100000)), "" if easing == "linear" else "_" + easing)
         self.defs[name] = {"anim_type": "clip", "easing": easing, "duration": ms / 1000.0, "from": round(start, 5), "to": round(end, 5)}
         return _NS + name
+    def hold(self, seconds): return self._chain("h", seconds, 1.0, "cpa_out")        # there, and fading away after `seconds`
     def fade(self, seconds):
         ms = self._ms(seconds)
         self.defs["cpa_f%d" % ms] = {"anim_type": "alpha", "easing": "linear", "duration": ms / 1000.0, "from": 1.0, "to": 0.0}
@@ -695,6 +722,37 @@ def live_parts(s, im, crop, A):
                 if left == 9 or (k == e and left < 9): run.append(_piece("t", ten0, box3, crop, 1, **wait))   # 00:10 -> 00:09
             run.append(_veil("veil", veil, s, crop, VEIL_LAYER - 2, A.unveil(MW_SECS - e)))
             kids.append(_state("run%d" % e, flag("step", e), run))
+    elif key in ("vending", "vending_run"):
+        D = VA.Digits(im)
+        def number(name, box, at, src_x, painted):                           # the two digit places of a number; `painted` = what his picture shows there
+            for place in (0, 1):
+                for d in list(range(10)) + ([BLANK_DIGIT] if place else []):
+                    if d == painted[place] or (key == "vending_run" and name == "paid" and place == 0 and d == 0): continue     # (nothing costs 0)
+                    pic, b = VA.digit(im, D, box, at, place, None if d == BLANK_DIGIT else d, src_x)
+                    kids.append(_piece("%s%d_%d" % (name, place + 1, d), cut("%s%d_%d" % (name, place + 1, d), pic), b, crop, 3 + place, bindings=_when(flag("%s%d" % (name, place + 1), d))))
+        at_box = lambda pic, x, y: (x, y, x + pic.width, y + pic.height)
+        if key == "vending":
+            grey = VA.row(im, 0, False); first = cut("row0", grey)
+            for k in range(1, 5):                                            # the first item picked = his picture as it is
+                r, y = VA.row(im, k, True), VA.ROW_Y[k][0]; v = VA.view(im, k); pr = VA.clean(im, VA.PRICE, VA.PRICE[2] - 2)
+                for i, c in enumerate(str(VA.PRICES[k])): D.put(pr, (VA.PRICE_AT[0] - VA.PRICE[0] + VA.STEP * i, VA.PRICE_AT[1] - VA.PRICE[1]), int(c), shadow=(70, 70, 70))
+                kids.append(_state("item%d" % k, flag("item", k), [
+                    _piece("r0", first, at_box(grey, VA.ROW_X[0], VA.ROW_Y[0][0]), crop, 1), _piece("r", cut("row%d" % k, r), at_box(r, VA.ROW_X[0], y), crop, 1),
+                    _piece("v", cut("view%d" % k, v), VA.VIEW, crop, 1), _piece("p", cut("price%d" % k, pr), VA.PRICE, crop, 1)]))
+            number("paid", VA.CREDIT, VA.CREDIT_AT, VA.CREDIT[2] - 1, (2, 0)); number("back", VA.CHANGE, VA.CHANGE_AT, VA.CHANGE[2] - 1, (0, BLANK_DIGIT))
+            for n in (1, 2):                                                 # his messages: there, and gone after a moment ("Item sold out" never happens)
+                kids.append(_piece("msg%d" % n, cut("msg%d" % n, VA.message(im, n)), VA.MSG_BOX, crop, 6, alpha=A.hold(VEND_SHOW), bindings=_when(flag("msg", n)), **_EYE))
+        else:
+            for k in range(1, 5):
+                kids.append(_state("item%d" % k, flag("item", k), [_piece("t", cut("top%d" % k, VA.run_item(im, k, False)), VA.RUN_TOP, crop, 1),
+                                                                    _piece("s", cut("slot%d" % k, VA.run_item(im, k, True)), VA.RUN_SLOT, crop, 1)]))
+            number("paid", VA.PAY, VA.PAY_AT, VA.PAY[2] - 1, (1, 0)); number("back", VA.BACK, VA.BACK_AT, VA.BACK[2] - 1, (5, BLANK_DIGIT))
+            kids.append(_piece("empty", cut("empty", VA.clean(im, VA.RUN_BAR, 600)), VA.RUN_BAR, crop, 3, bindings=_when(flag("run", 1))))
+            fill, one = cut("fill", VA.bar_fill(im)), cut("one", VA.one_second(im))
+            for k0 in range(VEND_STEPS):                                     # the bar goes on from step k0; after the first second it says 1s
+                rest, fl = 1.0 - k0 / float(VEND_STEPS), step_flag1(k0); late = VEND_SECS * rest - 1.0
+                kids.append(_clipped("bar%d" % k0, fill, VA.RUN_BAR, crop, 5, "left", A.clip(VEND_SECS * rest, rest, 0.0), bindings=_when(fl)))
+                kids.append(_piece("one%d" % k0, one, VA.RUN_SECS, crop, 5, bindings=_when(fl), **({"alpha": A.after(late)} if late > 0 else {})))
     elif key == "water_filter":
         empty, full = cut("b0", cut_filter_bar(im, 0)), cut("bfull", cut_filter_bar(im, WF_STEPS))
         fill = cut("fill", cut_filter_fill(im))
@@ -850,6 +908,8 @@ def script_table():
              "x0": extra0(s), "extras": s.get("extras", [])}
         if s["kind"] == "store":
             e["slots"] = len(s["slots"])
+        elif s["kind"] == "vend":
+            e.update(make=s["make"], items=["cp:" + i for i in VA.ITEMS], prices=VA.PRICES, coins=[1, 5, 10, 25, 50, 64], secs=VEND_SECS, steps=VEND_STEPS)
         else:
             e["make"] = s["make"]; e["out"] = bool(s.get("out")); e["ings"] = len(s.get("ings", []))
             e["ingSlot"] = s.get("ing_slot", {}); e["ingOrder"] = s.get("ing_order", [])
@@ -866,7 +926,9 @@ def build_ui(here, out_rp, out_bp):
         src = os.path.join(here, s["pic"]); dst = os.path.join(tex, s["key"] + "_bg.png")
         im = Image.open(src)
         full = im.convert("RGB")
-        if s["crop"]:
+        if s.get("round"):
+            im = VA.window(full, s["crop"]); im.save(dst, optimize=False)      # one window out of his picture, the ground around its round corners see-through
+        elif s["crop"]:
             im = im.crop(s["crop"])              # cut the empty border off: his pixels, untouched, just less border
             im.save(dst, optimize=False)
         else:

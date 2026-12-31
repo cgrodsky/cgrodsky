@@ -24,10 +24,10 @@ const ROUNDS = { 'cp:microwave': 3, 'cp:toaster': 3, 'cp:oven': 4, 'cp:teapot': 
 const FOOD = [['cp:hot_dog', 3], ['cp:tea', 1], ['cp:bread_loaf', 5], ['cp:ketchup', 2]];
 // Since v0.20.4 the Coffee Machine and the Water Filter are his models and turn to face the player. One that an
 // older version put down had no such state: it must come back as the same block, not turned ("south").
-// The same since v0.20.5 for the four dishes.
-const TURNS = ['cp:coffee', 'cp:water_filter', 'cp:bowl', 'cp:drinking_glass', 'cp:mug', 'cp:plate'];
+// The same since v0.20.5 for the four dishes, since v0.20.6 for the Vending Machine.
+const TURNS = ['cp:coffee', 'cp:water_filter', 'cp:bowl', 'cp:drinking_glass', 'cp:mug', 'cp:plate', 'cp:vending'];
 const kept = s => TURNS.includes(s) ? s + '{"minecraft:cardinal_direction":"south"}' : s;
-const NEW_ITEM = 'cp:red_slushy';                        // only v0.20.5 and later have it (OLD_ADDON must be older than that)
+const NEW_ITEM = 'cp:soda_can';                          // only v0.20.6 and later have it (OLD_ADDON must be older than that)
 // Blocks only v0.20.4 has (an older OLD_ADDON: left out). v0.20.5 gave them more states: they must keep the ones they had.
 const LATER = [['cp:placed_burger', {}], ['cp:placed_latte', {}], ['cp:placed_smoothie', {}], ['cp:slushy_maker', { 'cp:on': true }], ['cp:slushy_maker', { 'cp:on': false }], ['cp:chocolate_fountain', { 'cp:on': true }], ['cp:knife_block', {}]];
 const laterAt = i => ({ x: C.x - 9 + i * 2, y: C.y, z: 0 });

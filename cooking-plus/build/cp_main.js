@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import * as mc from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
+import * as mcui from "@minecraft/server-ui";
 import { SPILL, TWINS, WARE } from "./cp_plates.js";              // made by build_cp_pack.py: which dish a food goes on or in
 import { UI_BTN, UI_FLAG, UI_SCREENS } from "./cp_ui.js";      // made by build/cp_ui.py: the painted machine screens
 
@@ -407,6 +408,9 @@ const WORKING = { "cp:teapot": "Brewing...", "cp:microwave": "Cooking...", "cp:w
 // moment: no "Cooking...", no seconds - they stay right when the run ends under the open screen.
 const WHEN_READY = { "cp:teapot": "Ready when the bar is full", "cp:microwave": "Ready at 00:00", "cp:water_filter": "Ready when the bar is full" };
 const NOT_YET = { "cp:teapot": "§4Wait§r until the bar is full", "cp:microwave": "§4Wait§r until it says 00:00", "cp:water_filter": "§4Wait§r until the bar is full" };   // TAKE pressed too early
+// Vending Machines (v0.20.6): cp:vending and one block per wool colour. All of them are the same machine.
+const COLOURS = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"];
+const VENDS = new Set(["cp:vending", ...COLOURS.map((c) => "cp:vending_" + c)]);
 const LIVE_MACHINES = new Set(Object.keys(UI_SCREENS).filter((mid) => UI_SCREENS[mid].live));
 function tierOf(h, live) { return h > 0 ? Math.ceil(3 * h / live.heat) : 0; }     // the Teapot's fire: 0 out, 1 LOW, 2 MED, 3 HI
 function whereOf(block) { const l = block.location; return { dim: block.dimension.id, x: l.x, y: l.y, z: l.z }; }
@@ -423,6 +427,11 @@ function loadState(mid, w) {
     if (mid === "cp:teapot") { st.w = num(st.w, live.water, live.water); st.h = num(st.h, live.heat, live.heat); }
     if (mid === "cp:coffee") st.p = num(st.p, live.bars, live.start);
     if (mid === "cp:microwave") st.on = st.on === 0 ? 0 : 1;
+    if (VENDS.has(mid)) {                                             // c: diamonds in it; buy: what is being bought { out, t0, ms, back, by }
+        st.c = num(st.c, VEND_MAX, 0);
+        const b = st.buy;
+        if (b && !(typeof b.out === "string" && Number.isFinite(b.t0) && Number.isFinite(b.ms) && Number.isFinite(b.back))) delete st.buy;
+    }
     const j = st.job;
     if (j && !(typeof j.out === "string" && Array.isArray(j.took) && Number.isFinite(j.t0) && Number.isFinite(j.ms))) delete st.job;
     return st;
@@ -546,8 +555,10 @@ function spill(dim, loc) {
     let mid = null;
     try { const raw = world.getDynamicProperty(stateKey(w)); if (typeof raw === "string") mid = JSON.parse(raw).m; } catch (e) {}
     if (!mid) { clearState(w); return; }
-    const st = LIVE_MACHINES.has(mid) ? loadState(mid, w) : {};
+    const st = LIVE_MACHINES.has(mid) || VENDS.has(mid) ? loadState(mid, w) : {};
     clearState(w);
+    if (st.c > 0) dropAt(dim, loc, "minecraft:diamond", st.c);       // a Vending Machine: the diamonds in it ...
+    if (st.buy) { dropAt(dim, loc, st.buy.out, 1); if (st.buy.back > 0) dropAt(dim, loc, "minecraft:diamond", st.buy.back); }   // ... and what was paid already
     const job = st.job;
     if (!job) return;
     let out = !!job.fin || Date.now() - job.t0 >= job.ms;
@@ -833,9 +844,154 @@ function pickFromList(player, mid, w, plain) {
     } catch (e) {}
 }
 
+// ================= the Vending Machine (v0.20.6, Cam's picture) =================
+// Two screens: the shop, and "PURCHASING..." for the two seconds a sale takes. Diamonds put in stay in the machine
+// (saved in the world) until something is bought or the slot gives them back. What a sale costs and gives is booked
+// at the press on PURCHASE, so closing the menu, leaving or closing the world can neither lose nor double it.
+const VEND_MAX = 99;
+const vendOpen = new Map();         // player id -> the sale (its t0) whose "PURCHASING..." screen is open; "done" = it is over
+function places(n) { return n > 9 ? [Math.floor(n / 10), n % 10] : [n, 10]; }        // the two digit places (10 = nothing in it)
+function vendFlags(item, paid, back) {
+    const p = places(paid), b = places(back);
+    return flag("item", item) + flag("paid1", p[0]) + flag("paid2", p[1]) + flag("back1", b[0]) + flag("back2", b[1]);
+}
+// A sale whose time is up: hand it over. force = the timer says so, whatever the clock says.
+function vendSettle(player, w, st, force) {
+    const b = st.buy;
+    if (!b) return false;
+    const now = Date.now();
+    if (now < b.t0) { b.t0 = now; saveState(w, st); }                 // the clock was set back
+    if (!force && now - b.t0 < b.ms) return false;
+    delete st.buy; saveState(w, st);                                 // first: it is handed out once
+    giveItem(player, b.out, 1);
+    if (b.back > 0) giveItem(player, "minecraft:diamond", b.back);
+    try { player.playSound("random.pop"); } catch (e) {}
+    return true;
+}
+function vendBuy(player, mid, w, st, k) {
+    const scr = UI_SCREENS["cp:vending"], ms = 1000 * scr.secs, paid = st.c, t0 = Date.now(), back = paid - scr.prices[k];
+    st.c = 0; st.buy = { out: scr.items[k], t0, ms, back, paid, k, by: player.id };
+    saveState(w, st); soundAt(w, "random.click");
+    vendOpen.set(player.id, t0);
+    vendRun(player, mid, w);
+    system.runTimeout(() => {
+        try {
+            const p = world.getEntity(player.id);
+            if (!p || !alive(p)) { vendOpen.delete(player.id); return; }    // gone: it waits in the machine
+            const cur = machineAt(mid, w) ? loadState(mid, w) : null;
+            if (cur && cur.buy && cur.buy.by === player.id) vendSettle(p, w, cur, true);
+            if (vendOpen.get(p.id) !== t0) return;                   // the screen was closed meanwhile: leave the player alone
+            vendOpen.set(p.id, "done");
+            try { mcui.uiManager.closeAllForms(p); } catch (e) {}     // (if that is not there, the player's own X goes on from here)
+        } catch (e) {}
+    }, Math.ceil(ms / 50) + 2);
+}
+function vendRun(player, mid, w) {
+    const scr = UI_SCREENS["cp:vending#run"], st = loadState(mid, w), b = st.buy;
+    if (!b) return;
+    const steps = UI_SCREENS["cp:vending"].steps, k = Math.max(0, Math.min(steps - 1, Math.floor((Date.now() - b.t0) * steps / b.ms)));
+    const f = new ActionFormData().title(scr.mark + vendFlags(b.k || 0, b.paid || 0, b.back) + flag("run", 1) + flag("step", k) + scr.name).body("");
+    f.button("<"); f.button(fitText(pretty(b.out), scr.infoW) + "\nPlease wait");
+    const over = () => {                                             // the screen went away
+        const how = vendOpen.get(player.id);
+        vendOpen.delete(player.id);
+        return how === "done";
+    };
+    try {
+        f.show(player).then((r) => {
+            if (!alive(player)) { vendOpen.delete(player.id); return; }
+            if (!r.canceled) {
+                pressed(player, true);
+                if (vendOpen.get(player.id) !== "done" && machineAt(mid, w) && loadState(mid, w).buy) { vendRun(player, mid, w); return; }
+            }
+            if (over()) openVend(player, mid, w, { msg: 1, back: b.back, note: "§2Enjoy!" });
+        }).catch(() => { vendOpen.delete(player.id); });
+    } catch (e) { vendOpen.delete(player.id); }
+}
+// v: what this screen shows besides what the machine holds: { msg: his message (1 thank you, 2 not enough), back: the change just given, note: the info line }
+function openVend(player, mid, w, v) {
+    const scr = UI_SCREENS["cp:vending"], key = `${player.id}|cp:vending`;
+    if (!alive(player) || !machineAt(mid, w)) return;
+    const st = loadState(mid, w), n = scr.items.length;
+    let show = v || {};
+    if (vendSettle(player, w, st)) show = { msg: 1, note: "§2Here you go!" };          // a sale that was cut off
+    const k = (((uiSel.get(key) || 0) % n) + n) % n, back = Math.min(VEND_MAX, show.back || 0);
+    uiSel.set(key, k);
+    const f = new ActionFormData().title(scr.mark + vendFlags(k, st.c, back) + (show.msg ? flag("msg", show.msg) : "") + scr.name).body("");
+    f.button("<"); f.button(fitText(show.note || pretty(scr.items[k]), scr.infoW) + "\n" + fitText("tap here for more things", scr.infoW));
+    f.button(">"); f.button(scr.make);
+    for (const x of scr.extras) {
+        f.button(x === "back" ? "Get your diamonds back" : x.startsWith("row") ? pretty(scr.items[+x.slice(3)]) : `Put in ${scr.coins[+x.slice(4)]}`);
+    }
+    try {
+        f.show(player).then((r) => {
+            if (r.canceled || r.selection === undefined) { closedHint(player, r); return; }
+            pressed(player, true);
+            if (!alive(player) || !machineAt(mid, w)) return;
+            claim(mid, w);
+            const i = r.selection, cur = loadState(mid, w), c = invOf(player), x = scr.extras[i - scr.x0];
+            const again = (o) => openVend(player, mid, w, o);
+            if (i === UI_BTN.prev || i === UI_BTN.next) { uiSel.set(key, k + (i === UI_BTN.prev ? n - 1 : 1)); again(); }
+            else if (i === UI_BTN.info) vendList(player, mid, w, false);
+            else if (x && x.startsWith("row")) { uiSel.set(key, +x.slice(3)); again(); }
+            else if (cur.buy) again({ note: "§4Busy:§r please wait" });
+            else if (i === UI_BTN.make) {
+                if (cur.c < scr.prices[k]) { try { player.playSound("note.bass"); } catch (e) {} again({ msg: 2 }); }
+                else vendBuy(player, mid, w, cur, k);
+            } else if (x === "back") {
+                const had = cur.c;
+                cur.c = 0; saveState(w, cur);
+                if (had) { giveItem(player, "minecraft:diamond", had); soundAt(w, "random.click"); }
+                again({ back: had });
+            } else if (x) {                                          // 1, 5, 10, 25, 50, 64 diamonds go in
+                const add = scr.coins[+x.slice(4)], have = c ? countItem(c, "minecraft:diamond") : 0;
+                if (cur.c + add > VEND_MAX) again({ note: `§4Full:§r ${VEND_MAX} is the most` });
+                else if (have < add) again({ note: `§4You have only ${have}` });
+                else {
+                    removeItem(c, "minecraft:diamond", add);
+                    cur.c += add; saveState(w, cur); soundAt(w, "random.click");
+                    again();
+                }
+            } else again();
+        }).catch(() => {});
+    } catch (e) {}
+}
+// Everything the machine sells as a plain list (the five of his screen and the things for emeralds), paid from the pockets.
+function vendList(player, mid, w, plain) {
+    const meta = MACHINE_META["cp:vending"], list = RECIPES["cp:vending"];
+    if (!alive(player) || !machineAt(mid, w)) return;
+    const st = loadState(mid, w);
+    if (vendSettle(player, w, st)) player.sendMessage("§aHere is what you bought.");
+    const f = new ActionFormData().title("§eCooking Plus").body(`§l${meta.title}§r\n${meta.body}` + (st.c ? `\n§7Diamonds in the machine: ${st.c}` : ""));
+    for (const o of list) addButton(f, o.t, itemOf(o));
+    f.button("§9📖 Recipe Book"); f.button("Get your diamonds back"); f.button("Back");
+    try {
+        f.show(player).then((r) => {
+            const i = (r.canceled || r.selection === undefined) ? -1 : r.selection;
+            if (i >= 0) pressed(player, false);
+            if (!alive(player) || !machineAt(mid, w)) return;
+            if (i === list.length) { showCookbook(player); return; }
+            if (i === list.length + 1) {
+                claim(mid, w);
+                const cur = loadState(mid, w), had = cur.c;
+                cur.c = 0; saveState(w, cur);
+                if (had) giveItem(player, "minecraft:diamond", had);
+            } else if (list[i]) useOption(player, list[i]);
+            else { if (!plain) openVend(player, mid, w); return; }
+            vendList(player, mid, w, plain);
+        }).catch(() => {});
+    } catch (e) {}
+}
+
 // Open a machine: the painted screen if it has one, else the plain list. Sneak + empty hand on a painted
 // machine gives the same menu as a plain list (a way in that needs nothing from the resource pack).
 function openMachine(player, mid, plain, block) {
+    if (VENDS.has(mid)) {
+        const w = whereOf(block);
+        claim(mid, w);
+        if (plain) vendList(player, mid, w, true); else openVend(player, mid, w);
+        return;
+    }
     const meta = MACHINE_META[mid];
     if (!meta) return;
     const scr = UI_SCREENS[mid];
@@ -871,7 +1027,7 @@ const MACHINE_META = {
     "cp:fridge":       { title: "Fridge",          body: "§7Grab a cold ingredient, or assemble:", anim: 5, swing: true },   // its door opens once and shuts when the time is up
     "cp:coffee":       { title: "Coffee Machine",  body: "§7Brew a hot drink:",               anim: 0 },
     "cp:water_filter": { title: "Water Filter",    body: "§7Filter water:",                   anim: 0 },
-    "cp:vending":      { title: "Vending Machine", body: "§7Buy a treat (1 emerald each):",   anim: 0 },
+    "cp:vending":      { title: "Vending Machine", body: "§7Buy a treat:",                   anim: 0 },
 };
 const RECIPES = {
     "cp:blender": [
@@ -1106,7 +1262,12 @@ const RECIPES = {
     "cp:water_filter": [
         rcp("Filtered Water §8(water bucket)",       "cp:filtered_water_bucket", [["minecraft:water_bucket", 1]]),
     ],
-    "cp:vending": [
+    "cp:vending": [                                                  // the first five = his screen, in its order (UI_SCREENS items / prices)
+        rcp("Soda Can §8(5 diamonds)",               "cp:soda_can",        [["minecraft:diamond", 5]]),
+        rcp("Bottled Water §8(4 diamonds)",          "cp:bottled_water",   [["minecraft:diamond", 4]]),
+        rcp("Chips §8(6 diamonds)",                  "cp:chips",           [["minecraft:diamond", 6]]),
+        rcp("Chocolate Bar §8(7 diamonds)",          "cp:chocolate_bar",   [["minecraft:diamond", 7]]),
+        rcp("Energy Drink §8(10 diamonds)",          "cp:energy_drink",    [["minecraft:diamond", 10]]),
         rcp("Machete §8(5 emeralds)", "cp:machete", [["minecraft:emerald", 5]]),
         rcp("Cast Iron Teapot §8(3 emeralds)", "cp:teapot_cast_iron", [["minecraft:emerald", 3]]),
         rcp("Ceramic Teapot §8(3 emeralds)", "cp:teapot_ceramic", [["minecraft:emerald", 3]]),
@@ -1205,7 +1366,7 @@ system.runInterval(() => {
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
     try {
         const id = ev.brokenBlockPermutation && ev.brokenBlockPermutation.type.id;
-        if (LIVE_MACHINES.has(id)) { spill(ev.dimension, ev.block.location); return; }
+        if (LIVE_MACHINES.has(id) || VENDS.has(id)) { spill(ev.dimension, ev.block.location); return; }
         if (id === "cp:slushy_maker") { slushRunsOut(ev.dimension, ev.block.location, ev.brokenBlockPermutation); return; }
         if (id !== "cp:hot_plate") return;
         const l = ev.block.location, key = grillKey(ev.dimension.id, l);
@@ -1219,7 +1380,7 @@ try {                                    // the same for a machine that is blown
     world.afterEvents.blockExplode.subscribe((ev) => {
         try {
             const id = ev.explodedBlockPermutation.type.id;
-            if (LIVE_MACHINES.has(id)) spill(ev.dimension, ev.block.location);
+            if (LIVE_MACHINES.has(id) || VENDS.has(id)) spill(ev.dimension, ev.block.location);
             else if (id === "cp:slushy_maker") slushRunsOut(ev.dimension, ev.block.location, ev.explodedBlockPermutation);
         } catch (e) {}
     });
@@ -1227,7 +1388,7 @@ try {                                    // the same for a machine that is blown
 // A machine put down is a new machine (as painted). Should its place still hold something from a machine that
 // went away unseen a moment ago (a piston, a command - see the sweep above), that drops out first.
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
-    try { if (LIVE_MACHINES.has(ev.block.typeId)) spill(ev.dimension, ev.block.location); } catch (e) {}
+    try { if (LIVE_MACHINES.has(ev.block.typeId) || VENDS.has(ev.block.typeId)) spill(ev.dimension, ev.block.location); } catch (e) {}
 });
 
 // Blocks whose tap belongs to the script: the nine machines, the hot plate, the cocoa pod, the Chocolate
@@ -1235,7 +1396,7 @@ world.afterEvents.playerPlaceBlock.subscribe((ev) => {
 // ordinary blocks.)
 const TAP_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
     "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block",
-    "cp:chocolate_fountain", "cp:air_fryer", "cp:slushy_maker"]);   // (the Slushy Maker has its own rules, see tapSlushy)
+    "cp:chocolate_fountain", "cp:air_fryer", "cp:slushy_maker", ...VENDS]);   // (the Slushy Maker has its own rules, see tapSlushy)
 // Chocolate Fountain (v0.20.4, Cam's model and pictures): a tap switches it on - the chocolate flows (the
 // block's "on" look is his model with the 8 moving pictures). While it runs, a tap with one of these in the
 // hand dips one of them; a tap with an empty hand or with Liquid Chocolate switches it off again (the note in
@@ -1529,7 +1690,7 @@ function tapMachine(block, player, tid, sneaking, red) {
         try { flipOn(block); } catch (e) {}
         return;
     }
-    const meta = MACHINE_META[tid];
+    const meta = MACHINE_META[VENDS.has(tid) ? "cp:vending" : tid];
     if (!meta) return;
     if (meta.anim) animate(block, meta.anim, meta.swing);
     openMachine(player, tid, sneaking, block);   // sneak + empty hand: the plain list instead of the painted screen
@@ -1558,6 +1719,8 @@ const FOOD_FX = {
     "cp:fruit_punch":   [["speed", 200, 0]],
     "cp:cola":          [["speed", 300, 0]],
     "cp:limeade":       [["speed", 200, 0]],
+    "cp:soda_can":      [["speed", 300, 0]],
+    "cp:energy_drink":  [["speed", 600, 1], ["haste", 600, 0]],
     "cp:hot_chocolate": [["regeneration", 140, 0], ["fire_resistance", 300, 0]],
     "cp:filtered_water_bucket": [["regeneration", 100, 0]],        // as in Cam's own Water Filter add-on: Regeneration for 5 seconds
     // --- hot comfort dishes: healing ---

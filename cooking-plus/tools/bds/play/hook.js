@@ -15,6 +15,14 @@
     Date.now = () => realNow() + skew;        // the script's clock (this pack only; the tester pack keeps the real one)
     const queues = new Map();                 // player name -> answers still to give
     const meta = new WeakMap();               // form object -> what the script put on it
+    const open = new Map();                   // player name -> closes the menu that stays open
+    const UM = mc && mcui.UIManager && mcui.UIManager.prototype, realClose = UM && UM.closeAllForms;
+    if (realClose) UM.closeAllForms = function (player) {
+        const r = realClose.apply(this, arguments); let n = "?"; try { n = player.name; } catch (e) {}
+        say("CLOSE ALL FORMS of " + n); note("cmd", { cmd: "closeAllForms " + n, ok: true });
+        const f = open.get(n); open.delete(n); if (f) system.runTimeout(f, 1);
+        return r;
+    }; else say("HOOK ERROR no UIManager.closeAllForms");
     const cfg = { delay: 2, real: false, msgs: true, forms: true };
     const P = ActionFormData.prototype;
     const real = { title: P.title, body: P.body, button: P.button, show: P.show };
@@ -35,6 +43,8 @@
             how = a === "cancel" ? "CLOSED (queued)" : "CLOSED (nothing queued)";
         } else if (a === "busy") {                                                      // the game could not show it (the player had the chat open)
             resp = { canceled: true, cancelationReason: "UserBusy", selection: undefined }; how = "BUSY (queued)";
+        } else if (a === "open") {                                                      // stays on the screen until the script closes it (uiManager.closeAllForms)
+            resp = { canceled: true, cancelationReason: "UserClosed", selection: undefined }; how = "STAYS OPEN (queued)";
         } else if (a === "reject") {
             resp = null; how = "REJECTED (queued)";
         } else {
@@ -59,6 +69,7 @@
             } catch (e) { say(tag + " THREW " + e); note("real", { title: x.title, buttons: x.buttons.length, ok: false, err: String(e) }); }
         }
         const wait = (a && typeof a === "object" && a.wait) ? a.wait : cfg.delay;          // { i: 3, wait: 75 } = the press comes 75 ticks later
+        if (a === "open") return new Promise((resolve) => { open.set(name, () => resolve(resp)); });
         return new Promise((resolve, reject) => { system.runTimeout(() => (resp ? resolve(resp) : reject(new Error("cptest: rejected"))), wait); });
     };
     const realSend = mc.Player.prototype.sendMessage;

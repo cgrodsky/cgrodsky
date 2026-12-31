@@ -1,6 +1,6 @@
 # Cooking Plus - everything the mod adds
 
-Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.5 (210 blocks + 311 items = 521 things).
+Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.6 (226 blocks + 316 items = 542 things).
 The name after the dash is what you type in commands, like `/give @s cp:taco`.
 
 ## Machines (blocks you place and tap) (18)
@@ -24,15 +24,27 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Waffle Iron - `cp:waffle_iron`
 - Water Filter - `cp:water_filter`
 
-## Other blocks (22)
+## Other blocks (38)
 
+- Black Vending Machine - `cp:vending_black`
+- Blue Vending Machine - `cp:vending_blue`
 - Bowl - `cp:bowl`
+- Brown Vending Machine - `cp:vending_brown`
 - Cocoa Leaves - `cp:cocoa_leaves`
 - Cocoa Log - `cp:cocoa_log`
+- Cyan Vending Machine - `cp:vending_cyan`
 - Drinking Glass - `cp:drinking_glass`
+- Gray Vending Machine - `cp:vending_gray`
+- Green Vending Machine - `cp:vending_green`
 - Hanging Cocoa Pod - `cp:cocoa_pod_block`
 - Knife Block - `cp:knife_block`
+- Light Blue Vending Machine - `cp:vending_light_blue`
+- Light Gray Vending Machine - `cp:vending_light_gray`
+- Lime Vending Machine - `cp:vending_lime`
+- Magenta Vending Machine - `cp:vending_magenta`
 - Mug - `cp:mug`
+- Orange Vending Machine - `cp:vending_orange`
+- Pink Vending Machine - `cp:vending_pink`
 - Plate - `cp:plate`
 - Plate of Blue Drink - `cp:spilled_plate_blue`
 - Plate of Coffee - `cp:spilled_plate_coffee`
@@ -45,9 +57,13 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Plate of Smoothie - `cp:spilled_plate_pink`
 - Plate of Tea - `cp:spilled_plate_amber`
 - Plate of Water - `cp:spilled_plate_water`
+- Purple Vending Machine - `cp:vending_purple`
+- Red Vending Machine - `cp:vending_red`
 - Sauce Boat - `cp:sauce_boat`
 - Serving Tray - `cp:serving_tray`
 - Spilled Slushy - `cp:slush_spill`
+- White Vending Machine - `cp:vending_white`
+- Yellow Vending Machine - `cp:vending_yellow`
 
 ## Foods you can put down (blocks to look at; they are not eaten) (170)
 
@@ -258,7 +274,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Straws - `cp:straws`
 - Yeast - `cp:yeast`
 
-## Foods and drinks (you can eat or drink these) (278)
+## Foods and drinks (you can eat or drink these) (283)
 
 - Aether Fruit Pie - `cp:aether_pie`
 - Amethyst Truffle - `cp:amethyst_truffle`
@@ -289,6 +305,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Boiled Egg - `cp:boiled_egg`
 - Bok Choy - `cp:bok_choy`
 - Bone Broth - `cp:bone_broth`
+- Bottled Water - `cp:bottled_water`
 - Bread Loaf - `cp:bread_loaf`
 - Breadfruit - `cp:breadfruit`
 - Broccoli - `cp:broccoli`
@@ -320,6 +337,8 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Chicken Noodle Soup - `cp:chicken_noodle_soup`
 - Chicken Nuggets - `cp:chicken_nuggets`
 - Chili - `cp:chili`
+- Chips - `cp:chips`
+- Chocolate Bar - `cp:chocolate_bar`
 - Chocolate Dipped Apple - `cp:chocolate_dipped_apple`
 - Chocolate Dipped Cookie - `cp:chocolate_dipped_cookie`
 - Chocolate Dipped Marshmallow - `cp:chocolate_dipped_marshmallow`
@@ -358,6 +377,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Elderberry - `cp:elderberry`
 - Empanada - `cp:empanada`
 - Ender Doughnut - `cp:ender_doughnut`
+- Energy Drink - `cp:energy_drink`
 - Enoki Mushroom - `cp:enoki`
 - Falafel - `cp:falafel`
 - Fennel - `cp:fennel`
@@ -505,6 +525,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Sliders - `cp:sliders`
 - Slime Jello - `cp:slime_jello`
 - Smoothie - `cp:smoothie`
+- Soda Can - `cp:soda_can`
 - Spaghetti and Meatballs - `cp:spaghetti_meatballs`
 - Spider Eye Kebab - `cp:spider_kebab`
 - Spinach - `cp:spinach`

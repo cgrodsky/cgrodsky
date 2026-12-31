@@ -54,7 +54,16 @@ EXPECT = {
     "cp:coffee":       dict(n=3, name="Coffee Machine", buttons=5,  pic={1, 3, 4},                strip={0, 1, 2, 3}, pictures=0,  bg="coffee_bg"),
     "cp:microwave":    dict(n=4, name="Microwave",      buttons=7,  pic={1, 3, 4, 5, 6},          strip={0, 1, 2, 3}, pictures=1,  bg="microwave_bg"),
     "cp:water_filter": dict(n=5, name="Water Filter",   buttons=4,  pic={3},                      strip={1, 3},       pictures=0,  bg="water_filter_bg"),   # one recipe: no "<" ">"
+    "cp:vending":     dict(n=6, name="Vending Machine", buttons=16, pic={0} | set(range(2, 16)),  strip={0, 1, 2, 3}, pictures=0,  bg="vending_bg"),
+    "cp:vending#run": dict(n=7, name="Purchasing",      buttons=2,  pic=set(),                    strip={1},          pictures=0,  bg="vending_run_bg"),
 }
+# The Vending Machine: 5 things (painted: the first), two numbers of two digits each (10 = an empty place), a message.
+# What he painted: PAY WITH DIAMONDS 20, CHANGE 0; in the other window YOU PAY 10, CHANGE 5.
+VEND_PRICES, VEND_SECS, VEND_STEPS = [5, 4, 6, 7, 10], 2.0, 8
+VEND_PAINTED = {"cp:vending": dict(item=0, paid1=2, paid2=0, back1=0, back2=10), "cp:vending#run": dict(item=0, paid1=1, paid2=0, back1=5, back2=10)}
+def vend_values(hold):
+    two = lambda n: (n // 10, n % 10) if n > 9 else (n, 10)
+    v = dict(item=hold["item"]); v["paid1"], v["paid2"] = two(hold["paid"]); v["back1"], v["back2"] = two(hold["back"]); return v
 # What a machine can hold (the script's numbers, written down again here), and the value Cam's picture shows
 # by itself - for that value there must be NO piece over the picture, for every other value exactly one.
 #   Teapot: water 0-4 (painted: 4, a full tank), heat 0-9 (painted: 0, an empty LOW MED HI bar), flames 0-3 (painted: 3)
@@ -118,6 +127,14 @@ def want_pieces(mid, f):
         slide = ["microwave_sw%d" % i for i in range(6)] + ["microwave_off"]         # the knob from "on" (his picture) to "off"
         if f == "t510": return [(slide[0], "still")] + [(p, "late") for p in slide[1:]]
         if f == "t501": return [(slide[-1], "still")] + [(p, "late") for p in slide[-2::-1]]
+    if mid.startswith("cp:vending"):
+        key = "vending_run" if mid.endswith("#run") else "vending"; p = VEND_PAINTED[mid]
+        if m("v[1-4]"): return [(key + a + f[1], "still") for a in ("_top", "_slot")] if key == "vending_run" else [("vending_row0", "still")] + [("vending_%s%s" % (a, f[1]), "still") for a in ("row", "view", "price")]
+        for letter, what in (("w", "paid1"), ("x", "paid2"), ("y", "back1"), ("z", "back2")):
+            if m(letter + ("[0-9a]" if what[-1] == "2" else "[0-9]")) and n(f[1]) != p[what]: return [("%s_%s_%d" % (key, what, n(f[1])), "still")]
+        if key == "vending" and m("s[12]"): return [("vending_msg" + f[1], "fade")]
+        if key == "vending_run" and f == "j1": return [("vending_run_empty", "still")]
+        if key == "vending_run" and m("q[0-7]"): return [("vending_run_fill", "bar"), ("vending_run_one", "still" if int(f[1]) >= 4 else "late")]
     if mid == "cp:water_filter":
         if f == "j0": return [("water_filter_b0", "still"), ("water_filter_notext", "still")]
         if f == "j2": return [("water_filter_bfull", "still"), ("water_filter_notext", "still")]
@@ -132,7 +149,7 @@ CHANGED = [("cp:teapot", "teapot_w3", 1799), ("cp:teapot", "teapot_w2", 3039), (
 KNOB = (1694, 864, 1763, 950)                         # his switch's knob in the Microwave picture (x0, y0, x1, y1)
 SWITCH_BOX = (1680, 850, 1859, 955)                   # the whole switch (knob, track and frame)
 # the form buttons that may show a picture (an item) on the painted screen
-PICTURED = {"cp:fridge": set(range(3, 30)), "cp:teapot": {4, 5, 6, 7, 8}, "cp:coffee": set(), "cp:microwave": {4}, "cp:water_filter": set()}
+PICTURED = {"cp:fridge": set(range(3, 30)), "cp:teapot": {4, 5, 6, 7, 8}, "cp:coffee": set(), "cp:microwave": {4}, "cp:water_filter": set(), "cp:vending": set(), "cp:vending#run": set()}
 RESULT_AT = {"cp:teapot": (594, 139), "cp:microwave": (1146, 706)}       # a pixel inside the result slot of the picture
 # Mojang's own pictures the file may use (both looked up once in Mojang's bedrock-samples: they exist as .png).
 # Any other picture must be in this pack - so a misspelt name fails here, with or without internet.
@@ -153,12 +170,17 @@ PROBES = {
                   ((534, 208), 29, "the last shelf")],
     "cp:water_filter": [((218, 403), 3, "the water bucket slot"), ((731, 416), 3, "the filter"), ((1246, 403), 3, "the filtered water slot"),
                         ((536, 779), 3, "the Filtering... bar")],
+    "cp:vending": [((90, 165), 4, "Soda Can"), ((250, 275), 5, "Bottled Water"), ((90, 385), 6, "Chips"), ((250, 495), 7, "Chocolate Bar"), ((90, 605), 8, "Energy Drink"),
+                   ((423, 128), 0, "the arrow up"), ((423, 653), 2, "the arrow down"), ((615, 617), 3, "PURCHASE"), ((818, 289), 15, "the coin slot"),
+                   ((811, 390), 9, "1"), ((874, 390), 10, "5"), ((937, 390), 11, "10"), ((811, 495), 12, "25"), ((874, 495), 13, "50"), ((937, 495), 14, "64"),
+                   ((952, 46), "X", "the X")],
+    "cp:vending#run": [],
 }
 STRIP = {"cp:fridge": [0, 1, 2, "X"], "cp:teapot": [0, 1, 2, 3, "X"], "cp:coffee": [0, 1, 2, 3, "X"], "cp:microwave": [0, 1, 2, 3, "X"],
-         "cp:water_filter": [1, 3, "X"]}                           # the strip's buttons from left to right
+         "cp:water_filter": [1, 3, "X"], "cp:vending": [0, 1, 2, 3, "X"], "cp:vending#run": [1, "X"]}                           # the strip's buttons from left to right
 # titles that are NOT painted screens: Minecraft's own form must stay for them
 OTHER_TITLES = [S + "eCooking Plus", "Blender", "Recipe Book", "Oven", "COFFEE  MACHINE", "Teapot", "Fridge", "", "Shop",
-                S + "c" + S + "p" + S + "u" + S + "i", S + "c" + S + "p" + S + "u" + S + "i" + S + "6" + S + "r" + S + "rX",
+                S + "c" + S + "p" + S + "u" + S + "i", S + "c" + S + "p" + S + "u" + S + "i" + S + "8" + S + "r" + S + "rX",
                 S + "c" + S + "p" + S + "u" + S + "i" + S + "1" + "Fridge", S + "c" + S + "p" + S + "u" + S + "i" + S + "1" + S + "0" + S + "r"]
 # ... and titles of OTHER add-ons that the game no longer takes for text once a rule has cut something out of them
 # (it reads the result again by its looks - see "the little language" below). Each of these lost Minecraft's form
@@ -197,7 +219,7 @@ PIECE_WORDS = {"type", "texture", "size", "layer", "anchor_from", "anchor_to", "
 def ART(bg): return {"type": "image", "texture": "textures/ui/cpui/" + bg, "size": ["100%", "100%"], "layer": 1}
 # Every list of bindings the file may hold, word for word (FLAG = one title flag, checked by flag_of / want_pieces).
 _PAD = "('@' + #title_text)"
-_MARKS = " - ".join("'%sc%sp%su%si%s%d%sr'" % (S, S, S, S, S, n, S) for n in (1, 2, 3, 4, 5))
+_MARKS = " - ".join("'%sc%sp%su%si%s%d%sr'" % (S, S, S, S, S, n, S) for n in (1, 2, 3, 4, 5, 6, 7))
 _PLAIN = "((%s - %s) = %s)" % (_PAD, _MARKS, _PAD)
 _COL = {"binding_type": "collection", "binding_collection_name": "form_buttons", "binding_condition": "always"}
 _DET = {"binding_type": "collection_details", "binding_collection_name": "form_buttons", "binding_condition": "always"}
@@ -245,14 +267,14 @@ SHARED = {
 # picture is fitted into (the shape is worked out further down from the size of his picture) + the strip of buttons.
 ROOT = {"type": "panel", "size": ["100%", "100%"], "min_size": [300, 196], "layer": 4}
 SCREEN_KEYS = [("cpui_fridge", "cp:fridge"), ("cpui_teapot", "cp:teapot"), ("cpui_coffee", "cp:coffee"), ("cpui_microwave", "cp:microwave"),
-               ("cpui_water_filter", "cp:water_filter")]
+               ("cpui_water_filter", "cp:water_filter"), ("cpui_vending", "cp:vending"), ("cpui_vending_run", "cp:vending#run")]
 PIC_AREA = {"type": "panel", "anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 2], "size": ["100%", "100% - 40px"]}
 STRIP_BAR = {"type": "stack_panel", "orientation": "horizontal", "collection_name": "form_buttons", "anchor_from": "bottom_middle",
              "anchor_to": "bottom_middle", "offset": [0, -3], "size": [300, 32], "layer": 60}
 # the strip from left to right: (name, width, form button); after each a gap of 2, the X (24 wide) last: 300 in all
 _STRIP4 = [("prev", 28, 0), ("info", 148, 1), ("next", 28, 2), ("make", 64, 3)]
 STRIPS = {"cp:fridge": [("prev", 28, 0), ("info", 214, 1), ("next", 28, 2)], "cp:teapot": _STRIP4, "cp:coffee": _STRIP4, "cp:microwave": _STRIP4,
-          "cp:water_filter": [("info", 208, 1), ("make", 64, 3)]}
+          "cp:water_filter": [("info", 208, 1), ("make", 64, 3)], "cp:vending": _STRIP4, "cp:vending#run": [("info", 274, 1)]}
 # What may stand directly on a picture besides pictures: the panel of a state (its pictures inside), the place of a
 # tap spot (one form button), the way out. Each with exactly these words.
 HOLD_STATE = {"type", "size", "layer", "bindings", "controls"}
@@ -271,10 +293,17 @@ TABLE = {
                      "make": "START", "out": True, "ings": 0, "ingSlot": {}, "ingOrder": [], "timed": True},
     "cp:water_filter": {"mark": _mark(5), "name": _R + "W" + _R + "ater F" + _R + "ilter", "kind": "craft", "infoW": 200, "x0": 4, "extras": [],
                         "make": "FILTER", "out": False, "ings": 0, "ingSlot": {}, "ingOrder": [], "timed": True},
+    "cp:vending": {"mark": _mark(6), "name": _R + "V" + _R + "ending M" + _R + "achine", "kind": "vend", "infoW": 140, "x0": 4,
+                   "extras": ["row0", "row1", "row2", "row3", "row4", "coin0", "coin1", "coin2", "coin3", "coin4", "coin5", "back"], "make": "BUY",
+                   "items": ["cp:soda_can", "cp:bottled_water", "cp:chips", "cp:chocolate_bar", "cp:energy_drink"], "prices": [5, 4, 6, 7, 10],
+                   "coins": [1, 5, 10, 25, 50, 64], "secs": 2, "steps": 8},
+    "cp:vending#run": {"mark": _mark(7), "name": _R + "P" + _R + "urchasing", "kind": "vend", "infoW": 266, "x0": 2, "extras": [], "make": None,
+                       "items": ["cp:soda_can", "cp:bottled_water", "cp:chips", "cp:chocolate_bar", "cp:energy_drink"], "prices": [5, 4, 6, 7, 10],
+                       "coins": [1, 5, 10, 25, 50, 64], "secs": 2, "steps": 8},
 }
 TABLE_HEAD = ['export const UI_MARK = "%sc%sp%su%si";' % (S, S, S, S),
               'export const UI_BTN = { prev: 0, info: 1, next: 2, make: 3, out: 4, ing0: 5, store0: 3 };',
-              'export const UI_FLAG = {"run": "j", "step": "q", "water": "g", "heat": "h", "flames": "s", "bars": "m", "on": "n", "move": "t"};']
+              'export const UI_FLAG = {"run": "j", "step": "q", "water": "g", "heat": "h", "flames": "s", "bars": "m", "on": "n", "move": "t", "item": "v", "paid1": "w", "paid2": "x", "back1": "y", "back2": "z", "msg": "s"};']
 # Pixels of his picture that these pictures change - counted on the pictures as shipped, exact: the full bars,
 # and the fillings (a filling must reach exactly as far as its full bar).
 EXACT = [("cp:teapot", "teapot_bfull", 1540), ("cp:teapot", "teapot_fill", 1540), ("cp:water_filter", "water_filter_b0", 30805),
@@ -692,9 +721,21 @@ def base_holds(mid):
     elif mid == "cp:water_filter":
         for run in (0, 2): yield dict(run=run)
         for k in range(WF_STEPS): yield dict(run=1, step=k)
+    elif mid == "cp:vending":                                    # (the numbers do not depend on each other: not every pair of them)
+        for a in range(100): yield dict(item=a % 5, paid=a, back=0, msg=0); yield dict(item=a % 5, paid=0, back=a, msg=1)
+        for i in range(5):
+            for msg in (0, 1, 2):
+                for a, b in ((0, 0), (20, 0), (38, 9), (99, 99), (7, 15)): yield dict(item=i, paid=a, back=b, msg=msg)
+    elif mid == "cp:vending#run":
+        for i in range(5):
+            for a in range(VEND_PRICES[i], 100):
+                for k in range(VEND_STEPS): yield dict(item=i, paid=a, back=a - VEND_PRICES[i], run=1, step=k)
 
 def flags_for(mid, hold, F):
     """the title flags for what a machine holds (the script's order: gauges, run, step, moves)"""
+    if "item" in hold:
+        v = vend_values(hold)
+        return [(F[w], v[w]) for w in ("item", "paid1", "paid2", "back1", "back2")] + ([(F["msg"], hold["msg"])] if hold.get("msg") else []) + ([(F["run"], 1), (F["step"], hold["step"])] if "run" in hold else [])
     out = [(F[w], hold[w]) for w in ("water", "heat", "flames", "bars", "on") if w in hold]
     if "run" in hold:
         out.append((F["run"], hold["run"]))
@@ -724,6 +765,12 @@ def machine_titles(mid, scr, F, moves="some"):
 def expected_flags(mid, hold, F):
     """the flags that must have a piece showing for what the machine holds (written down by hand, see PAINTED)"""
     want = set()
+    if "item" in hold:
+        for what, v in vend_values(hold).items():
+            if v != VEND_PAINTED[mid][what]: want.add(S + F[what] + S + HEX[v])
+        if hold.get("msg"): want.add(S + F["msg"] + S + HEX[hold["msg"]])
+        if "run" in hold: want |= {S + F["run"] + S + "1", S + F["step"] + S + HEX[hold["step"]]}
+        return want
     for what in ("water", "heat", "flames", "bars", "on"):
         if what in hold and hold[what] != PAINTED[what]: want.add(S + F[what] + S + HEX[hold[what]])
     if "run" in hold:
@@ -888,7 +935,7 @@ def main():
         # the frame: all screens in one panel; each screen = the place its picture is fitted into + the strip of buttons
         root = doc.get("cpui_root", {})
         if {k: v for k, v in root.items() if k != "controls"} != ROOT: fail("cpui_root itself carries %r, expected %r" % ({k: v for k, v in root.items() if k != "controls"}, ROOT))
-        if [k for k, _ in controls_of(root)] != [k for k, _ in SCREEN_KEYS]: fail("cpui_root holds %s, expected the five screens" % [k for k, _ in controls_of(root)])
+        if [k for k, _ in controls_of(root)] != [k for k, _ in SCREEN_KEYS]: fail("cpui_root holds %s, expected the seven screens" % [k for k, _ in controls_of(root)])
         def only(el, want, what):
             got = {k: v for k, v in el.items() if k not in ("controls", "bindings")}
             if got != want: fail("%s carries %r, expected %r" % (what, got, want))
@@ -979,7 +1026,7 @@ def main():
             if got != want: fail("%s: the script's table of the live parts is %s, expected %s" % (m, got, want))
         for m in set(screens) - set(LIVE):
             if screens[m].get("live"): fail("%s: the script has live parts the checker does not know: %s" % (m, screens[m]["live"]))
-    part("3a. five screens, each shown for its own title marker", which)
+    part("3a. seven screens, each shown for its own title marker", which)
 
     def is_button(b): return (b["base"] or "") in ("common.button", "common_buttons.light_text_button")
     drawn = [0]
@@ -1301,10 +1348,10 @@ def main():
                 e = b["el"]
                 if not any(isinstance(e.get(p), str) for p in ("alpha", "clip_ratio")): continue
                 in_pics += 1
-                move = any((f or "").startswith(S + F["move"]) for f in b["flags"])
+                move = any((f or "").startswith((S + F["move"], S + F["msg"] + S)) for f in b["flags"]) and mid != "cp:teapot" or any((f or "").startswith(S + F["move"]) for f in b["flags"])    # (a message is shown like a move: from the first drawn frame on)
                 if move and e.get("disable_anim_fast_forward") is not True: fail("%s: %s is a move after a press, but it may be half over before the first frame (no disable_anim_fast_forward)" % (mid, b["path"]))
                 if not move and "disable_anim_fast_forward" in e: fail("%s: %s tells the time, but counts from the first drawn frame (disable_anim_fast_forward): it would be late" % (mid, b["path"]))
-        if animated != in_pics: fail("%d animated pieces in the file, but %d in the five machine pictures" % (animated, in_pics))
+        if animated != in_pics: fail("%d animated pieces in the file, but %d in the seven machine pictures" % (animated, in_pics))
         if not animated: fail("no timed piece found at all")
         behind = 0.0
         for mid in ("cp:teapot", "cp:microwave", "cp:water_filter"):
@@ -1367,6 +1414,20 @@ def main():
                     got = shown(t)
                     if got not in (now, then): fail("%s %s, %.2f s after the screen opened: the picture shows %s, the machine is at %s" % (mid, hold, t, got, now)); break
                     t += 0.02
+        # the "PURCHASING..." window: the bar fills with the two seconds, "2s" becomes "1s" after the first
+        states = states_of("cp:vending#run")
+        for k in range(VEND_STEPS):
+            ps = {name_of(b): b for b in states.get(S + F["step"] + S + HEX[k], [])}
+            if set(ps) != {"vending_run_fill", "vending_run_one"}: fail("cp:vending#run, step %d: draws %s" % (k, sorted(ps))); continue
+            start = k * VEND_SECS / VEND_STEPS; e, one = ps["vending_run_fill"]["el"], ps["vending_run_one"]["el"]
+            if e["clip_direction"] != "left": fail("cp:vending#run: the bar keeps its %s side" % e["clip_direction"])
+            for i in range(120):
+                t = i * 0.02; n += 1; got, now = 1 - clip_at(by_name, e["clip_ratio"], t), min(1.0, (start + t) / VEND_SECS); a = alpha_at(by_name, one.get("alpha"), t)
+                if got > now + 1e-9 or got < now - 0.002: fail("cp:vending#run, step %d, %.2f s: the bar is at %.4f, the sale at %.4f" % (k, t, got, now)); break
+                if (start + t < 1.0 - 1e-9 and a != 0) or (start + t > 1.0 + LAG and a != 1): fail("cp:vending#run, step %d, %.2f s: \"1s\" is there at %.2f" % (k, t, a)); break
+        for msg in (1, 2):                                       # his messages: there for a while, then the title again
+            b = states_of("cp:vending")[S + F["msg"] + S + HEX[msg]][0]; al = lambda t: alpha_at(by_name, b["el"]["alpha"], t)
+            if not (al(0) == 1 and al(2.4) == 1 and al(3.2) == 0): fail("cp:vending: message %d is at %s" % (msg, [al(0), al(2.4), al(3.2)]))
         # A run begins as the waiting picture and ends as the finished one, pixel for pixel.
         def quiet(mid, run): return dict({"cp:teapot": dict(water=3, heat=8, flames=3), "cp:microwave": dict(on=1), "cp:water_filter": {}}[mid], run=run)
         for mid in ("cp:teapot", "cp:microwave", "cp:water_filter"):
@@ -1421,6 +1482,11 @@ def main():
                 here = tex.crop((x, y, x + w, y + h))
                 ring = [(i, j) for i in range(w) for j in (0, h - 1)] + [(i, j) for j in range(h) for i in (0, w - 1)]
                 same = sum(1 for p in ring if im.getpixel(p)[:3] == here.getpixel(p)[:3]) / len(ring)
+                if mid.startswith("cp:vending"):                 # his vending picture is not flat (every dot is a shade off the next): "the same" = no eye sees a step
+                    if name_of(b).startswith(("vending_row", "vending_msg")): continue      # (a row with its frame, a message over the title: another edge on purpose)
+                    same = sum(1 for p in ring if max(abs(u - v) for u, v in zip(im.getpixel(p)[:3], here.getpixel(p)[:3])) <= 14) / len(ring)
+                    if name_of(b) == "vending_run_empty": continue                         # (the empty bar over his green one)
+                    same += 0.17                                 # (his digits reach the edge of their places: up to a fifth of an edge is a digit)
                 if same < 0.97: fail("%s: the edge of %s differs from Cam's picture around it (%.0f%% the same) - a box would show" % (mid, t, same * 100))
         # each family goes one way: more water / heat / power / progress = more of the picture changed
         def changed(mid, name):
@@ -1646,6 +1712,8 @@ def main():
                     elif mid == "cp:coffee": key = "power%02d" % hold["bars"] if hold["bars"] in (0, 3, 5, 7, 10) else None
                     elif mid == "cp:microwave": key = ("off" if not hold["on"] and hold["run"] == 0 else None if not hold["on"] else "idle" if hold["run"] == 0 else "done" if hold["run"] == 2 else "run_sec%02d" % hold["step"] if hold["step"] in (0, 7) else None)
                     elif mid == "cp:water_filter": key = "idle" if hold["run"] == 0 else "done" if hold["run"] == 2 else "run_step%02d" % hold["step"] if hold["step"] in (0, 16) else None
+                    elif mid == "cp:vending": key = "item%d_%02d_%02d_m%d" % (hold["item"], hold["paid"], hold["back"], hold["msg"]) if (hold["item"], hold["paid"], hold["back"], hold["msg"]) in ((0, 20, 0, 0), (1, 38, 9, 0), (2, 99, 99, 0), (3, 7, 15, 1), (4, 0, 0, 2)) else None
+                    elif mid == "cp:vending#run": key = "item%d_%02d" % (hold["item"], hold["paid"]) if (hold["item"], hold["paid"]) in ((0, 10), (2, 38), (4, 99)) and hold["step"] == 0 else None
                     else: key = "page"
                     if key: picks[key] = (title, hold)
                 for key, (title, hold) in sorted(picks.items()):

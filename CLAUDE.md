@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20.5** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.6** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -113,7 +113,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   what the Coffee Machine and the Water Filter hold is still there after the update (`HOOK_OLD=1` puts
   the test hook into the old pack too, so the test can read what the old script saved).
   `play/plates.js`: food needs its dish, drinks spill on a plate, what comes back.
-  Run all thirteen before a file goes out (each into its own new folder; the last line must be
+  `play/vending.js`: the Vending Machine's two screens, diamonds in and out, the 16 colours.
+  Run all fourteen before a file goes out (each into its own new folder; the last line must be
   `--- clean`; `update` once with the last release and once with an older one); up to three servers
   at once work fine.
   Each scenario says in its first lines what a full run of it is (`// starts: 2`, `// needs: OLD_ADDON`,
@@ -335,6 +336,16 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
     loot tables give both back). A drink on a plate = `cp:spilled_plate_<colour>`: drinkable, gives the plate back.
   - Food models: `build/foods/make_foods.py` writes `food-bbmodels/*.bbmodel` (188; `--check` compares), then
     `import_models.py`, then the build. Cam asked for these models to be made.
+- **v0.20.6: the Vending Machine.**
+  - Two painted screens (6 = shop, 7 = "PURCHASING...", kind `vend`) cut from one picture of his (`build/cp_gui_vending.png`,
+    IMG_0196). `build/cp_vend_art.py` makes every changing part out of his own pixels (digits 3, 8, 9 are put together
+    from the digits he painted; his "Item sold out" message is not used). Items: `extract_vend_items.py`.
+  - Script: `openVend`, `vendBuy`, `vendRun`, `vendSettle`, `vendList` in `cp_main.js`. Saved per block (`cpm:`): `c` = diamonds
+    in it (0..99), `buy` = a sale under way. The sale is booked at the press, so nothing is lost or doubled when the
+    menu closes. The PURCHASING window is closed by `uiManager.closeAllForms`.
+  - 16 colours = 16 blocks `cp:vending_<wool colour>` (set `VENDS`: all one machine), one model, one small case texture each
+    (`make_vending_colours.py`). No crafting recipe yet: Cam's recipe picture never arrived (his words: wool colour =
+    machine colour, any trapdoor works).
 - **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
   the plain files on, so they are NOT in git (`.gitignore`; names and sources in
   `cooking-plus/assets/uploads/sounds/SOURCES.md`). `python3 cooking-plus/tools/sounds/make_sounds.py`

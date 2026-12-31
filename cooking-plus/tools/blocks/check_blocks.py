@@ -86,13 +86,15 @@ FLIPBOOKS = {"cp_chocolate_flow": ("textures/blocks/cp_chocolate_flow_frames", 8
              "cp_slush_moving": ("textures/blocks/cp_slush_moving_frames", 16, 2)}
 FLIPBOOK_SIZE = (64, 64)
 # The parts of a model that carry a texture of their own (material_instance): the name -> the textures it may have.
-PART_TEXTURES = {"flow": {"cp_chocolate_flow"}, "slush": {"cp_slush_still", "cp_slush_moving"}, "dish": {"cp_placed_ware_plate"}}
+PART_TEXTURES = {"flow": {"cp_chocolate_flow"}, "slush": {"cp_slush_still", "cp_slush_moving"}, "dish": {"cp_placed_ware_plate"},
+                 "case": {"cp_vending_case_" + c for c in "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black".split()}}
 
 # Faces that are cut from a fully see-through piece of the texture ON PURPOSE: (part, face).
 # The Vending Machine has these nine (up / down / east faces of six small parts behind its window); they
 # are the same in v0.20.2. A see-through face is simply not drawn, so list one only if that is wanted.
 HIDDEN_FACES = {"geometry.cp_vending": {(2, "up"), (2, "down"), (3, "east"), (6, "up"), (6, "down"), (7, "east"),
                                         (10, "up"), (10, "down"), (11, "east")}}
+HIDDEN_FACES["geometry.cp_vending_colour"] = HIDDEN_FACES["geometry.cp_vending"]
 
 # How many parts picture 0 (the machine at rest) has. Pictures 1..15 have the same number - only the
 # Teapot gets parts on top: its puffs of steam.
@@ -245,6 +247,11 @@ DISH = {n: d for d, names in {
     "cp:drinking_glass": "bubble_tea cold_brew dirty_matcha_latte frappuccino horchata iced_coffee iced_latte iced_tea milkshake nitro_cold_brew smoothie",
     "cp:serving_tray": "dumplings jerky mochi prosciutto salami_slices mozzarella_ball pickled_ginger",
     "": "bbq_sauce honey_jar jam_jar maple_syrup mustard olive_oil pesto pickle_jar soy_sauce sriracha teriyaki vinegar kombucha lemonade_pitcher"}.items() for n in names.split()}
+COLOURS = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black".split()    # the wool colours
+# The Vending Machines: his model as it always was (its numbers have more than one decimal, the game rounds them), one
+# picture for the case per colour. (block: model, texture, texture of the case)
+VENDING = {"cp:vending": ("geometry.cp_vending", "cp_vending", None), **{"cp:vending_" + c: ("geometry.cp_vending_colour", "cp_vending", "cp_vending_case_" + c) for c in COLOURS}}
+VENDING_BOX = {"origin": [-8, 0, -6], "size": [16, 16, 12]}
 SPILLS = "amber blue coffee green orange pink red tan water white yellow".split()     # the colours of a plate with a spilled drink
 # (grouped as in his zip; the groups mean nothing to the checker)
 PLACED = {
@@ -286,22 +293,20 @@ MENU = {"category": "items"}
 # in the running one (counted in his Blockbench files) - they must not move when the block is switched.
 SAME_PARTS = {"geometry.cp_chocolate_fountain_off": ("geometry.cp_chocolate_fountain_on", 61)}
 PINS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pinned.json")
-# Compared with v0.20.4: the 170 foods have new models and new textures (step 9 and the pins say what they must
-# be), five machines are new, everything else must be what it was.
-BLOCKS_REDONE = {b for b in MODEL_BLOCKS if b.startswith("cp:placed_")} | {"cp:plate", "cp:bowl", "cp:mug", "cp:drinking_glass", "cp:slushy_maker", "cp:chocolate_fountain",
-                 "cp:water_filter", "cp:knife_block"}                      # (the last two: only faces nobody can see were taken away)
-NEW_BLOCKS = {"cp:deep_fryer", "cp:stand_mixer", "cp:pasta_press", "cp:waffle_iron", "cp:popcorn_maker", "cp:slush_spill"} | {"cp:spilled_plate_" + c for c in SPILLS}
+# Compared with v0.20.5: the Vending Machine turns to face the player now and has 16 coloured sisters; everything else
+# must be what it was.
+OVERHANG = {"cp:deep_fryer", "cp:stand_mixer", "cp:pasta_press", "cp:waffle_iron", "cp:popcorn_maker"}     # models that reach past their block: the box stops at it
+BLOCKS_REDONE = {"cp:vending"}
+NEW_BLOCKS = {"cp:vending_" + c for c in COLOURS}
 _tx = lambda *n: {"textures/blocks/%s.png" % x for x in n}
-WARE_TEX = {"cp_placed_ware_" + n for n in ("plate", "bowl", "mug", "drinking_glass")}
 SLUSH_TEX = {"cp_slushy_maker_on", "cp_slushy_maker_off", "cp_slush_still", "cp_slush_moving", "cp_chocolate_flow"}
-NEW_TEXTURES = _tx(*(MODEL_BLOCKS[b][2] for b in NEW_BLOCKS if b in MODEL_BLOCKS), *WARE_TEX, *SLUSH_TEX, "cp_slush_moving_frames", "cp_chocolate_flow_frames")
-TEXTURES_REDONE = _tx(*(MODEL_BLOCKS[b][2] for b in BLOCKS_REDONE if b in MODEL_BLOCKS), "cp_chocolate_fountain_on", "cp_vending")
-_dine = ["cp_dine_plate", "cp_dine_bowl", "cp_dine_mug", "cp_dine_drinking_glass"]
-GONE_ON_PURPOSE = _tx("cp_slushy_maker", "cp_slushy_maker_animated", "cp_slushy_maker_empty", "cp_chocolate_fountain_on_flow", *_dine)
-TEXTURE_KEYS_CHANGED = {MODEL_BLOCKS[b][2] for b in NEW_BLOCKS if b in MODEL_BLOCKS} | WARE_TEX | SLUSH_TEX | {"cp_slushy_maker", "cp_slushy_maker_empty"} | set(_dine)
-PINNED_TEXTURES = (_tx(*(t for v in MODEL_BLOCKS.values() for t in [v[2]] + ([v[4][2]] if v[4] else [])), *SLUSH_TEX, "cp_vending") | {f + ".png" for f, n, ticks in FLIPBOOKS.values()})
-MORE_PINNED_MODELS = ["geometry.cp_slushy_r%db%d" % (r, b) for r in range(5) for b in range(5)] + ["geometry.cp_slush_%s_%d" % (f, h) for f in ("red", "blue") for h in (1, 2, 3)] + ["geometry.cp_vending"]
-SAME_LOOK = {"cp:vending"}     # its texture was packed anew: every face must show the very dots it showed before
+NEW_TEXTURES = _tx(*("cp_vending_case_" + c for c in COLOURS))
+TEXTURES_REDONE = set()
+GONE_ON_PURPOSE = set()
+TEXTURE_KEYS_CHANGED = {"cp_vending_case_" + c for c in COLOURS}
+PINNED_TEXTURES = (_tx(*(t for v in MODEL_BLOCKS.values() for t in [v[2]] + ([v[4][2]] if v[4] else [])), *SLUSH_TEX, "cp_vending", *("cp_vending_case_" + c for c in COLOURS)) | {f + ".png" for f, n, ticks in FLIPBOOKS.values()})
+MORE_PINNED_MODELS = ["geometry.cp_slushy_r%db%d" % (r, b) for r in range(5) for b in range(5)] + ["geometry.cp_slush_%s_%d" % (f, h) for f in ("red", "blue") for h in (1, 2, 3)] + ["geometry.cp_vending", "geometry.cp_vending_colour"]
+SAME_LOOK = {"cp:vending"}     # only the way it stands is new: every face must show the very dots it showed before
 # =====================================================================================================
 # END OF THE HAND-TYPED TABLES
 # =====================================================================================================
@@ -857,7 +862,7 @@ def check_model_blocks(P, fail):
             if any(cu.get("rotation") and any(cu["rotation"]) for cu in cubes): fail("%s: model %s has a turned part - his models have none" % (bid, ident)); continue
             if not cubes: continue
             lo = [min(cu["origin"][i] for cu in cubes) for i in range(3)]; hi = [max(cu["origin"][i] + cu["size"][i] for cu in cubes) for i in range(3)]
-            if bid in NEW_BLOCKS or count is None: lo = [max(-8, lo[0]), max(0, lo[1]), max(-8, lo[2])]; hi = [min(8, hi[0]), min(16, hi[1]), min(8, hi[2])]
+            if bid in OVERHANG or count is None: lo = [max(-8, lo[0]), max(0, lo[1]), max(-8, lo[2])]; hi = [min(8, hi[0]), min(16, hi[1]), min(8, hi[2])]
             if not same(lo, corner) or not same([hi[i] - lo[i] for i in range(3)], size):
                 fail("%s: model %s reaches from %s to %s - its box (%s, size %s) must be the model's outline" % (bid, ident, short(lo), short(hi), short(corner), short(size)))
             for k, cu in enumerate(cubes):
@@ -921,6 +926,26 @@ def check_slushy(P, fail):
     if P.loot(c.get("minecraft:loot")) != []: fail("cp:slush_spill must drop nothing")
     got = {p.get("condition"): p.get("components") for p in q.get("permutations", [])}
     if got != {"q.block_state('cp:flavor') == '%s' && q.block_state('cp:height') == %d" % (f, h): {"minecraft:geometry": "geometry.cp_slush_%s_%d" % (f, h)} for f in ("red", "blue") for h in (3, 2, 1)}: fail("cp:slush_spill: its states do not pick its six models")
+
+def check_vending(P, fail):
+    """step 9, the Vending Machines: one machine in 17 looks; a colour changes nothing but the picture of its case"""
+    for bid, (model, tex, case) in sorted(VENDING.items()):
+        b = P.blocks.get(bid)
+        if not b: fail("%s is not in the add-on" % bid); continue
+        one = lambda x: {"texture": x, "render_method": "alpha_test", "face_dimming": True, "ambient_occlusion": True}
+        want = {"description": {"identifier": bid, "menu_category": MENU, "traits": {"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}}},
+                "components": {"minecraft:geometry": model, "minecraft:material_instances": {"*": one(tex), **({"case": one(case)} if case else {})},
+                               "minecraft:collision_box": VENDING_BOX, "minecraft:selection_box": VENDING_BOX, "minecraft:destructible_by_mining": {"seconds_to_destroy": 0.9}},
+                "permutations": [{"condition": "q.block_state('minecraft:cardinal_direction') == '%s'" % w, "components": {"minecraft:transformation": {"rotation": [0, t, 0]}}} for w, t in FACING.items()]}
+        for d in tree_diff(b, want)[:6]: fail("%s: %s" % (bid, d.replace("the older add-on has", "the table says")))
+    a, c = P.cubes("geometry.cp_vending"), P.cubes("geometry.cp_vending_colour")
+    if [(x["origin"], x["size"], sorted(x["uv"])) for x in a] != [(x["origin"], x["size"], sorted(x["uv"])) for x in c]: fail("the coloured Vending Machine does not have the parts of his machine")
+    n = 0
+    for x, y in zip(a, c):
+        for f in x["uv"]:
+            if "material_instance" in y["uv"][f]: n += 1
+            elif x["uv"][f] != y["uv"][f]: fail("the coloured Vending Machine shows another piece of his texture on a %s face" % f)
+    if n != 21: fail("%d faces of the coloured Vending Machine take the colour, the table says 21" % n)
 
 def check_same_look(P, O, fail):
     """step 8, SAME_LOOK: the texture is packed in another way, but every face shows the same dots as in the older add-on"""
@@ -1316,9 +1341,11 @@ def main():
     except Exception as e: fail("the blocks of the table MODEL_BLOCKS could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
     try: print("  names in texts/en_US.lang: %d of %d blocks" % (check_names(P, fail), len(P.blocks)))
     except Exception as e: fail("the names of the blocks could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
+    try: check_vending(P, fail)
+    except Exception as e: fail("the Vending Machines could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
     try: check_slushy(P, fail)
     except Exception as e: fail("the Slushy Maker could not be checked (%s: %s)" % (type(e).__name__, str(e)[:80]))
-    known = set(MOVING) | set(MODEL_BLOCKS) | {"cp:slushy_maker"}
+    known = set(MOVING) | set(MODEL_BLOCKS) | {"cp:slushy_maker"} | set(VENDING)
     for bid in sorted(P.blocks):                                  # a block with states or a facing that no table knows
         d = P.blocks[bid].get("description", {})
         if bid not in known and (d.get("traits") or (bid.startswith("cp:placed_"))): fail("%s turns or is a placeable food, and no table of this checker names it" % bid)

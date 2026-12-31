@@ -17,7 +17,7 @@ RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
 # Step only the THIRD number from now on (0.20.1 -> 0.20.2 ...). A world whose saved pack version is gone finds a
 # higher third number by itself, but never a higher second number: it then runs without the mod and the mod's
 # items vanish from chests (measured on a real 1.26.71 server, see CLAUDE.md).
-VER=[0,20,5]; ENG=[1,21,80]
+VER=[0,20,6]; ENG=[1,21,80]
 VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----
@@ -72,17 +72,6 @@ json.dump(tp, open(os.path.join(OUT_BP,"blocks","cp_teapot.json"),"w"), indent=1
 fr=json.load(open(os.path.join(HERE,"cp_fridge.block.json")))
 fr["minecraft:block"]["description"]["menu_category"]={"category":"items"}
 json.dump(fr, open(os.path.join(OUT_BP,"blocks","cp_fridge.json"),"w"), indent=1)
-
-# ---- vending block (static) ----
-vend={"format_version":"1.21.80","minecraft:block":{
-  "description":{"identifier":"cp:vending","menu_category":{"category":"items"}},
-  "components":{
-    "minecraft:geometry":"geometry.cp_vending",
-    "minecraft:material_instances":{"*":{"texture":"cp_vending","render_method":"alpha_test","face_dimming":True,"ambient_occlusion":True}},
-    "minecraft:collision_box":{"origin":[-8,0,-6],"size":[16,16,12]},
-    "minecraft:selection_box":{"origin":[-8,0,-6],"size":[16,16,12]},
-    "minecraft:destructible_by_mining":{"seconds_to_destroy":0.9}}}}
-json.dump(vend, open(os.path.join(OUT_BP,"blocks","cp_vending.json"),"w"), indent=1)
 
 # ---- hot plate (Cam's EXACT Java model + textures, converted to Bedrock via java_block_to_geo) ----
 # Tap the knob -> burner glows on/off (cp:on state swaps to his _on textures). Mirrors the proven
@@ -186,6 +175,23 @@ def slushy_block():
     b["permutations"].append({"condition":"q.block_state('cp:on') == true","components":{"minecraft:material_instances":look(True)}})
     return {"format_version":"1.21.80","minecraft:block":b}
 NEW_BLOCKS["cp_slushy_maker"]=slushy_block()
+# Vending Machine: his, and one for every wool colour (v0.20.6, make_vending_colours.py). They are one machine to the
+# script. The outside of the case has its own small texture per colour, everything else is shared.
+from make_vending_colours import WOOL
+def vending_block(ident, colour=None):
+    m={"texture":"cp_vending","render_method":"alpha_test","face_dimming":True,"ambient_occlusion":True}
+    box={"origin":[-8,0,-6],"size":[16,16,12]}
+    return {"format_version":"1.21.80","minecraft:block":{
+      "description":{"identifier":ident,"menu_category":{"category":"items"},
+        "traits":{"minecraft:placement_direction":{"enabled_states":["minecraft:cardinal_direction"]}}},
+      "components":{
+        "minecraft:geometry":"geometry.cp_vending_colour" if colour else "geometry.cp_vending",
+        "minecraft:material_instances":{"*":m,"case":{**m,"texture":"cp_vending_case_"+colour}} if colour else {"*":m},
+        "minecraft:collision_box":box,"minecraft:selection_box":box,
+        "minecraft:destructible_by_mining":{"seconds_to_destroy":0.9}},
+      "permutations":_facing_perms()}}
+NEW_BLOCKS["cp_vending"]=vending_block("cp:vending")
+for _c in WOOL: NEW_BLOCKS["cp_vending_"+_c]=vending_block("cp:vending_"+_c,_c)
 # What runs out of a broken machine: a flat piece of slush, 3, 2 or 1 px high. Walked through, not pointed at, drops
 # nothing, not in the creative list; the script puts it down and takes it away after a few seconds.
 NEW_BLOCKS["cp_slush_spill"]={"format_version":"1.21.80","minecraft:block":{
@@ -259,10 +265,10 @@ with open(os.path.join(OUT_BP,"scripts","cp_plates.js"),"w") as _f:      # the s
 SPILL_NICE={"coffee":"Coffee","tan":"Milky Coffee","amber":"Tea","red":"Red Drink","orange":"Orange Soup","yellow":"Lemonade","green":"Green Drink","pink":"Smoothie","blue":"Blue Drink","white":"Milk","water":"Water"}
 for _fn,_blk in NEW_BLOCKS.items():
     json.dump(_blk, open(os.path.join(OUT_BP,"blocks",_fn+".json"),"w"), indent=1)
-NEW_GEOS=(["coffee","water_filter","knife_block","air_fryer","chocolate_fountain_off","chocolate_fountain_on",
+NEW_GEOS=(["vending_colour","coffee","water_filter","knife_block","air_fryer","chocolate_fountain_off","chocolate_fountain_on",
            ]+["slushy_r%db%d"%(r,b) for r in range(5) for b in range(5)]+["slush_%s_%d"%(f,h) for f in ("red","blue") for h in (1,2,3)]+["deep_fryer","stand_mixer","pasta_press","waffle_iron","popcorn_maker"]+["food_"+_n for _n in PLACED]+["food_ware_"+_n for _n in sorted(WARE_NEW)]+["food_spill_"+_c for _c in IMPORTED["spills"]])
 NEW_TEX=(["cp_deep_fryer","cp_stand_mixer","cp_pasta_press","cp_waffle_iron","cp_popcorn_maker","cp_coffee","cp_water_filter","cp_knife_block","cp_air_fryer","cp_air_fryer_on",
-          "cp_chocolate_fountain_off","cp_chocolate_fountain_on","cp_chocolate_flow","cp_slushy_maker_on","cp_slushy_maker_off","cp_slush_still","cp_slush_moving"]
+          "cp_chocolate_fountain_off","cp_chocolate_fountain_on","cp_chocolate_flow","cp_slushy_maker_on","cp_slushy_maker_off","cp_slush_still","cp_slush_moving"]+["cp_vending_case_"+_c for _c in WOOL]
          +["cp_placed_"+_n for _n in sorted(PLACED)]+["cp_placed_ware_"+_n for _n in sorted(WARE_NEW)]+["cp_placed_spill_"+_c for _c in IMPORTED["spills"]])
 # The textures that move: (the block texture it replaces, the file with the pictures one under the other, how many)
 FLIPBOOKS=[("cp_chocolate_flow","cp_chocolate_flow_frames",8),("cp_slush_moving","cp_slush_moving_frames",16)]
@@ -554,7 +560,9 @@ NO_FOOD_TAG={"filtered_water_bucket"}                        # a bucket of water
 NICE["filtered_water_bucket"]="Filtered Water Bucket"
 HIDDEN_ITEMS=set()                                          # items only the game hands out, not in the creative list
 # drinks use the drinking animation instead of eating
-DRINKS={"red_slushy","blue_slushy","cola","limeade","fruit_punch","hot_chocolate","filtered_water_bucket",
+# v0.20.6: the five things of his vending picture (lifted out of it by extract_vend_items.py)
+FOOD.update({"soda_can":(2,0.3,True),"bottled_water":(1,0.3,True),"chips":(4,0.6),"chocolate_bar":(5,0.6),"energy_drink":(3,0.6,True)})
+DRINKS={"soda_can","bottled_water","energy_drink","red_slushy","blue_slushy","cola","limeade","fruit_punch","hot_chocolate","filtered_water_bucket",
  "stardust_shake","pumpkin_shake","cactus_tea",
  "green_tea","black_tea","chai_tea","chamomile_tea","citrus_tea",
  "berry_tea","lavender_tea","matcha_tea","mint_tea"}
@@ -624,6 +632,7 @@ tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:
            "tile.cp:deep_fryer.name=Deep Fryer\ntile.cp:stand_mixer.name=Stand Mixer\ntile.cp:pasta_press.name=Pasta Press\ntile.cp:waffle_iron.name=Waffle Iron\ntile.cp:popcorn_maker.name=Popcorn Maker\n"
            "tile.cp:knife_block.name=Knife Block\ntile.cp:air_fryer.name=Air Fryer\ntile.cp:chocolate_fountain.name=Chocolate Fountain\n"
            "tile.cp:slushy_maker.name=Slushy Maker\n")
+tile_lang += "".join("tile.cp:vending_%s.name=%s Vending Machine\n"%(_c,_c.replace("_"," ").title()) for _c in WOOL)
 # A placeable food is named like the item of that name - except where the item is another thing (the item
 # cp:chai_tea is a tea bag, his block is a cup of chai; the item cp:onion is yellow, his block's onion is not).
 PLACED_NICE={"chai_tea":"Chai Tea","onion":"Onion","butter_block":"Butter"}
