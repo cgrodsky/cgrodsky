@@ -1,0 +1,17 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {"identifier": "geometry.cp_slush_blue_2", "texture_width": 64, "texture_height": 64, "visible_bounds_width": 2, "visible_bounds_height": 2, "visible_bounds_offset": [0, 0.06, 0]},
+   "bones": [
+    {
+     "name": "root",
+     "pivot": [0, 0, 0],
+     "cubes": [
+      {"origin": [-8, 0, -8], "size": [16, 2, 16], "uv": {"north": {"uv": [22, 0], "uv_size": [10, 2]}, "east": {"uv": [22, 0], "uv_size": [10, 2]}, "south": {"uv": [22, 0], "uv_size": [10, 2]}, "west": {"uv": [22, 0], "uv_size": [10, 2]}, "up": {"uv": [32, 10], "uv_size": [-10, -10]}}}
+     ]
+    }
+   ]
+  }
+ ]
+}

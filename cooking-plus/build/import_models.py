@@ -11,8 +11,14 @@ Reads (his files, untouched, in cooking-plus/assets/uploads/):
                                                               (coffee_machine, air_fryer, air_fryer_active)
     Cooking_Plus_Slushy_Animation.zip                         two Blockbench projects (empty / running), 16 pictures
                                                               of moving ice
-    cooking_plus_all_placeable_models.zip                     170 Java block models (placeable foods, 8 shapes)
-    cooking_plus_all_block_textures.zip                       their 16 x 16 textures
+    cooking_plus_blockbench_complete.zip                      Java block models + textures of five more machines
+                                                              (deep fryer, stand mixer, pasta press, waffle iron,
+                                                              popcorn maker)
+    cooking_plus_all_placeable_models.zip                     the NAMES of the 170 placeable foods. (Its models were
+                                                              eight plain box shapes with flat squares on them; Cam:
+                                                              "None of these look accurate", "can u fix bbmodels".)
+Reads as well:
+    cooking-plus/food-bbmodels/<name>.bbmodel                 the 170 foods sculpted anew (build/foods/make_foods.py)
 Writes into cooking-plus/build/ (kept in git, so the build itself needs none of the above):
     cp_<block>.geo.json, cp_<block>*.png, imported_blocks.json (sizes for the block files)
 and the fountain's item pictures into cooking-plus/items/ (cp_<name>.png).
@@ -35,12 +41,13 @@ WHAT IS DONE TO HIS MODELS (nothing is redrawn, no part is added or left out):
   * A Java model has one flat texture per face. Bedrock wants one picture per block: his 16 x 16 textures
     are laid side by side, unchanged, and every face is pointed at its own tile.
 """
-import io, json, os, sys, zipfile, base64, hashlib
+import glob, io, json, os, sys, zipfile, base64, hashlib
 from decimal import Decimal, ROUND_HALF_UP, ROUND_FLOOR
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UP = os.path.normpath(os.path.join(HERE, "..", "assets", "uploads"))
+FOODS = os.path.normpath(os.path.join(HERE, "..", "food-bbmodels"))
 ITEMS = os.path.normpath(os.path.join(HERE, "..", "items"))
 FACES = ("north", "east", "south", "west", "up", "down")
 TENTH = Decimal("0.1")
@@ -148,7 +155,7 @@ def num(d):
 # ---------------------------------------------------------------- Blockbench (Bedrock, per-face UV)
 def bb_boxes(bb): return [(e["from"], e["to"]) for e in bb["elements"]]
 
-def bb_cubes(bb, name, snapped=None):
+def bb_cubes(bb, name, snapped=None, open_faces=False):
     """(cubes, how far the furthest face was moved by the rounding). Cubes as a Bedrock geometry file wants them.
     `snapped` = (boxes, moved) when the model was rounded together with another one (snap_models)."""
     assert bb["meta"]["model_format"] == "bedrock" and bb["meta"].get("box_uv") is False, name
@@ -163,6 +170,7 @@ def bb_cubes(bb, name, snapped=None):
         cube = {"origin": [num(-(lo[0] + size[0])), num(lo[1]), num(lo[2])], "size": [num(s) for s in size], "uv": {}}
         for f in FACES:
             fd = e["faces"][f]
+            if open_faces and fd.get("texture") is None: continue            # a side nobody can see
             assert fd.get("texture") is not None and not fd.get("rotation"), (name, e.get("name"), f)
             u1, v1, u2, v2 = fd["uv"]
             assert all(float(v) == int(v) for v in fd["uv"]) and u2 > u1 and v2 > v1, (name, e.get("name"), f, fd["uv"])
@@ -258,7 +266,7 @@ def geo_text(ident, tw, th, cubes, bounds):
     out = ["{", ' "format_version": "1.12.0",', ' "minecraft:geometry": [', "  {", '   "description": %s,' % json.dumps(desc),
            '   "bones": [', "    {", '     "name": "root",', '     "pivot": [0, 0, 0],', '     "cubes": [']
     for i, c in enumerate(cubes):
-        uv = ", ".join("%s: %s" % (json.dumps(f), json.dumps(c["uv"][f])) for f in FACES)
+        uv = ", ".join("%s: %s" % (json.dumps(f), json.dumps(c["uv"][f])) for f in FACES if f in c["uv"])
         out.append('      {"origin": %s, "size": %s, "uv": {%s}}%s' % (json.dumps(c["origin"]), json.dumps(c["size"]), uv, "," if i < len(cubes) - 1 else ""))
     out += ["     ]", "    }", "   ]", "  }", " ]", "}", ""]
     return "\n".join(out)
@@ -276,10 +284,100 @@ def box_of(b):
 def png_bytes(im):
     buf = io.BytesIO(); im.save(buf, "PNG", optimize=False); return buf.getvalue()
 
-# His food models by the textures they name: (the name of the shape here, which of the textures is the food's own)
-FOOD_SHAPES = {("food", "plate"): ("plate", "food"), ("bowl", "food"): ("bowl", "food"), ("cup", "liquid"): ("cup", "liquid"),
-               ("fruit",): ("fruit", "fruit"), ("bread",): ("bread", "bread"), ("body", "lid"): ("jar", "body"),
-               ("cheese",): ("cheese", "cheese"), ("glass", "liquid"): ("glass", "liquid")}
+MACHINES = {      # his machine models of cooking_plus_blockbench_complete.zip -> their textures; True = one of them is glass
+    "deep_fryer": (("deep_fryer_side", "cooking_oil", "fryer_basket"), False), "stand_mixer": (("stand_mixer_side", "stand_mixer_bowl"), False),
+    "pasta_press": (("pasta_press_iron", "pasta_press_brass"), False), "waffle_iron": (("waffle_iron_side", "waffle_iron_plate"), False),
+    "popcorn_maker": (("popcorn_maker_top", "popcorn_maker_glass"), True)}
+
+# ---- moving textures (v0.20.5). The game copies EVERY picture of a moving texture into its big block picture,
+# again and again, whether the block is in sight or not. Up to v0.20.4 that was 256 x 256 dots each time although
+# only 4 - 5 of 100 dots move. So the faces that move get a small texture of their own; the rest stands still.
+def place(sizes):
+    """a small picture for pieces of these sizes (w, h): (W, H, [(x, y)]); equal pieces are the caller's business"""
+    order = sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0], i))
+    for W, H in ((16, 16), (32, 32), (64, 32), (64, 64), (128, 64), (128, 128), (256, 128), (256, 256)):
+        used = [[False] * W for _ in range(H)]; at = [None] * len(sizes)
+        for i in order:
+            w, h = sizes[i]
+            hit = next(((x, y) for y in range(H - h + 1) for x in range(W - w + 1) if not used[y][x] and not used[y + h - 1][x + w - 1] and not any(used[b][a] for b in range(y, y + h) for a in range(x, x + w))), None)
+            if hit is None: break
+            at[i] = hit
+            for b in range(hit[1], hit[1] + h):
+                for a in range(hit[0], hit[0] + w): used[b][a] = True
+        else: return W, H, at
+    raise AssertionError("the pieces do not fit")
+def rect(u):
+    """the piece of the texture a face shows: x0, y0, x1, y1"""
+    x0, y0 = u["uv"]; x1, y1 = x0 + u["uv_size"][0], y0 + u["uv_size"][1]; return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+def point(u, x, y, w, h, inst=None, fx=1, fy=1):
+    """the same face showing the piece at x, y instead (turned the same way); fx, fy: the piece lies in a smaller texture"""
+    sx, sy = (1 if v > 0 else -1 for v in u["uv_size"])
+    n = {"uv": [(x if sx > 0 else x + w) * fx, (y if sy > 0 else y + h) * fy], "uv_size": [sx * w * fx, sy * h * fy]}
+    if inst: n["material_instance"] = inst
+    return n
+def sheet_of(rects, pics):
+    """the pieces `rects` of every picture in `pics` laid into small pictures: ([picture], {rect: (x, y)}, W, H)"""
+    rects = sorted(set(rects)); W, H, at = place([(r[2] - r[0], r[3] - r[1]) for r in rects]); out = []
+    for im in pics:
+        o = Image.new("RGBA", (W, H), (0, 0, 0, 0)); [o.paste(im.crop(r), a) for r, a in zip(rects, at)]; out.append(o)
+    return out, dict(zip(rects, at)), W, H
+def solid(im):
+    """the dots no face shows filled in, nothing see-through"""
+    m = im.getchannel("A").point(lambda v: 255 if v else 0); return fill_unused(im, m)
+def hide_covered(cubes):
+    """takes away the faces nobody can see: those that lie wholly against or inside another (solid) part"""
+    B = [([Decimal(repr(float(v))) for v in c["origin"]], [Decimal(repr(float(c["origin"][i]))) + Decimal(repr(float(c["size"][i]))) for i in range(3)]) for c in cubes]; gone = 0
+    for i, c in enumerate(cubes):
+        lo, hi = B[i]
+        for f, (ax, up) in {"west": (0, 1), "east": (0, 0), "down": (1, 0), "up": (1, 1), "north": (2, 0), "south": (2, 1)}.items():     # (file x is mirrored: west = +x)
+            if f not in c["uv"]: continue
+            at = hi[ax] if up else lo[ax]
+            if any(k != i and all(l[a] <= lo[a] and h[a] >= hi[a] for a in range(3) if a != ax) and (l[ax] <= at < h[ax] if up else l[ax] < at <= h[ax]) for k, (l, h) in enumerate(B)): del c["uv"][f]; gone += 1
+    return gone
+
+ON_PLATE = """arepa brownie burrito donut empanada falafel french_fries granola_bar gyro hot_dog macaron muffin onion_rings pizza_slice rice_cake
+samosa shawarma sushi taco waffle edamame bagel brioche challah ciabatta cinnamon_roll croissant english_muffin focaccia garlic_bread naan pita pretzel
+sourdough_boule blue_cheese brie_wheel butter_block cheese_wheel banana_1 banana_2 banana_3 banana_4 banana_peeled avocado bell_pepper blackberry
+blueberry cranberry broccoli cabbage cauliflower cherry cocoa_pod cocoa_pod_cut coconut corn cucumber orange peach plum tomato pear mango lemon lime
+kiwi dragonfruit pomegranate onion garlic eggplant radish strawberry raspberry pineapple""".split()
+def vending():
+    """The Vending Machine as it was, its texture packed tight: 2048 x 1024 dots with 79 of 100 never shown -> only what
+    is shown, dot for dot. (It alone was half of all the dots in the game's block picture.)"""
+    geo = json.load(open(os.path.join(HERE, "vending_source.geo.json"), encoding="utf-8")); im = Image.open(os.path.join(HERE, "vending_source.png")).convert("RGBA")
+    uvs = [u for b in geo["minecraft:geometry"][0]["bones"] for c in b["cubes"] for u in c["uv"].values()]; G = 8; kinds = {}
+    for u in uvs:
+        r = tuple(int(v) for v in rect(u)); assert all(v % G == 0 for v in r), r; p = im.crop(r); kinds.setdefault((p.size, p.tobytes()), p)
+    ks = sorted(kinds, key=lambda k: (-k[0][1], -k[0][0], k[1])); W, H, at = place([(k[0][0] // G, k[0][1] // G) for k in ks]); W, H = W * G, H * G; new = Image.new("RGBA", (W, H), (0, 0, 0, 0)); where = {}
+    for k, (x, y) in zip(ks, at): new.paste(kinds[k], (x * G, y * G)); where[k] = (x * G, y * G)
+    for u in uvs:
+        p = im.crop(tuple(int(v) for v in rect(u))); n = point(u, *where[(p.size, p.tobytes())], *p.size); u["uv"], u["uv_size"] = n["uv"], n["uv_size"]
+    geo["minecraft:geometry"][0]["description"].update(texture_width=W, texture_height=H)
+    return {"cp_vending.geo.json": (json.dumps(geo, indent=1) + "\n").encode(), "cp_vending.png": png_bytes(new)}
+
+# ---- the two filled cups (v0.20.5). He sent an empty cup only; these are HIS cup and HIS slush put together: the
+# dots inside the cup are taken from the slush of his Slushy Maker, the outline and the shine stay.
+CUP_ROWS = {3: (6, 11), 4: (6, 11), 5: (5, 12), 6: (6, 11), 9: (7, 12), 10: (7, 12), 11: (7, 11), 12: (7, 11), 13: (7, 11), 14: (7, 11), 15: (7, 10)}
+def cups(tex, red_at, blue_at):
+    out = {}; cup = Image.open(os.path.join(ITEMS, "cp_empty_slushy_cup.png")).convert("RGBA")
+    for name, (x0, y0) in (("red", red_at), ("blue", blue_at)):
+        im = cup.copy()
+        for y, (a, b) in CUP_ROWS.items():
+            for x in range(a, b + 1): im.putpixel((x, y), tex.getpixel((x0 + (x - 5), y0 + (y - 3) % 9))[:3] + (255,))
+        out["items/cp_%s_slushy.png" % name] = png_bytes(im)
+    return out
+
+def fill_gaps(tex, mask):
+    """like fill_unused, for a picture whose faces may be see-through (glass): the dots no face shows get the
+    colour of the nearest dot a face shows"""
+    w, h = tex.size; src, mk = tex.load(), mask.load(); col = {(x, y): src[x, y] for y in range(h) for x in range(w) if mk[x, y]}; edge = list(col)
+    while edge:
+        nxt = []
+        for (x, y) in edge:
+            for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= p[0] < w and 0 <= p[1] < h and p not in col: col[p] = col[(x, y)]; nxt.append(p)
+        edge = nxt
+    out = Image.new("RGBA", (w, h)); out.putdata([col[(x, y)] for y in range(h) for x in range(w)])
+    return out if min(v[3] for v in col.values()) < 255 else out.convert("RGB")
 
 def make():
     """{file name in build/ (or 'items/<name>'): bytes}"""
@@ -297,7 +395,7 @@ def make():
         bb = json.load(open(os.path.join(UP, key + ".bbmodel"), encoding="utf-8"))
         cubes, moved = bb_cubes(bb, key); tex = bb_texture(bb)
         assert tex.size == (bb["resolution"]["width"], bb["resolution"]["height"]) and moved <= LIMIT_MOVED, (key, moved)
-        block(key, cubes, tex.size[0], tex.size[1], key + ".bbmodel")
+        hide_covered(cubes); block(key, cubes, tex.size[0], tex.size[1], key + ".bbmodel")
         meta[key]["moved"] = round(float(moved), 2)
         out["cp_%s.png" % key] = png_bytes(fill_unused(tex, shown_mask(cubes, *tex.size)))
 
@@ -313,28 +411,93 @@ def make():
         tw, th = bb["resolution"]["width"], bb["resolution"]["height"]
         assert moved <= LIMIT_MOVED and tex.size == (tw, th), (key, moved, tex.size)
         block(key, cubes, tw, th, note); meta[key]["moved"] = round(float(moved), 2)
+        hide_covered(cubes); block(key, cubes, tw, th, note); meta[key]["moved"] = round(float(moved), 2)
         out["cp_%s.png" % key] = png_bytes(fill_unused(tex, shown_mask(cubes, tw, th)))
-    def running(key, bb, note, frames, strip_png, strip_name, snapped):
-        cubes, moved = bb_cubes(bb, key, snapped); tex = bb_texture(bb)
-        tw, th = bb["resolution"]["width"], bb["resolution"]["height"]
+    def running(key, bb, frames, strip_png, snapped):
+        """(cubes, [picture], width, height): his running model, its long texture cut into its pictures"""
+        cubes, moved = bb_cubes(bb, key, snapped); tex = bb_texture(bb); tw, th = bb["resolution"]["width"], bb["resolution"]["height"]
         assert moved <= LIMIT_MOVED and tex.size == (tw, th * frames), (key, moved, tex.size)
         assert tex.tobytes() == Image.open(io.BytesIO(strip_png)).convert("RGBA").tobytes(), key   # the strip in the zip = the one inside his Blockbench file
-        block(key, cubes, tw, th, note); meta[key]["moved"] = round(float(moved), 2); meta[key]["frames"] = frames
-        mask = shown_mask(cubes, tw, th); strip = Image.new("RGB", tex.size)
-        for k in range(frames):
-            strip.paste(fill_unused(tex.crop((0, th * k, tw, th * (k + 1))), mask), (0, th * k))
-        out["cp_%s.png" % strip_name] = png_bytes(strip)
-        out["cp_%s.png" % key] = png_bytes(strip.crop((0, 0, tw, th)))      # the first picture: the block's texture until the game starts the strip
+        return cubes, [tex.crop((0, th * k, tw, th * (k + 1))) for k in range(frames)], tw, th, moved
+    def moving_faces(cubes, pics):
+        """the pieces of the texture that are not the same in every picture"""
+        return {r for c in cubes for u in c["uv"].values() for r in [rect(u)] if any(p.crop(r).tobytes() != pics[0].crop(r).tobytes() for p in pics[1:])}
+    def strip_of(key, small, W, H):
+        """writes the first picture (cp_<key>.png) and all of them one under the other (cp_<key>_frames.png)"""
+        st = Image.new("RGB", (W, H * len(small)))
+        for k, im in enumerate(small): st.paste(solid(im), (0, H * k))
+        out["cp_%s_frames.png" % key] = png_bytes(st); out["cp_%s.png" % key] = png_bytes(st.crop((0, 0, W, H))); meta["moving_" + key] = {"frames": len(small), "size": [W, H]}
     z = zipfile.ZipFile(os.path.join(UP, "Cooking_Plus_Chocolate_Fountain_Assets.zip")); zn = "Cooking_Plus_Chocolate_Fountain_Assets.zip / "
     f_off, f_on = json.loads(z.read("chocolate_fountain_off.bbmodel").decode("utf-8")), json.loads(z.read("chocolate_fountain_on.bbmodel").decode("utf-8"))
     s_off, s_on = pair(f_off, f_on)
     still("chocolate_fountain_off", f_off, zn + "chocolate_fountain_off.bbmodel", s_off)
-    running("chocolate_fountain_on", f_on, zn + "chocolate_fountain_on.bbmodel", 8, z.read("chocolate_fountain_on_flow.png"), "chocolate_fountain_on_flow", s_on)
+    cubes, pics, tw, th, moved = running("chocolate_fountain_on", f_on, 8, z.read("chocolate_fountain_on_flow.png"), s_on)
+    hide_covered(cubes); move = moving_faces(cubes, pics); small, at, W, H = sheet_of(move, pics)
+    for c in cubes:
+        for f, u in c["uv"].items():
+            r = rect(u)
+            if r in move: c["uv"][f] = point(u, at[r][0], at[r][1], r[2] - r[0], r[3] - r[1], "flow", num(Decimal(tw) / W), num(Decimal(th) / H))
+    block("chocolate_fountain_on", cubes, tw, th, zn + "chocolate_fountain_on.bbmodel"); meta["chocolate_fountain_on"]["moved"] = round(float(moved), 2)
+    out["cp_chocolate_fountain_on.png"] = png_bytes(fill_unused(pics[0], shown_mask([{"uv": {f: u for f, u in c["uv"].items() if "material_instance" not in u}} for c in cubes], tw, th)))
+    strip_of("chocolate_flow", small, W, H)
     sz = zipfile.ZipFile(os.path.join(UP, "Cooking_Plus_Slushy_Animation.zip")); sn = "Cooking_Plus_Slushy_Animation.zip / "
     m_off, m_on = json.loads(sz.read("slushy_maker_empty.bbmodel").decode("utf-8")), json.loads(sz.read("slushy_maker_animated.bbmodel").decode("utf-8"))
     s_off, s_on = pair(m_off, m_on)
-    still("slushy_maker_empty", m_off, sn + "slushy_maker_empty.bbmodel", s_off)
-    running("slushy_maker", m_on, sn + "slushy_maker_animated.bbmodel", 16, sz.read("resource_pack_files/textures/blocks/slushy_maker_animated.png"), "slushy_maker_animated", s_on)
+    # The Slushy Maker (v0.20.5): two tanks, each 0..4 cups full, so 25 models: slushy_r<red>b<blue>. All parts and
+    # all dots are his: the machine and the slush of the full model, the stirrers of the empty one (they show when the
+    # slush is low), the lights of the empty one while it is switched off. Lower slush = his block of slush cut off above.
+    full, pics, tw, th, moved = running("slushy_maker", m_on, 16, sz.read("resource_pack_files/textures/blocks/slushy_maker_animated.png"), s_on)
+    empty, _ = bb_cubes(m_off, "slushy_maker_empty", s_off); etex = bb_texture(m_off); spot = lambda c: (tuple(c["origin"]), tuple(c["size"]))
+    move = moving_faces(full, pics); of_empty = {spot(c): c for c in empty}; in_full = {spot(c) for c in full}
+    wet = [c for c in full if any(rect(u) in move for u in c["uv"].values())]; body = [c for c in full if spot(c) in of_empty]; stir = [c for c in empty if spot(c) not in in_full]
+    bits = [c for c in full if c not in wet and c not in body]; assert (len(body), len(wet), len(bits), len(stir)) == (75, 12, 12, 10), (len(body), len(wet), len(bits), len(stir))
+    dry = []                                                    # (part, face, piece while on, piece while off)
+    for c in body + bits + stir:
+        for f, u in c["uv"].items():
+            on = off = None
+            if c in stir: on = off = etex.crop(rect(u))
+            else:
+                on = pics[0].crop(rect(u)); off = etex.crop(rect(of_empty[spot(c)]["uv"][f])) if c in body else on
+                assert on.size == off.size, (spot(c), f)
+            dry.append((c, f, on, off))
+    kinds = {}
+    for c, f, on, off in dry: kinds.setdefault((on.size, on.tobytes(), off.tobytes()), (on, off))
+    ks = sorted(kinds); W, H, at = place([k[0] for k in ks]); where = dict(zip(ks, at)); two = [Image.new("RGBA", (W, H), (0, 0, 0, 0)) for _ in (0, 1)]
+    for k in ks: [im.paste(kinds[k][i], where[k]) for i, im in enumerate(two)]
+    out["cp_slushy_maker_on.png"], out["cp_slushy_maker_off.png"] = (png_bytes(solid(im)) for im in two)
+    small, wat, sw, sh = sheet_of({rect(u) for c in wet for u in c["uv"].values()}, pics); fx, fy = num(Decimal(W) / sw), num(Decimal(H) / sh)
+    strip_of("slush_moving", small, sw, sh); out["cp_slush_still.png"] = png_bytes(solid(small[0]))
+    new_uv = {}
+    for c, f, on, off in dry: new_uv[(id(c), f)] = point(c["uv"][f], *where[(on.size, on.tobytes(), off.tobytes())], *on.size)
+    ROWS = {4: 10, 3: 7, 2: 5, 1: 3}                            # how many of the 10 rows of dots of his slush stand in the tank (two rows a pixel)
+    def tank(red, level):
+        """the parts that stand in one tank"""
+        mine = lambda c: (c["origin"][0] < 0) == red            # (file x is mirrored: the red tank, left as seen from the front, is at -x)
+        got = [c for c in stir if mine(c)] if level <= 2 else []
+        cubes = [{"origin": c["origin"], "size": c["size"], "uv": {f: new_uv[(id(c), f)] for f in c["uv"]}} for c in got + ([c for c in bits if mine(c)] if level >= 2 else [])]
+        for c in wet if level else []:
+            if not mine(c): continue
+            top = c["size"][1] < 1; o, s = list(c["origin"]), list(c["size"]); rows = ROWS[level]; uv = {}
+            if top: o[1] = num(Decimal(repr(float(o[1]))) - Decimal(10 - rows) / 2)
+            else: s[1] = num(Decimal(rows) / 2)
+            for f, u in c["uv"].items():
+                x, y = wat[rect(u)]; r = rect(u); w, h = r[2] - r[0], r[3] - r[1]
+                if not top and f not in ("up", "down"): y, h = y + h - rows, rows
+                uv[f] = point(u, x, y, w, h, "slush", fx, fy)
+            cubes.append({"origin": o, "size": s, "uv": uv})
+        return cubes
+    for r in range(5):
+        for b in range(5):
+            cubes = [{"origin": c["origin"], "size": c["size"], "uv": {f: new_uv[(id(c), f)] for f in c["uv"]}} for c in body] + tank(True, r) + tank(False, b)
+            hide_covered(cubes); block("slushy_r%db%d" % (r, b), cubes, W, H, sn + "slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel")
+    side = {r: wat[rect([c for c in wet if (c["origin"][0] < 0) == r and c["size"][1] == 5][0]["uv"]["north"])] for r in (True, False)}
+    out.update(cups(small[0], (side[True][0], side[True][1] + 1), (side[False][0], side[False][1] + 1))); out.update(vending())
+    # what runs out of a broken machine: flat pieces of the same moving slush, 1 - 3 px high
+    for name, red in (("red", True), ("blue", False)):
+        c = [c for c in wet if (c["origin"][0] < 0) == red and c["size"][1] == 5][0]; x, y = wat[rect(c["uv"]["up"])]
+        for h in (1, 2, 3):
+            uv = {f: {"uv": [x, y] if f != "up" else [x + 10, y + 10], "uv_size": [10, h] if f not in ("up", "down") else [-10, -10] if f == "up" else [10, 10]} for f in FACES if f != "down"}
+            block("slush_%s_%d" % (name, h), [{"origin": [-8, 0, -8], "size": [16, h, 16], "uv": uv}], sw, sh, "the slush of slushy_maker_animated.bbmodel")
     for n in sorted(x for x in z.namelist() if x.startswith("items/") and x.endswith(".png")):
         name = os.path.basename(n)[:-4]
         if name == "strawberry": continue            # the mod has had his Strawberry (cp:strawberry) since the sprite sheets: that one stays
@@ -363,37 +526,44 @@ def make():
         else: assert java_cubes(model, tiles_for(model, by), "air_fryer") == java_cubes(idle, tiles_for(idle, dict(zip(["air_fryer_front_idle"] + names[1:], at))), "air_fryer")
         out["cp_air_fryer%s.png" % suffix] = png_bytes(sheet)
 
-    # --- his 170 placeable foods: Java models in eight shapes, each with its own 16 x 16 texture (and, for five
-    #     of the shapes, a second one that all foods of the shape share: plate, bowl, cup, lid, glass)
+    # --- his five other machines (sent long before, never in the mod up to v0.20.4)
+    cz = zipfile.ZipFile(os.path.join(UP, "cooking_plus_blockbench_complete.zip"))
+    for key, (names, glass) in MACHINES.items():
+        m = json.loads(cz.read("assets/cookingplus/models/block/%s.json" % key).decode("utf-8"))
+        sheet, at = tile_sheet([Image.open(io.BytesIO(cz.read("assets/cookingplus/textures/block/%s.png" % n))) for n in names], glass=glass)
+        cubes = java_cubes(m, tiles_for(m, dict(zip(names, at))), key)
+        if glass: cubes.sort(key=lambda c: min(sheet.convert("RGBA").getpixel((min(u["uv"][0], u["uv"][0] + u["uv_size"][0]) + 8, min(u["uv"][1], u["uv"][1] + u["uv_size"][1]) + 8))[3] for u in c["uv"].values()) < 255)   # solid parts first, then glass
+        block(key, cubes, sheet.size[0], sheet.size[1], "cooking_plus_blockbench_complete.zip / %s.json" % key)
+        out["cp_%s.png" % key] = png_bytes(sheet)
+        if glass: meta[key]["render"] = "blend"
+
+    # --- the 170 placeable foods: the names from his zip, the models from food-bbmodels/
     fz = zipfile.ZipFile(os.path.join(UP, "cooking_plus_all_placeable_models.zip"))
-    tz = zipfile.ZipFile(os.path.join(UP, "cooking_plus_all_block_textures.zip"))
-    def ftex(n): return tz.read("assets/cookingplus/textures/block/%s.png" % n)
-    shapes, foods = {}, {}
-    for n in sorted(fz.namelist()):
-        if "/models/block/" not in n or not n.endswith(".json"): continue
-        name = os.path.basename(n)[:-5]; m = json.loads(fz.read(n).decode("utf-8"))
-        keys = tuple(sorted(k for k in m["textures"] if k != "particle"))
-        shape, own = FOOD_SHAPES[keys]
-        assert m["textures"][own] == "cookingplus:block/" + name == m["textures"]["particle"], name
-        shared = [k for k in keys if k != own]; assert len(shared) <= 1
-        order = [own] + shared                                    # the food's own texture is the left tile, the shared one the right
-        if shape not in shapes:
-            cubes = java_cubes(m, {"#" + k: (16 * i, 0) for i, k in enumerate(order)}, name)
-            shapes[shape] = (m["elements"], [m["textures"][k] for k in shared])
-            block("food_" + shape, cubes, 16 * len(order), 16, "cooking_plus_all_placeable_models.zip, the %s shape" % shape)
-        assert shapes[shape] == (m["elements"], [m["textures"][k] for k in shared]), (name, "not the shape of the others")
-        pngs = [ftex(m["textures"][k].split("/")[-1]) for k in order]
-        ims = [Image.open(io.BytesIO(b)) for b in pngs]
-        glass = any(im.convert("RGBA").getchannel("A").getextrema()[0] < 255 for im in ims)
-        if len(ims) == 1: out["cp_placed_%s.png" % name] = pngs[0]          # one texture: his file, byte for byte
-        else:
-            sheet, at = tile_sheet(ims, glass=glass); assert at == [(0, 0), (16, 0)] and sheet.size == (32, 16)
-            out["cp_placed_%s.png" % name] = png_bytes(sheet)
-        if glass: meta["food_" + shape]["render"] = "blend"
-        foods[name] = shape
-    assert len(foods) == 170 and len(shapes) == 8, (len(foods), len(shapes))
-    for name, shape in foods.items(): assert (meta["food_" + shape].get("render") == "blend") == (shape == "glass"), name
-    meta["foods"] = foods
+    foods = sorted(os.path.basename(n)[:-5] for n in fz.namelist() if "/models/block/" in n and n.endswith(".json")); assert len(foods) == 170
+    extra = sorted(os.path.basename(p)[:-8] for p in glob.glob(os.path.join(FOODS, "*.bbmodel")) if os.path.basename(p).startswith(("ware_", "spill_"))); assert len(extra) == 15, extra   # the empty dishes and the plates with a spilled drink
+    for name in foods + extra:
+        bb = json.load(open(os.path.join(FOODS, name + ".bbmodel"), encoding="utf-8")); boxes = bb_boxes(bb)
+        assert all(float(v) * 2 == int(float(v) * 2) for b in boxes for p in b for v in p), name          # everything lies on half pixels: nothing to round
+        cubes, moved = bb_cubes(bb, name, ([[[Decimal(repr(float(v))) for v in p] for p in b] for b in boxes], 0), open_faces=True); tex = bb_texture(bb)
+        assert tex.size == (bb["resolution"]["width"], bb["resolution"]["height"]), name
+        block("food_" + name, cubes, tex.size[0], tex.size[1], "food-bbmodels/%s.bbmodel" % name)
+        b = meta["food_" + name]["bounds"]; assert min(b[0], b[2]) >= -8 and max(b[3], b[5]) <= 8 and b[1] == 0 and b[4] <= 16, (name, b)
+        pic = fill_gaps(tex, shown_mask(cubes, *tex.size)); out["cp_placed_%s.png" % name] = png_bytes(pic)
+        if pic.mode == "RGBA": meta["food_" + name]["render"] = "blend"
+    meta["foods"] = foods; meta["spills"] = [n[6:] for n in extra if n.startswith("spill_")]
+    sys.path.insert(0, os.path.join(HERE, "foods")); import foodkit
+    for c in meta["spills"]:                                    # their item pictures: the plate seen from above
+        im = foodkit.draw(json.load(open(os.path.join(FOODS, "spill_%s.bbmodel" % c), encoding="utf-8")), 320, 180, 50, 18).crop((16, 50, 304, 275)).resize((32, 25), Image.NEAREST).convert("RGBA"); bg = im.getpixel((0, 0)); ic = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+        [ic.putpixel((x, y + 4), im.getpixel((x, y))) for y in range(25) for x in range(32) if im.getpixel((x, y)) != bg]; out["items/cp_spilled_plate_%s.png" % c] = png_bytes(ic)
+    # A food that has no dish of its own stands on the plate: the plate's parts under it, the food 1 px higher.
+    pg = json.loads(out["cp_food_ware_plate.geo.json"])["minecraft:geometry"][0]; pw, ph = (pg["description"][k] for k in ("texture_width", "texture_height"))
+    for name in ON_PLATE:
+        g = json.loads(out["cp_food_%s.geo.json" % name])["minecraft:geometry"][0]; tw, th = (g["description"][k] for k in ("texture_width", "texture_height")); cubes = g["bones"][0]["cubes"]
+        for c in cubes: c["origin"][1] = num(Decimal(repr(float(c["origin"][1]))) + 1)
+        fx, fy = num(Decimal(tw) / pw), num(Decimal(th) / ph)
+        for c in pg["bones"][0]["cubes"]: cubes.append({"origin": list(c["origin"]), "size": list(c["size"]), "uv": {f: {"uv": [u["uv"][0] * fx, u["uv"][1] * fy], "uv_size": [u["uv_size"][0] * fx, u["uv_size"][1] * fy], "material_instance": "dish"} for f, u in c["uv"].items()}})
+        r = meta["food_" + name].get("render"); block("food_" + name, cubes, tw, th, meta["food_" + name]["from"] + " on ware_plate.bbmodel"); meta["food_" + name]["dish"] = True
+        if r: meta["food_" + name]["render"] = r
     out["imported_blocks.json"] = (json.dumps(meta, indent=1, sort_keys=True) + "\n").encode()
     return out
 

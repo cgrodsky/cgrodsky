@@ -2,7 +2,7 @@
 # Convert a Blockbench .bbmodel (bedrock model_format) -> Bedrock .geo.json
 import json, os, sys
 
-def convert(bbpath, geo_id, binding=None):
+def convert(bbpath, geo_id, binding=None, lift=0):
     d = json.load(open(bbpath))
     res = d.get("resolution", {}) or {}
     tw, th = int(res.get("width", 32)), int(res.get("height", 32))
@@ -14,6 +14,7 @@ def convert(bbpath, geo_id, binding=None):
         frm, to = e.get("from"), e.get("to")
         if not frm or not to:
             continue
+        frm, to = [frm[0], frm[1]+lift, frm[2]], [to[0], to[1]+lift, to[2]]
         size = [to[0]-frm[0], to[1]-frm[1], to[2]-frm[2]]
         cube = {"origin": list(frm), "size": size}
         inf = e.get("inflate")
@@ -26,6 +27,7 @@ def convert(bbpath, geo_id, binding=None):
         uvmap = {}
         for face, fd in (e.get("faces") or {}).items():
             uv = fd.get("uv")
+            if fd.get("texture", 0) is None: continue        # a face that is not drawn
             if not uv or len(uv) < 4:
                 continue
             u1, v1, u2, v2 = uv

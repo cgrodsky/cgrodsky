@@ -1,4 +1,4 @@
-import json, os, re, shutil, zipfile
+import base64, json, os, re, shutil, zipfile
 
 HERE=os.path.dirname(os.path.abspath(__file__))
 import sys; sys.path.insert(0, HERE); import bb_to_geo
@@ -17,7 +17,7 @@ RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
 # Step only the THIRD number from now on (0.20.1 -> 0.20.2 ...). A world whose saved pack version is gone finds a
 # higher third number by itself, but never a higher second number: it then runs without the mod and the mod's
 # items vanish from chests (measured on a real 1.26.71 server, see CLAUDE.md).
-VER=[0,20,4]; ENG=[1,21,80]
+VER=[0,20,5]; ENG=[1,21,80]
 VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----
@@ -156,6 +156,12 @@ def model_block(ident, key, tex, seconds, on=None):
 NEW_BLOCKS={   # file name -> block
  "cp_coffee":            model_block("cp:coffee","coffee","cp_coffee",0.8),
  "cp_water_filter":      model_block("cp:water_filter","water_filter","cp_water_filter",0.8),
+ # Five machines from an older zip of his (v0.20.5). They stand there and turn; a tap does nothing yet.
+ "cp_deep_fryer":        model_block("cp:deep_fryer","deep_fryer","cp_deep_fryer",0.9),
+ "cp_stand_mixer":       model_block("cp:stand_mixer","stand_mixer","cp_stand_mixer",0.9),
+ "cp_pasta_press":       model_block("cp:pasta_press","pasta_press","cp_pasta_press",0.9),
+ "cp_waffle_iron":       model_block("cp:waffle_iron","waffle_iron","cp_waffle_iron",0.9),
+ "cp_popcorn_maker":     model_block("cp:popcorn_maker","popcorn_maker","cp_popcorn_maker",0.9),
  "cp_knife_block":       model_block("cp:knife_block","knife_block","cp_knife_block",0.6),
  # Air Fryer: his two models are one shape with two fronts (idle / active). A tap switches between them.
  "cp_air_fryer":         model_block("cp:air_fryer","air_fryer","cp_air_fryer",0.9,on=("air_fryer","cp_air_fryer_on",0)),
@@ -163,27 +169,104 @@ NEW_BLOCKS={   # file name -> block
  # that the game plays one after another (textures/flipbook_textures.json, as in his zip: 2 ticks a picture).
  "cp_chocolate_fountain":model_block("cp:chocolate_fountain","chocolate_fountain_off","cp_chocolate_fountain_off",0.9,
                                      on=("chocolate_fountain_on","cp_chocolate_fountain_on",0)),
- # Slushy Maker: off = his empty model; on = his model with the ice, whose texture is 16 pictures of moving ice.
- "cp_slushy_maker":      model_block("cp:slushy_maker","slushy_maker_empty","cp_slushy_maker_empty",0.9,
-                                     on=("slushy_maker","cp_slushy_maker",0)),
 }
-# His 170 placeable foods: eight shapes (plate, bowl, cup, fruit, bread, jar, cheese, tall glass), one texture
-# picture per food. 63 of them share their name with an item of the mod, and a block may not have an item's
+# Only the faces with the chocolate carry the moving texture ("flow"); see import_models.py.
+for _p in NEW_BLOCKS["cp_chocolate_fountain"]["minecraft:block"]["permutations"]:
+    if "minecraft:material_instances" in _p["components"]:
+        _p["components"]["minecraft:material_instances"]["flow"]=_mat("cp_chocolate_flow")["*"]
+# Slushy Maker (v0.20.5): cp:on = power, cp:red / cp:blue = how many cups of each slush are left (0..4). One
+# model for each pair of levels. On = his lights and his moving slush; off = his lights off, the slush stands still.
+def slushy_block():
+    b=model_block("cp:slushy_maker","slushy_r0b0","cp_slushy_maker_off",0.9)["minecraft:block"]
+    look=lambda on:{**_mat("cp_slushy_maker_on" if on else "cp_slushy_maker_off"),"slush":_mat("cp_slush_moving" if on else "cp_slush_still")["*"]}
+    b["description"]["states"]={"cp:on":[False,True],"cp:red":[0,1,2,3,4],"cp:blue":[0,1,2,3,4]}
+    b["components"]["minecraft:material_instances"]=look(False)
+    b["permutations"]+=[{"condition":"q.block_state('cp:red') == %d && q.block_state('cp:blue') == %d"%(r,l),
+                         "components":{"minecraft:geometry":"geometry.cp_slushy_r%db%d"%(r,l)}} for r in range(5) for l in range(5)]
+    b["permutations"].append({"condition":"q.block_state('cp:on') == true","components":{"minecraft:material_instances":look(True)}})
+    return {"format_version":"1.21.80","minecraft:block":b}
+NEW_BLOCKS["cp_slushy_maker"]=slushy_block()
+# What runs out of a broken machine: a flat piece of slush, 3, 2 or 1 px high. Walked through, not pointed at, drops
+# nothing, not in the creative list; the script puts it down and takes it away after a few seconds.
+NEW_BLOCKS["cp_slush_spill"]={"format_version":"1.21.80","minecraft:block":{
+  "description":{"identifier":"cp:slush_spill","states":{"cp:height":[3,2,1],"cp:flavor":["red","blue"]}},
+  "components":{"minecraft:geometry":"geometry.cp_slush_red_3","minecraft:material_instances":_mat("cp_slush_moving"),
+    "minecraft:collision_box":False,"minecraft:selection_box":False,"minecraft:light_dampening":0,
+    "minecraft:loot":"loot_tables/cp_nothing.json","minecraft:destructible_by_mining":{"seconds_to_destroy":0.1}},
+  "permutations":[{"condition":"q.block_state('cp:flavor') == '%s' && q.block_state('cp:height') == %d"%(f,h),
+                   "components":{"minecraft:geometry":"geometry.cp_slush_%s_%d"%(f,h)}} for f in ("red","blue") for h in (3,2,1)]}}
+os.makedirs(os.path.join(OUT_BP,"loot_tables"),exist_ok=True)
+json.dump({"pools":[]}, open(os.path.join(OUT_BP,"loot_tables","cp_nothing.json"),"w"))
+# His 170 placeable foods: each has its own model since v0.20.5 (food-bbmodels/, made by foods/make_foods.py;
+# up to v0.20.4 the eight box shapes of his zip). 63 of them share their name with an item of the mod, and a block may not have an item's
 # id - so every one is cp:placed_<name>, shown as "<Name> (Block)". They are for putting down and looking at:
 # no tap, no eating (nothing he asked for is left out; nothing is made up).
-PLACED=IMPORTED["foods"]                     # name -> shape
-for _n,_shape in sorted(PLACED.items()):
-    NEW_BLOCKS["cp_placed_"+_n]=model_block("cp:placed_"+_n,"food_"+_shape,"cp_placed_"+_n,0.3)
+PLACED=IMPORTED["foods"]                     # the names
+# v0.20.5 (Cam: "you have to put a plate down or whatever you put that on or in"): which dish each food goes on or
+# in. The script turns the empty dish into the food's block (all of them show the dish); on the bare ground only the
+# FREE ones can stand, they are bottles and jars.
+WARE={}
+for _w,_names in {
+  "bowl":"creme_brulee trail_mix bibimbap cereal curry fried_rice guacamole hummus_bowl kimchi marinara olive_bowl pho ramen ranch salsa sauerkraut smoothie_bowl soup stew",
+  "mug":"americano apple_cider black_coffee cafe_au_lait cafe_mocha cappuccino caramel_macchiato chai_tea double_espresso espresso flat_white hot_chocolate irish_coffee latte macchiato matcha_latte pumpkin_spice_latte red_eye turkish_coffee vienna_coffee",
+  "drinking_glass":"bubble_tea cold_brew dirty_matcha_latte frappuccino horchata iced_coffee iced_latte iced_tea milkshake nitro_cold_brew smoothie",
+  "serving_tray":"dumplings jerky mochi prosciutto salami_slices mozzarella_ball pickled_ginger",
+  "":"bbq_sauce honey_jar jam_jar maple_syrup mustard olive_oil pesto pickle_jar soy_sauce sriracha teriyaki vinegar kombucha lemonade_pitcher"}.items():
+    for _n in _names.split(): assert _n in PLACED and _n not in WARE, _n; WARE[_n]=_w
+for _n in PLACED: WARE.setdefault(_n,"plate")
+assert all(WARE[_n]=="plate" for _n in PLACED if IMPORTED["food_"+_n].get("dish"))
+TWINS=sorted(n for n in PLACED if os.path.exists(os.path.join(HERE,"items","cp_"+n+".png")))    # foods that are an item of the mod too: that item can be put on the dish as well
+# the colour a drink or a runny dish has when it is spilled over a plate: food block / item -> colour (build/foods/g_ware.py)
+SPILL={}
+for _c,_names in {
+  "coffee":"americano black_coffee double_espresso espresso red_eye turkish_coffee cold_brew nitro_cold_brew vienna_coffee irish_coffee macchiato cafe_mocha soy_sauce teriyaki bbq_sauce @coffee_cup @cola @hot_chocolate hot_chocolate @liquid_chocolate",
+  "tan":"cafe_au_lait cappuccino caramel_macchiato chai_tea flat_white latte pumpkin_spice_latte bubble_tea frappuccino horchata iced_coffee iced_latte @pumpkin_shake",
+  "amber":"apple_cider iced_tea kombucha maple_syrup honey_jar pho ramen stew @tea @bone_broth @beef_stew @apple_juice @chicken_noodle_soup @bamboo_ramen @fruit_syrup",
+  "red":"marinara salsa sriracha jam_jar @tomato_soup @chili @fruit_punch @red_slushy @hot_sauce @tomato_sauce @nether_stew",
+  "orange":"soup curry @volcanic_curry","yellow":"lemonade_pitcher mustard olive_oil vinegar @lemonade @cooking_oil",
+  "green":"matcha_latte dirty_matcha_latte pesto @limeade @cactus_tea","pink":"milkshake smoothie smoothie_bowl","blue":"@blue_slushy @stardust_shake @squid_noodles",
+  "white":"ranch cereal @minecraft:milk_bucket","water":"@filtered_water_bucket @minecraft:water_bucket @liquid_sugar"}.items():
+    assert _c in IMPORTED["spills"]
+    for _n in _names.split():
+        _ids=[_n[1:] if ":" in _n else "cp:"+_n[1:]] if _n[0]=="@" else ["cp:placed_"+_n]+(["cp:"+_n] if _n in TWINS else [])
+        for _i in _ids:
+            assert SPILL.get(_i,_c)==_c,_i
+            assert _i.startswith("minecraft:") or _i[3:].startswith("placed_") or os.path.exists(os.path.join(HERE,"items","cp_"+_i[3:]+".png")),_i
+            SPILL[_i]=_c
+os.makedirs(os.path.join(OUT_BP,"loot_tables","cp"),exist_ok=True)
+def loot(name,*items):
+    json.dump({"pools":[{"rolls":1,"entries":[{"type":"item","name":i,"weight":1}]} for i in items]}, open(os.path.join(OUT_BP,"loot_tables","cp",name+".json"),"w"))
+    return "loot_tables/cp/"+name+".json"
+for _n in PLACED:
+    _b=NEW_BLOCKS["cp_placed_"+_n]=model_block("cp:placed_"+_n,"food_"+_n,"cp_placed_"+_n,0.3)
+    _b=_b["minecraft:block"]; _w=WARE[_n]
+    if IMPORTED["food_"+_n].get("dish"): _b["components"]["minecraft:material_instances"]["dish"]=_mat("cp_placed_ware_plate")["*"]
+    if _w:      # cp:dish: 0 = put down before v0.20.5 or by command (drops itself), 1 = the food block was put on a dish, 2 = the food item was
+        _b["description"]["states"]={"cp:dish":[0,1,2] if _n in TWINS else [0,1]}
+        _b["permutations"].append({"condition":"q.block_state('cp:dish') == 1","components":{"minecraft:loot":loot(_n+"_1","cp:placed_"+_n,"cp:"+_w)}})
+        if _n in TWINS: _b["permutations"].append({"condition":"q.block_state('cp:dish') == 2","components":{"minecraft:loot":loot(_n+"_2","cp:"+_n,"cp:"+_w)}})
+# a plate with a drink spilled over it: one block for each colour (only the script puts it down); broken it drops the plate
+for _c in IMPORTED["spills"]:
+    _b=NEW_BLOCKS["cp_spilled_plate_"+_c]=model_block("cp:spilled_plate_"+_c,"food_spill_"+_c,"cp_placed_spill_"+_c,0.4)
+    del _b["minecraft:block"]["description"]["menu_category"]; _b["minecraft:block"]["components"]["minecraft:loot"]=loot("spilled_plate","cp:plate")
+WARE_NEW={"plate","bowl","mug","drinking_glass"}            # the dishes with a new model: the same ones the foods stand in
+for _n in WARE_NEW: NEW_BLOCKS["cp_"+_n]=model_block("cp:"+_n,"food_ware_"+_n,"cp_placed_ware_"+_n,0.4)
+with open(os.path.join(OUT_BP,"scripts","cp_plates.js"),"w") as _f:      # the same tables for the script
+    _f.write("// made by build_cp_pack.py: which dish a food goes on or in, and the colour of a spilled drink\n")
+    _f.write("export const WARE = %s;\n"%json.dumps({"cp:placed_"+k:"cp:"+v for k,v in sorted(WARE.items()) if v},indent=1))
+    _f.write("export const TWINS = %s;\n"%json.dumps({"cp:"+n:"cp:placed_"+n for n in TWINS},indent=1))
+    _f.write("export const SPILL = %s;\n"%json.dumps(dict(sorted(SPILL.items())),indent=1))
+SPILL_NICE={"coffee":"Coffee","tan":"Milky Coffee","amber":"Tea","red":"Red Drink","orange":"Orange Soup","yellow":"Lemonade","green":"Green Drink","pink":"Smoothie","blue":"Blue Drink","white":"Milk","water":"Water"}
 for _fn,_blk in NEW_BLOCKS.items():
     json.dump(_blk, open(os.path.join(OUT_BP,"blocks",_fn+".json"),"w"), indent=1)
 NEW_GEOS=(["coffee","water_filter","knife_block","air_fryer","chocolate_fountain_off","chocolate_fountain_on",
-           "slushy_maker_empty","slushy_maker"]+["food_"+_s for _s in sorted(set(PLACED.values()))])
-NEW_TEX=(["cp_coffee","cp_water_filter","cp_knife_block","cp_air_fryer","cp_air_fryer_on",
-          "cp_chocolate_fountain_off","cp_chocolate_fountain_on","cp_slushy_maker_empty","cp_slushy_maker"]
-         +["cp_placed_"+_n for _n in sorted(PLACED)])
+           ]+["slushy_r%db%d"%(r,b) for r in range(5) for b in range(5)]+["slush_%s_%d"%(f,h) for f in ("red","blue") for h in (1,2,3)]+["deep_fryer","stand_mixer","pasta_press","waffle_iron","popcorn_maker"]+["food_"+_n for _n in PLACED]+["food_ware_"+_n for _n in sorted(WARE_NEW)]+["food_spill_"+_c for _c in IMPORTED["spills"]])
+NEW_TEX=(["cp_deep_fryer","cp_stand_mixer","cp_pasta_press","cp_waffle_iron","cp_popcorn_maker","cp_coffee","cp_water_filter","cp_knife_block","cp_air_fryer","cp_air_fryer_on",
+          "cp_chocolate_fountain_off","cp_chocolate_fountain_on","cp_chocolate_flow","cp_slushy_maker_on","cp_slushy_maker_off","cp_slush_still","cp_slush_moving"]
+         +["cp_placed_"+_n for _n in sorted(PLACED)]+["cp_placed_ware_"+_n for _n in sorted(WARE_NEW)]+["cp_placed_spill_"+_c for _c in IMPORTED["spills"]])
 # The textures that move: (the block texture it replaces, the file with the pictures one under the other, how many)
-FLIPBOOKS=[("cp_chocolate_fountain_on","cp_chocolate_fountain_on_flow",8),("cp_slushy_maker","cp_slushy_maker_animated",16)]
-for _tile,_strip,_n in FLIPBOOKS: assert IMPORTED[_tile[3:]]["frames"]==_n, _tile
+FLIPBOOKS=[("cp_chocolate_flow","cp_chocolate_flow_frames",8),("cp_slush_moving","cp_slush_moving_frames",16)]
+for _tile,_strip,_n in FLIPBOOKS: assert IMPORTED["moving_"+_tile[3:]]["frames"]==_n, _tile
 
 # ---- crafting recipes from his "assets and recipes" pack (v0.20.4) ----
 # Of its 11 recipes four are made at the crafting table from things the mod has: Hot Plate, Machete, Garlic
@@ -192,7 +275,7 @@ for _tile,_strip,_n in FLIPBOOKS: assert IMPORTED[_tile[3:]]["frames"]==_n, _til
 # so his "ciabatta", "brioche", "espresso" and "tiramisu" are the blocks cp:placed_<name> here.
 # Left out: Nachos Supreme (crafting, but there is no Tortilla Chips) and the six that belong to a machine
 # (coffee_brewing: Bubble Tea needs Tapioca Pearls, Matcha Latte needs Matcha Powder; stand_mixing: Churro
-# Dough, no Stand Mixer; deep_frying: Churros, no Deep Fryer; air_frying: Onion Rings need Sliced Onion,
+# Dough; deep_frying: Churros - the Stand Mixer and the Deep Fryer do nothing yet; air_frying: Onion Rings need Sliced Onion,
 # Mozzarella Sticks have everything - but nothing says yet how the Air Fryer is filled and emptied).
 def shaped(name, pattern, key, result):
     return {"format_version":"1.20.10","minecraft:recipe_shaped":{
@@ -200,6 +283,7 @@ def shaped(name, pattern, key, result):
       "pattern":pattern,"key":{k:{"item":v} for k,v in key.items()},
       "unlock":{"context":"AlwaysUnlocked"},
       "result":{"item":result,"count":1}}}
+def shaped_n(name, pattern, key, result, n): r=shaped(name,pattern,key,result); r["minecraft:recipe_shaped"]["result"]["count"]=n; return r
 def shapeless(name, ingredients, result):
     return {"format_version":"1.20.10","minecraft:recipe_shapeless":{
       "description":{"identifier":"cp:"+name},"tags":["crafting_table"],
@@ -219,6 +303,12 @@ json.dump(shaped("hot_plate",["III","IRI","CCC"],{"I":"minecraft:iron_ingot","R"
           open(os.path.join(OUT_BP,"recipes","cp_hot_plate.json"),"w"), indent=1)
 json.dump(shaped("machete",["  I"," I ","S  "],{"I":"minecraft:iron_ingot","S":"minecraft:stick"},"cp:machete"),
           open(os.path.join(OUT_BP,"recipes","cp_machete.json"),"w"), indent=1)
+
+# The plastic cup (Cam's picture IMG_1868): a glass bottle over three quartz slabs gives 16. (Smooth quartz slabs look
+# nearly the same in the picture, so they work too.)
+for _rn,_slab in (("empty_slushy_cup","minecraft:quartz_slab"),("empty_slushy_cup_smooth","minecraft:smooth_quartz_slab")):
+    json.dump(shaped_n(_rn,[" B ","SSS"],{"B":"minecraft:glass_bottle","S":_slab},"cp:empty_slushy_cup",16),
+              open(os.path.join(OUT_BP,"recipes","cp_"+_rn+".json"),"w"), indent=1)
 
 # ---- cocoa tree set (Cam's EXACT Java models + textures) ----
 # log = full block (all faces cocoa_bark); leaves = full block, cutout; hanging pod = converted geo.
@@ -247,6 +337,7 @@ DINING={"plate":"Plate","bowl":"Bowl","serving_tray":"Serving Tray","sauce_boat"
 _dine_meta=json.load(open(os.path.join(HERE,"dining_blocks_meta.json")))
 dine_terrain={}; dine_lang=[]
 for _dn,_nice in DINING.items():
+    if _dn in WARE_NEW: dine_lang.append("tile.cp:%s.name=%s"%(_dn,_nice)); continue
     _m=_dine_meta[_dn]; _tex="cp_dine_"+_dn
     blk={"format_version":"1.21.80","minecraft:block":{
       "description":{"identifier":"cp:"+_dn,"menu_category":{"category":"items"}},
@@ -267,10 +358,10 @@ print("dining 3D blocks:",len(DINING))
 # Each food item (2D icon in inventory) also gets an attachable that renders its v2 3D
 # model when HELD. The geometry root bone binds to the hand slot; one shared hold pose
 # (tuned from Cam's screenshot) positions every food. Inventory icon stays 2D (Bedrock limit).
-# The models come from Cam's "Minecraft-style asset pack V2" (cooking-plus/assets/uploads/
+# Up to v0.20.4 the models came from Cam's "Minecraft-style asset pack V2" (cooking-plus/assets/uploads/
 # cooking_plus_minecraft_style_v2_complete.zip, folder cp/). The ones the build uses are copied,
 # unchanged, into build/food3d/ - add the files there when FOOD3D grows.
-BBV2=os.path.join(HERE,"food3d")
+BBV2=os.path.join(HERE,"..","food-bbmodels")   # (v0.20.5: the new apples; up to v0.20.4 the three red boxes of the V2 pack. Lowered by 4: held where those were)
 FOOD3D=["apple","apple_bitten","apple_core"]      # prototype; expands to all 281 once the pose is confirmed
 os.makedirs(os.path.join(OUT_RP,"attachables"),exist_ok=True)
 os.makedirs(os.path.join(OUT_RP,"animations"),exist_ok=True)
@@ -278,12 +369,13 @@ os.makedirs(os.path.join(OUT_RP,"models","entity","cpf"),exist_ok=True)
 os.makedirs(os.path.join(OUT_RP,"textures","cpf"),exist_ok=True)
 HAND_BIND="q.item_slot_to_bone_name(context.item_slot)"
 f3d=0
+FOOD3D+=["spilled_plate_"+_c for _c in IMPORTED["spills"]]      # the plate with a drink on it, in the hand; while it is drunk it comes up to the mouth
 for _nm in FOOD3D:
-    _bb=os.path.join(BBV2,_nm+".bbmodel"); _tx=os.path.join(BBV2,_nm+".png")
-    if not (os.path.exists(_bb) and os.path.exists(_tx)): raise SystemExit("missing 3D food model for "+_nm+" - expected "+_bb+" and "+_tx)
-    _geo,_=bb_to_geo.convert(_bb,"geometry.cpf_"+_nm,binding=HAND_BIND)
+    _plate=_nm.startswith("spilled_plate_")
+    _bb=os.path.join(BBV2,_nm.replace("spilled_plate_","spill_")+".bbmodel")
+    _geo,_=bb_to_geo.convert(_bb,"geometry.cpf_"+_nm,binding=HAND_BIND,lift=0 if _plate else -4)
     json.dump(_geo, open(os.path.join(OUT_RP,"models","entity","cpf","cpf_"+_nm+".geo.json"),"w"))
-    shutil.copy(_tx, os.path.join(OUT_RP,"textures","cpf",_nm+".png"))
+    open(os.path.join(OUT_RP,"textures","cpf",_nm+".png"),"wb").write(base64.b64decode(json.load(open(_bb))["textures"][0]["source"].split(",",1)[1]))
     _att={"format_version":"1.10.0","minecraft:attachable":{"description":{
         "identifier":"cp:"+_nm,
         "materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},
@@ -292,12 +384,22 @@ for _nm in FOOD3D:
         "animations":{"hold_first_person":"animation.cpf.hold_first_person","hold_third_person":"animation.cpf.hold_third_person"},
         "scripts":{"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"}]},
         "render_controllers":["controller.render.item_default"]}}}
+    if _plate:
+        _d=_att["minecraft:attachable"]["description"]
+        _d["animations"].update({"hold_first_person":"animation.cpf.plate_first_person","hold_third_person":"animation.cpf.plate_third_person","sip_first_person":"animation.cpf.sip_first_person","sip_third_person":"animation.cpf.sip_third_person"})
+        _d["scripts"]={"pre_animation":["v.sip = math.clamp((v.sip ?? 0.0) + (query.main_hand_item_use_duration > 0.0 ? 5.0 : -5.0) * query.delta_time, 0.0, 1.0);"],
+                       "animate":_d["scripts"]["animate"]+[{"sip_first_person":"context.is_first_person == 1.0 ? v.sip : 0.0"},{"sip_third_person":"context.is_first_person == 0.0 ? v.sip : 0.0"}]}
     json.dump(_att, open(os.path.join(OUT_RP,"attachables","cpf_"+_nm+".json"),"w"), indent=1)
     f3d+=1
 # one shared hold pose for every 3D food (tune these numbers once from an in-game screenshot)
 hold_anim={"format_version":"1.8.0","animations":{
   "animation.cpf.hold_third_person":{"loop":True,"bones":{"root":{"rotation":[-20,0,0],"position":[0,3,1],"scale":0.7}}},
-  "animation.cpf.hold_first_person":{"loop":True,"bones":{"root":{"rotation":[-10,-8,0],"position":[1,2,1],"scale":0.85}}}}}
+  "animation.cpf.hold_first_person":{"loop":True,"bones":{"root":{"rotation":[-10,-8,0],"position":[1,2,1],"scale":0.85}}},
+  # the spilled plate: held flat; "sip" is added on top while the player drinks: up and towards the face, the near edge tipped to the mouth
+  "animation.cpf.plate_third_person":{"loop":True,"bones":{"root":{"rotation":[0,0,0],"position":[0,3,-2],"scale":0.6}}},
+  "animation.cpf.plate_first_person":{"loop":True,"bones":{"root":{"rotation":[-5,-8,0],"position":[0,2,0],"scale":0.8}}},
+  "animation.cpf.sip_third_person":{"loop":True,"bones":{"root":{"rotation":[-30,0,0],"position":[0,1,1]}}},
+  "animation.cpf.sip_first_person":{"loop":True,"bones":{"root":{"rotation":[-35,0,0],"position":[-4,5,3]}}}}}
 json.dump(hold_anim, open(os.path.join(OUT_RP,"animations","cpf_hold.animation.json"),"w"), indent=1)
 print("3D-in-hand foods:",f3d)
 
@@ -445,12 +547,14 @@ FOOD={
 # v0.20.3: Cam's Filtered Water Bucket (what the Water Filter gives). Made like the one in his own Water
 # Filter add-on: a drink that fills nothing, can always be drunk, hands the empty bucket back, does not stack.
 FOOD["filtered_water_bucket"]=(0,0.0,True)
-CONVERTS_TO={"filtered_water_bucket":"minecraft:bucket"}     # what is left after eating / drinking (the soups' bowl is added below)
+FOOD.update({"red_slushy":(3,0.3,True),"blue_slushy":(3,0.3,True)})   # v0.20.5: a filled cup; the empty cup comes back
+CONVERTS_TO={"filtered_water_bucket":"minecraft:bucket","red_slushy":"cp:empty_slushy_cup","blue_slushy":"cp:empty_slushy_cup"}     # what is left after eating / drinking (the soups' bowl is added below)
 STACK={"filtered_water_bucket":1}
 NO_FOOD_TAG={"filtered_water_bucket"}                        # a bucket of water is not "food" for anything that asks
 NICE["filtered_water_bucket"]="Filtered Water Bucket"
+HIDDEN_ITEMS=set()                                          # items only the game hands out, not in the creative list
 # drinks use the drinking animation instead of eating
-DRINKS={"cola","limeade","fruit_punch","hot_chocolate","filtered_water_bucket",
+DRINKS={"red_slushy","blue_slushy","cola","limeade","fruit_punch","hot_chocolate","filtered_water_bucket",
  "stardust_shake","pumpkin_shake","cactus_tea",
  "green_tea","black_tea","chai_tea","chamomile_tea","citrus_tea",
  "berry_tea","lavender_tea","matcha_tea","mint_tea"}
@@ -475,6 +579,8 @@ NICE.setdefault("cocoa_pod","Cocoa Pod"); NICE.setdefault("cocoa_pod_cut","Cut C
 # Dishes whose machine recipe uses a wooden bowl (read from the script, so the two cannot drift apart).
 BOWL_DISHES={m.group(1) for m in re.finditer(r'rcp\("[^"]*",\s*"cp:([a-z0-9_]+)",\s*\[[^\n]*\["minecraft:bowl",\s*1\]', open(os.path.join(HERE,"cp_main.js"),encoding="utf-8").read())}
 assert len(BOWL_DISHES)==10 and BOWL_DISHES<=set(FOOD), sorted(BOWL_DISHES)
+for _c in IMPORTED["spills"]:                # the plate with a drink on it, picked up (drink it: the empty plate stays)
+    _i="spilled_plate_"+_c; FOOD[_i]=(1,0.1,True); DRINKS.add(_i); STACK[_i]=1; NO_FOOD_TAG.add(_i); CONVERTS_TO[_i]="cp:plate"; NICE[_i]="Plate of "+SPILL_NICE[_c]; HIDDEN_ITEMS.add("spilled_plate_"+_c)
 item_tex={}; item_lang=[]; food_count=0
 for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     key=os.path.splitext(os.path.basename(png))[0]          # cp_apple
@@ -500,7 +606,7 @@ for png in sorted(glob.glob(os.path.join(HERE,"items","cp_*.png"))):
     if name in TOOLS:
         comps.update(TOOLS[name])          # weapon/tool components (e.g. machete 4 dmg, stack 1)
     item={"format_version":"1.21.80","minecraft:item":{
-        "description":{"identifier":f"cp:{name}","menu_category":{"category":"items"}},
+        "description":{"identifier":f"cp:{name}","menu_category":{"category":"none" if name in HIDDEN_ITEMS else "items"}},
         "components":comps}}
     json.dump(item, open(os.path.join(OUT_BP,"items",f"{key}.json"),"w"), indent=1)
     item_lang.append(f"item.cp:{name}={disp}")         # the key the game really asks for
@@ -515,6 +621,7 @@ tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:
            "tile.cp:oven.name=Oven\ntile.cp:teapot.name=Teapot\ntile.cp:fridge.name=Fridge\ntile.cp:vending.name=Vending Machine\n"
            "tile.cp:coffee.name=Coffee Machine\ntile.cp:water_filter.name=Water Filter\ntile.cp:hot_plate.name=Hot Plate\n"
            "tile.cp:cocoa_log.name=Cocoa Log\ntile.cp:cocoa_leaves.name=Cocoa Leaves\ntile.cp:cocoa_pod_block.name=Hanging Cocoa Pod\n"
+           "tile.cp:deep_fryer.name=Deep Fryer\ntile.cp:stand_mixer.name=Stand Mixer\ntile.cp:pasta_press.name=Pasta Press\ntile.cp:waffle_iron.name=Waffle Iron\ntile.cp:popcorn_maker.name=Popcorn Maker\n"
            "tile.cp:knife_block.name=Knife Block\ntile.cp:air_fryer.name=Air Fryer\ntile.cp:chocolate_fountain.name=Chocolate Fountain\n"
            "tile.cp:slushy_maker.name=Slushy Maker\n")
 # A placeable food is named like the item of that name - except where the item is another thing (the item
@@ -522,6 +629,7 @@ tile_lang=("tile.cp:blender.name=Blender\ntile.cp:toaster.name=Toaster\ntile.cp:
 PLACED_NICE={"chai_tea":"Chai Tea","onion":"Onion","butter_block":"Butter"}
 tile_lang += "".join("tile.cp:placed_%s.name=%s (Block)\n"%(_n, PLACED_NICE.get(_n, NICE.get(_n, _n.replace("_"," ").title()))) for _n in sorted(PLACED))
 tile_lang += "\n".join(dine_lang) + "\n"
+tile_lang += "tile.cp:slush_spill.name=Spilled Slushy\n" + "".join("tile.cp:spilled_plate_%s.name=Plate of %s\n"%(_c,_v) for _c,_v in sorted(SPILL_NICE.items()))
 open(os.path.join(OUT_RP,"texts","en_US.lang"),"w").write(
   tile_lang + "\n".join(item_lang) + "\npack.name=Cooking Plus\npack.description=Animated kitchen machines\n")
 json.dump(["en_US"], open(os.path.join(OUT_RP,"texts","languages.json"),"w"))

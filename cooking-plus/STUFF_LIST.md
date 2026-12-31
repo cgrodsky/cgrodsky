@@ -1,25 +1,30 @@
 # Cooking Plus - everything the mod adds
 
-Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.4 (193 blocks + 298 items = 491 things).
+Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.5 (210 blocks + 311 items = 521 things).
 The name after the dash is what you type in commands, like `/give @s cp:taco`.
 
-## Machines (blocks you place and tap) (13)
+## Machines (blocks you place and tap) (18)
 
 - Air Fryer - `cp:air_fryer`
 - Blender - `cp:blender`
 - Chocolate Fountain - `cp:chocolate_fountain`
 - Coffee Machine - `cp:coffee`
+- Deep Fryer - `cp:deep_fryer`
 - Fridge - `cp:fridge`
 - Hot Plate - `cp:hot_plate`
 - Microwave - `cp:microwave`
 - Oven - `cp:oven`
+- Pasta Press - `cp:pasta_press`
+- Popcorn Maker - `cp:popcorn_maker`
 - Slushy Maker - `cp:slushy_maker`
+- Stand Mixer - `cp:stand_mixer`
 - Teapot - `cp:teapot`
 - Toaster - `cp:toaster`
 - Vending Machine - `cp:vending`
+- Waffle Iron - `cp:waffle_iron`
 - Water Filter - `cp:water_filter`
 
-## Other blocks (10)
+## Other blocks (22)
 
 - Bowl - `cp:bowl`
 - Cocoa Leaves - `cp:cocoa_leaves`
@@ -29,8 +34,20 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Knife Block - `cp:knife_block`
 - Mug - `cp:mug`
 - Plate - `cp:plate`
+- Plate of Blue Drink - `cp:spilled_plate_blue`
+- Plate of Coffee - `cp:spilled_plate_coffee`
+- Plate of Green Drink - `cp:spilled_plate_green`
+- Plate of Lemonade - `cp:spilled_plate_yellow`
+- Plate of Milk - `cp:spilled_plate_white`
+- Plate of Milky Coffee - `cp:spilled_plate_tan`
+- Plate of Orange Soup - `cp:spilled_plate_orange`
+- Plate of Red Drink - `cp:spilled_plate_red`
+- Plate of Smoothie - `cp:spilled_plate_pink`
+- Plate of Tea - `cp:spilled_plate_amber`
+- Plate of Water - `cp:spilled_plate_water`
 - Sauce Boat - `cp:sauce_boat`
 - Serving Tray - `cp:serving_tray`
+- Spilled Slushy - `cp:slush_spill`
 
 ## Foods you can put down (blocks to look at; they are not eaten) (170)
 
@@ -241,7 +258,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Straws - `cp:straws`
 - Yeast - `cp:yeast`
 
-## Foods and drinks (you can eat or drink these) (265)
+## Foods and drinks (you can eat or drink these) (278)
 
 - Aether Fruit Pie - `cp:aether_pie`
 - Amethyst Truffle - `cp:amethyst_truffle`
@@ -267,6 +284,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Black Tea Bag - `cp:black_tea`
 - Blackberry - `cp:blackberry`
 - Blackcurrant - `cp:blackcurrant`
+- Blue Slushy - `cp:blue_slushy`
 - Blueberries - `cp:blueberries`
 - Boiled Egg - `cp:boiled_egg`
 - Bok Choy - `cp:bok_choy`
@@ -432,6 +450,17 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Pineapple - `cp:pineapple`
 - Pizza (Slice Gone) - `cp:pizza_bite`
 - Pizza Slice - `cp:pizza_slice`
+- Plate of Blue Drink - `cp:spilled_plate_blue`
+- Plate of Coffee - `cp:spilled_plate_coffee`
+- Plate of Green Drink - `cp:spilled_plate_green`
+- Plate of Lemonade - `cp:spilled_plate_yellow`
+- Plate of Milk - `cp:spilled_plate_white`
+- Plate of Milky Coffee - `cp:spilled_plate_tan`
+- Plate of Orange Soup - `cp:spilled_plate_orange`
+- Plate of Red Drink - `cp:spilled_plate_red`
+- Plate of Smoothie - `cp:spilled_plate_pink`
+- Plate of Tea - `cp:spilled_plate_amber`
+- Plate of Water - `cp:spilled_plate_water`
 - Plum - `cp:plum`
 - Pomegranate - `cp:pomegranate`
 - Popcorn - `cp:popcorn`
@@ -455,6 +484,7 @@ The name after the dash is what you type in commands, like `/give @s cp:taco`.
 - Red Bell Pepper - `cp:bell_pepper`
 - Red Grapes - `cp:red_grapes`
 - Red Onion - `cp:red_onion`
+- Red Slushy - `cp:red_slushy`
 - Redcurrant - `cp:redcurrant`
 - Rhubarb - `cp:rhubarb`
 - Roast Chicken - `cp:roast_chicken`

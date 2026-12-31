@@ -1,4 +1,14 @@
-# Cooking Plus — Progress (overnight build)
+# Cooking Plus — Progress
+
+## v0.20.5
+- Lag: only the slush and the chocolate that really move are moving pictures now (64 x 64 instead of 256 x 256), hidden faces are gone, the Vending Machine's picture is packed tight.
+- Slushy Maker: empty hand = on/off, Slushy Mixture fills both tanks, a plastic cup takes one flavor and that tank goes down, breaking it spills red and blue.
+- Plastic cups: glass bottle + three quartz slabs = 16.
+- Food needs its plate, bowl, mug, glass or tray. A drink on a plate spills and can be drunk from the plate.
+- All 170 placeable foods have new models (`food-bbmodels/`).
+- Next (v0.20.6): the Vending Machine's screen from Cam's picture, wool colours and its recipe.
+
+# Overnight build
 
 Morning summary, Cam. Here's everything that got built tonight. 🌙→☀️
 

@@ -69,7 +69,6 @@
     14.8
    ]
   },
-  "frames": 8,
   "from": "Cooking_Plus_Chocolate_Fountain_Assets.zip / chocolate_fountain_on.bbmodel",
   "moved": 0.11,
   "parts": 110
@@ -99,158 +98,383 @@
   "parts": 4,
   "render": "blend"
  },
- "food_bowl": {
+ "deep_fryer": {
   "bounds": [
-   -5,
+   -7,
    0,
-   -5,
-   5,
-   5,
-   5
+   -9,
+   7,
+   12,
+   7
   ],
   "box": {
    "origin": [
-    -5,
+    -7,
     0,
-    -5
+    -8
    ],
    "size": [
-    10,
-    5,
-    10
+    14,
+    12,
+    15
    ]
   },
-  "from": "cooking_plus_all_placeable_models.zip, the bowl shape",
-  "parts": 6
+  "from": "cooking_plus_blockbench_complete.zip / deep_fryer.json",
+  "parts": 8
  },
- "food_bread": {
+ "food_alfajor": {
   "bounds": [
-   -5,
+   -7,
+   0,
+   -7,
+   7,
+   7.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    7.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/alfajor.bbmodel",
+  "parts": 53
+ },
+ "food_alfredo": {
+  "bounds": [
+   -6.5,
+   0,
+   -6.5,
+   6.5,
+   6.5,
+   6.5
+  ],
+  "box": {
+   "origin": [
+    -6.5,
+    0,
+    -6.5
+   ],
+   "size": [
+    13,
+    6.5,
+    13
+   ]
+  },
+  "from": "food-bbmodels/alfredo.bbmodel",
+  "parts": 74
+ },
+ "food_americano": {
+  "bounds": [
+   -3.5,
    0,
    -3.5,
-   5,
    6,
+   7.5,
    3.5
   ],
   "box": {
    "origin": [
-    -5,
+    -3.5,
     0,
     -3.5
    ],
    "size": [
-    10,
-    6,
+    9.5,
+    7.5,
     7
    ]
   },
-  "from": "cooking_plus_all_placeable_models.zip, the bread shape",
-  "parts": 2
+  "from": "food-bbmodels/americano.bbmodel",
+  "parts": 28,
+  "render": "blend"
  },
- "food_cheese": {
-  "bounds": [
-   -5,
-   0,
-   -5,
-   5,
-   5,
-   5
-  ],
-  "box": {
-   "origin": [
-    -5,
-    0,
-    -5
-   ],
-   "size": [
-    10,
-    5,
-    10
-   ]
-  },
-  "from": "cooking_plus_all_placeable_models.zip, the cheese shape",
-  "parts": 1
- },
- "food_cup": {
+ "food_apple_cider": {
   "bounds": [
    -4.5,
    0,
-   -2.5,
-   2.5,
-   7,
-   2.5
+   -3.5,
+   6,
+   13.5,
+   3.5
   ],
   "box": {
    "origin": [
     -4.5,
     0,
-    -2.5
+    -3.5
    ],
    "size": [
-    7,
-    7,
-    5
+    10.5,
+    13.5,
+    7
    ]
   },
-  "from": "cooking_plus_all_placeable_models.zip, the cup shape",
-  "parts": 5
- },
- "food_fruit": {
-  "bounds": [
-   -3,
-   0,
-   -3,
-   3,
-   7.5,
-   3
-  ],
-  "box": {
-   "origin": [
-    -3,
-    0,
-    -3
-   ],
-   "size": [
-    6,
-    7.5,
-    6
-   ]
-  },
-  "from": "cooking_plus_all_placeable_models.zip, the fruit shape",
-  "parts": 2
- },
- "food_glass": {
-  "bounds": [
-   -2.5,
-   0,
-   -2.5,
-   2.5,
-   10,
-   2.5
-  ],
-  "box": {
-   "origin": [
-    -2.5,
-    0,
-    -2.5
-   ],
-   "size": [
-    5,
-    10,
-    5
-   ]
-  },
-  "from": "cooking_plus_all_placeable_models.zip, the glass shape",
-  "parts": 3,
+  "from": "food-bbmodels/apple_cider.bbmodel",
+  "parts": 48,
   "render": "blend"
  },
- "food_jar": {
+ "food_arepa": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/arepa.bbmodel on ware_plate.bbmodel",
+  "parts": 78
+ },
+ "food_avocado": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   12,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/avocado.bbmodel on ware_plate.bbmodel",
+  "parts": 40
+ },
+ "food_bacon": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   3.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    3,
+    14
+   ]
+  },
+  "from": "food-bbmodels/bacon.bbmodel",
+  "parts": 46
+ },
+ "food_bagel": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/bagel.bbmodel on ware_plate.bbmodel",
+  "parts": 48
+ },
+ "food_baklava": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   10,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    10,
+    14
+   ]
+  },
+  "from": "food-bbmodels/baklava.bbmodel",
+  "parts": 46
+ },
+ "food_banana_1": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/banana_1.bbmodel on ware_plate.bbmodel",
+  "parts": 40
+ },
+ "food_banana_2": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/banana_2.bbmodel on ware_plate.bbmodel",
+  "parts": 48
+ },
+ "food_banana_3": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/banana_3.bbmodel on ware_plate.bbmodel",
+  "parts": 55
+ },
+ "food_banana_4": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/banana_4.bbmodel on ware_plate.bbmodel",
+  "parts": 66
+ },
+ "food_banana_peeled": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/banana_peeled.bbmodel on ware_plate.bbmodel",
+  "parts": 40
+ },
+ "food_bbq_sauce": {
   "bounds": [
    -3,
    0,
    -3,
    3,
-   10.0,
+   12,
    3
   ],
   "box": {
@@ -261,20 +485,45 @@
    ],
    "size": [
     6,
-    10,
+    12,
     6
    ]
   },
-  "from": "cooking_plus_all_placeable_models.zip, the jar shape",
-  "parts": 3
+  "from": "food-bbmodels/bbq_sauce.bbmodel",
+  "parts": 4
  },
- "food_plate": {
+ "food_bell_pepper": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   13.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    13.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/bell_pepper.bbmodel on ware_plate.bbmodel",
+  "parts": 39
+ },
+ "food_bibimbap": {
   "bounds": [
    -6,
    0,
    -6,
    6,
-   4,
+   7,
    6
   ],
   "box": {
@@ -285,185 +534,4311 @@
    ],
    "size": [
     12,
-    4,
+    7,
     12
    ]
   },
-  "from": "cooking_plus_all_placeable_models.zip, the plate shape",
-  "parts": 6
+  "from": "food-bbmodels/bibimbap.bbmodel",
+  "parts": 18
  },
- "foods": {
-  "alfajor": "plate",
-  "alfredo": "bowl",
-  "americano": "cup",
-  "apple_cider": "cup",
-  "arepa": "plate",
-  "avocado": "fruit",
-  "bacon": "plate",
-  "bagel": "bread",
-  "baklava": "plate",
-  "banana_1": "fruit",
-  "banana_2": "fruit",
-  "banana_3": "fruit",
-  "banana_4": "fruit",
-  "banana_peeled": "fruit",
-  "bbq_sauce": "jar",
-  "bell_pepper": "fruit",
-  "bibimbap": "bowl",
-  "black_coffee": "cup",
-  "blackberry": "fruit",
-  "blue_cheese": "cheese",
-  "blueberry": "fruit",
-  "brie_wheel": "cheese",
-  "brioche": "bread",
-  "broccoli": "fruit",
-  "brownie": "plate",
-  "bubble_tea": "glass",
-  "burger": "plate",
-  "burrito": "plate",
-  "butter_block": "cheese",
-  "cabbage": "fruit",
-  "cafe_au_lait": "cup",
-  "cafe_mocha": "cup",
-  "cannoli": "plate",
-  "cappuccino": "cup",
-  "caramel_macchiato": "cup",
-  "cauliflower": "fruit",
-  "cereal": "bowl",
-  "chai_tea": "cup",
-  "challah": "bread",
-  "cheese_wheel": "cheese",
-  "cheesecake": "plate",
-  "cherry": "fruit",
-  "churros": "plate",
-  "ciabatta": "bread",
-  "cinnamon_roll": "bread",
-  "cocoa_pod": "fruit",
-  "cocoa_pod_cut": "fruit",
-  "coconut": "fruit",
-  "cold_brew": "glass",
-  "corn": "fruit",
-  "corn_bread": "bread",
-  "cranberry": "fruit",
-  "creme_brulee": "plate",
-  "croissant": "bread",
-  "cucumber": "fruit",
-  "curry": "bowl",
-  "dirty_matcha_latte": "glass",
-  "donut": "plate",
-  "double_espresso": "cup",
-  "dragonfruit": "fruit",
-  "dumplings": "plate",
-  "eclair": "plate",
-  "edamame": "bowl",
-  "eggplant": "fruit",
-  "empanada": "plate",
-  "english_muffin": "bread",
-  "espresso": "cup",
-  "falafel": "plate",
-  "flat_white": "cup",
-  "focaccia": "bread",
-  "frappuccino": "glass",
-  "french_fries": "plate",
-  "fried_rice": "bowl",
-  "fudge_square": "plate",
-  "garlic": "fruit",
-  "garlic_bread": "bread",
-  "granola_bar": "plate",
-  "guacamole": "bowl",
-  "gyro": "plate",
-  "honey_jar": "jar",
-  "horchata": "glass",
-  "hot_chocolate": "cup",
-  "hot_dog": "plate",
-  "hummus_bowl": "bowl",
-  "iced_coffee": "glass",
-  "iced_latte": "glass",
-  "iced_tea": "glass",
-  "irish_coffee": "cup",
-  "jalapeno_poppers": "plate",
-  "jam_jar": "jar",
-  "jerky": "plate",
-  "kimchi": "bowl",
-  "kiwi": "fruit",
-  "kombucha": "glass",
-  "latte": "cup",
-  "lemon": "fruit",
-  "lemonade_pitcher": "glass",
-  "lime": "fruit",
-  "macaron": "plate",
-  "macchiato": "cup",
-  "mango": "fruit",
-  "maple_syrup": "jar",
-  "marinara": "bowl",
-  "matcha_latte": "cup",
-  "milkshake": "glass",
-  "mochi": "plate",
-  "mozzarella_ball": "cheese",
-  "mozzarella_sticks": "plate",
-  "muffin": "plate",
-  "mustard": "jar",
-  "naan": "bread",
-  "nachos_supreme": "plate",
-  "nitro_cold_brew": "glass",
-  "olive_bowl": "bowl",
-  "olive_oil": "jar",
-  "omelette": "plate",
-  "onion": "fruit",
-  "onion_rings": "plate",
-  "orange": "fruit",
-  "pad_thai": "plate",
-  "pancakes": "plate",
-  "panna_cotta": "plate",
-  "pavlova": "plate",
-  "peach": "fruit",
-  "pear": "fruit",
-  "pesto": "jar",
-  "pho": "bowl",
-  "pickle_jar": "jar",
-  "pickled_ginger": "bowl",
-  "pie_slice": "plate",
-  "pineapple": "fruit",
-  "pita": "bread",
-  "pizza_slice": "plate",
-  "plum": "fruit",
-  "pomegranate": "fruit",
-  "potato_skins": "plate",
-  "pretzel": "bread",
-  "prosciutto": "plate",
-  "pumpkin_spice_latte": "cup",
-  "radish": "fruit",
-  "ramen": "bowl",
-  "ranch": "bowl",
-  "raspberry": "fruit",
-  "red_eye": "cup",
-  "rice_cake": "plate",
-  "salami_slices": "plate",
-  "salsa": "bowl",
-  "samosa": "plate",
-  "sauerkraut": "bowl",
-  "shawarma": "plate",
-  "smoothie": "glass",
-  "smoothie_bowl": "bowl",
-  "soup": "bowl",
-  "sourdough_boule": "bread",
-  "soy_sauce": "jar",
-  "sriracha": "jar",
-  "stew": "bowl",
-  "strawberry": "fruit",
-  "sushi": "plate",
-  "taco": "plate",
-  "teriyaki": "jar",
-  "tiramisu": "plate",
-  "toast_butter": "plate",
-  "tomato": "fruit",
-  "trail_mix": "plate",
-  "truffle_chocolate": "plate",
-  "turkish_coffee": "cup",
-  "vienna_coffee": "cup",
-  "vinegar": "jar",
-  "waffle": "plate"
+ "food_black_coffee": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   6,
+   7.5,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    9.5,
+    7.5,
+    7
+   ]
+  },
+  "from": "food-bbmodels/black_coffee.bbmodel",
+  "parts": 23
  },
+ "food_blackberry": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   11.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    11.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/blackberry.bbmodel on ware_plate.bbmodel",
+  "parts": 56
+ },
+ "food_blue_cheese": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    7,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/blue_cheese.bbmodel on ware_plate.bbmodel",
+  "parts": 28
+ },
+ "food_blueberry": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   10,
+   7.5
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    10,
+    14.5
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/blueberry.bbmodel on ware_plate.bbmodel",
+  "parts": 76
+ },
+ "food_brie_wheel": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/brie_wheel.bbmodel on ware_plate.bbmodel",
+  "parts": 32
+ },
+ "food_brioche": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   12,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/brioche.bbmodel on ware_plate.bbmodel",
+  "parts": 38
+ },
+ "food_broccoli": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/broccoli.bbmodel on ware_plate.bbmodel",
+  "parts": 62
+ },
+ "food_brownie": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/brownie.bbmodel on ware_plate.bbmodel",
+  "parts": 51
+ },
+ "food_bubble_tea": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4,
+   15.5,
+   4
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8,
+    15.5,
+    8
+   ]
+  },
+  "from": "food-bbmodels/bubble_tea.bbmodel",
+  "parts": 56,
+  "render": "blend"
+ },
+ "food_burger": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   11,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    11,
+    14
+   ]
+  },
+  "from": "food-bbmodels/burger.bbmodel",
+  "parts": 45
+ },
+ "food_burrito": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/burrito.bbmodel on ware_plate.bbmodel",
+  "parts": 50
+ },
+ "food_butter_block": {
+  "bounds": [
+   -7.5,
+   0,
+   -7,
+   7.5,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7.5,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    7,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/butter_block.bbmodel on ware_plate.bbmodel",
+  "parts": 26
+ },
+ "food_cabbage": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   12,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cabbage.bbmodel on ware_plate.bbmodel",
+  "parts": 65
+ },
+ "food_cafe_au_lait": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   5.5,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    5.5,
+    10
+   ]
+  },
+  "from": "food-bbmodels/cafe_au_lait.bbmodel",
+  "parts": 50
+ },
+ "food_cafe_mocha": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   5.5,
+   14,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    9,
+    14,
+    7
+   ]
+  },
+  "from": "food-bbmodels/cafe_mocha.bbmodel",
+  "parts": 85,
+  "render": "blend"
+ },
+ "food_cannoli": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   9,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    9,
+    14
+   ]
+  },
+  "from": "food-bbmodels/cannoli.bbmodel",
+  "parts": 34
+ },
+ "food_cappuccino": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   6.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    6.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/cappuccino.bbmodel",
+  "parts": 66
+ },
+ "food_caramel_macchiato": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   6,
+   9.5,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    9.5,
+    9.5,
+    7
+   ]
+  },
+  "from": "food-bbmodels/caramel_macchiato.bbmodel",
+  "parts": 31,
+  "render": "blend"
+ },
+ "food_cauliflower": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   13,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    13,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cauliflower.bbmodel on ware_plate.bbmodel",
+  "parts": 101
+ },
+ "food_cereal": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   7,
+   9.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    13,
+    9.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/cereal.bbmodel",
+  "parts": 62
+ },
+ "food_chai_tea": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   7.0,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    7,
+    12
+   ]
+  },
+  "from": "food-bbmodels/chai_tea.bbmodel",
+  "parts": 84
+ },
+ "food_challah": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   8,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    16,
+    7,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/challah.bbmodel on ware_plate.bbmodel",
+  "parts": 46
+ },
+ "food_cheese_wheel": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cheese_wheel.bbmodel on ware_plate.bbmodel",
+  "parts": 29
+ },
+ "food_cheesecake": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   10,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    10,
+    14
+   ]
+  },
+  "from": "food-bbmodels/cheesecake.bbmodel",
+  "parts": 39
+ },
+ "food_cherry": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7.5,
+   14,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14.5,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cherry.bbmodel on ware_plate.bbmodel",
+  "parts": 59
+ },
+ "food_churros": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/churros.bbmodel",
+  "parts": 68
+ },
+ "food_ciabatta": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   8,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    6,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/ciabatta.bbmodel on ware_plate.bbmodel",
+  "parts": 25
+ },
+ "food_cinnamon_roll": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cinnamon_roll.bbmodel on ware_plate.bbmodel",
+  "parts": 26
+ },
+ "food_cocoa_pod": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   16,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    16,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cocoa_pod.bbmodel on ware_plate.bbmodel",
+  "parts": 31
+ },
+ "food_cocoa_pod_cut": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   13,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    13,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cocoa_pod_cut.bbmodel on ware_plate.bbmodel",
+  "parts": 39
+ },
+ "food_coconut": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   8,
+   9,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    16,
+    9,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/coconut.bbmodel on ware_plate.bbmodel",
+  "parts": 37
+ },
+ "food_cold_brew": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   6,
+   14.0,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    9.5,
+    14,
+    7
+   ]
+  },
+  "from": "food-bbmodels/cold_brew.bbmodel",
+  "parts": 59,
+  "render": "blend"
+ },
+ "food_corn": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   7,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    7,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/corn.bbmodel on ware_plate.bbmodel",
+  "parts": 45
+ },
+ "food_corn_bread": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    7,
+    14
+   ]
+  },
+  "from": "food-bbmodels/corn_bread.bbmodel",
+  "parts": 21
+ },
+ "food_cranberry": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7.5,
+   8.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14.5,
+    8.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cranberry.bbmodel on ware_plate.bbmodel",
+  "parts": 74
+ },
+ "food_creme_brulee": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   7.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    7.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/creme_brulee.bbmodel",
+  "parts": 66
+ },
+ "food_croissant": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/croissant.bbmodel on ware_plate.bbmodel",
+  "parts": 41
+ },
+ "food_cucumber": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   7,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    6,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/cucumber.bbmodel on ware_plate.bbmodel",
+  "parts": 30
+ },
+ "food_curry": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   5.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    5.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/curry.bbmodel",
+  "parts": 45
+ },
+ "food_dirty_matcha_latte": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   15.0,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    15,
+    7
+   ]
+  },
+  "from": "food-bbmodels/dirty_matcha_latte.bbmodel",
+  "parts": 66,
+  "render": "blend"
+ },
+ "food_donut": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/donut.bbmodel on ware_plate.bbmodel",
+  "parts": 57
+ },
+ "food_double_espresso": {
+  "bounds": [
+   -6,
+   0,
+   -3.5,
+   6,
+   6.5,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -3.5
+   ],
+   "size": [
+    12,
+    6.5,
+    7
+   ]
+  },
+  "from": "food-bbmodels/double_espresso.bbmodel",
+  "parts": 32,
+  "render": "blend"
+ },
+ "food_dragonfruit": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/dragonfruit.bbmodel on ware_plate.bbmodel",
+  "parts": 98
+ },
+ "food_dumplings": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   6.5,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    6.5,
+    16
+   ]
+  },
+  "from": "food-bbmodels/dumplings.bbmodel",
+  "parts": 87
+ },
+ "food_eclair": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/eclair.bbmodel",
+  "parts": 38
+ },
+ "food_edamame": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/edamame.bbmodel on ware_plate.bbmodel",
+  "parts": 116
+ },
+ "food_eggplant": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/eggplant.bbmodel on ware_plate.bbmodel",
+  "parts": 45
+ },
+ "food_empanada": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   5.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/empanada.bbmodel on ware_plate.bbmodel",
+  "parts": 70
+ },
+ "food_english_muffin": {
+  "bounds": [
+   -7,
+   0,
+   -8,
+   8,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -8
+   ],
+   "size": [
+    15,
+    7,
+    15
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/english_muffin.bbmodel on ware_plate.bbmodel",
+  "parts": 34
+ },
+ "food_espresso": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   5.0,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    5,
+    10
+   ]
+  },
+  "from": "food-bbmodels/espresso.bbmodel",
+  "parts": 61
+ },
+ "food_falafel": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   7.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    7.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/falafel.bbmodel on ware_plate.bbmodel",
+  "parts": 79
+ },
+ "food_flat_white": {
+  "bounds": [
+   -5.5,
+   0,
+   -5.5,
+   5.5,
+   5.0,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -5.5,
+    0,
+    -5.5
+   ],
+   "size": [
+    11,
+    5,
+    11
+   ]
+  },
+  "from": "food-bbmodels/flat_white.bbmodel",
+  "parts": 73
+ },
+ "food_focaccia": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   4.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    4.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/focaccia.bbmodel on ware_plate.bbmodel",
+  "parts": 59
+ },
+ "food_frappuccino": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   15.5,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    15.5,
+    7
+   ]
+  },
+  "from": "food-bbmodels/frappuccino.bbmodel",
+  "parts": 102,
+  "render": "blend"
+ },
+ "food_french_fries": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/french_fries.bbmodel on ware_plate.bbmodel",
+  "parts": 64
+ },
+ "food_fried_rice": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   7.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    7.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/fried_rice.bbmodel",
+  "parts": 19
+ },
+ "food_fudge_square": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/fudge_square.bbmodel",
+  "parts": 35
+ },
+ "food_garlic": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   13,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    13,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/garlic.bbmodel on ware_plate.bbmodel",
+  "parts": 30
+ },
+ "food_garlic_bread": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   4,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    4,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/garlic_bread.bbmodel on ware_plate.bbmodel",
+  "parts": 26
+ },
+ "food_granola_bar": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7.0,
+   5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/granola_bar.bbmodel on ware_plate.bbmodel",
+  "parts": 51
+ },
+ "food_guacamole": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   12,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    12,
+    12
+   ]
+  },
+  "from": "food-bbmodels/guacamole.bbmodel",
+  "parts": 32
+ },
+ "food_gyro": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   9,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    9,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/gyro.bbmodel on ware_plate.bbmodel",
+  "parts": 68
+ },
+ "food_honey_jar": {
+  "bounds": [
+   -4,
+   0,
+   -4.5,
+   4,
+   15,
+   4
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4.5
+   ],
+   "size": [
+    8,
+    15,
+    8.5
+   ]
+  },
+  "from": "food-bbmodels/honey_jar.bbmodel",
+  "parts": 52,
+  "render": "blend"
+ },
+ "food_horchata": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4.5,
+   14.5,
+   4.0
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8.5,
+    14.5,
+    8
+   ]
+  },
+  "from": "food-bbmodels/horchata.bbmodel",
+  "parts": 82,
+  "render": "blend"
+ },
+ "food_hot_chocolate": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   6.5,
+   8.5,
+   4
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    10.5,
+    8.5,
+    8
+   ]
+  },
+  "from": "food-bbmodels/hot_chocolate.bbmodel",
+  "parts": 28
+ },
+ "food_hot_dog": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   8,
+   7.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    16,
+    7.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/hot_dog.bbmodel on ware_plate.bbmodel",
+  "parts": 44
+ },
+ "food_hummus_bowl": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   9.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    9.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/hummus_bowl.bbmodel",
+  "parts": 73
+ },
+ "food_iced_coffee": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   14.5,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    14.5,
+    7
+   ]
+  },
+  "from": "food-bbmodels/iced_coffee.bbmodel",
+  "parts": 67,
+  "render": "blend"
+ },
+ "food_iced_latte": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   9.5,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    9.5,
+    7
+   ]
+  },
+  "from": "food-bbmodels/iced_latte.bbmodel",
+  "parts": 33,
+  "render": "blend"
+ },
+ "food_iced_tea": {
+  "bounds": [
+   -4.5,
+   0,
+   -3.5,
+   3.5,
+   14.0,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -4.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    8,
+    14,
+    7
+   ]
+  },
+  "from": "food-bbmodels/iced_tea.bbmodel",
+  "parts": 75,
+  "render": "blend"
+ },
+ "food_irish_coffee": {
+  "bounds": [
+   -3,
+   0,
+   -3,
+   4.5,
+   11.5,
+   3.0
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -3
+   ],
+   "size": [
+    7.5,
+    11.5,
+    6
+   ]
+  },
+  "from": "food-bbmodels/irish_coffee.bbmodel",
+  "parts": 75,
+  "render": "blend"
+ },
+ "food_jalapeno_poppers": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   4,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    4,
+    14
+   ]
+  },
+  "from": "food-bbmodels/jalapeno_poppers.bbmodel",
+  "parts": 40
+ },
+ "food_jam_jar": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   10,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    10,
+    10
+   ]
+  },
+  "from": "food-bbmodels/jam_jar.bbmodel",
+  "parts": 50,
+  "render": "blend"
+ },
+ "food_jerky": {
+  "bounds": [
+   -7,
+   0,
+   -5,
+   7,
+   4.0,
+   5
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -5
+   ],
+   "size": [
+    14,
+    4,
+    10
+   ]
+  },
+  "from": "food-bbmodels/jerky.bbmodel",
+  "parts": 20
+ },
+ "food_kimchi": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   8.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    8.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/kimchi.bbmodel",
+  "parts": 44
+ },
+ "food_kiwi": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   11,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    11,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/kiwi.bbmodel on ware_plate.bbmodel",
+  "parts": 32
+ },
+ "food_kombucha": {
+  "bounds": [
+   -3.5,
+   0,
+   -4,
+   3.5,
+   14,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -4
+   ],
+   "size": [
+    7,
+    14,
+    7.5
+   ]
+  },
+  "from": "food-bbmodels/kombucha.bbmodel",
+  "parts": 72,
+  "render": "blend"
+ },
+ "food_latte": {
+  "bounds": [
+   -5.5,
+   0,
+   -5.5,
+   6.5,
+   6,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -5.5,
+    0,
+    -5.5
+   ],
+   "size": [
+    12,
+    6,
+    11
+   ]
+  },
+  "from": "food-bbmodels/latte.bbmodel",
+  "parts": 86
+ },
+ "food_lemon": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   7.0,
+   9,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    9,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/lemon.bbmodel on ware_plate.bbmodel",
+  "parts": 35
+ },
+ "food_lemonade_pitcher": {
+  "bounds": [
+   -5,
+   0,
+   -4.5,
+   7,
+   12,
+   4.5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -4.5
+   ],
+   "size": [
+    12,
+    12,
+    9
+   ]
+  },
+  "from": "food-bbmodels/lemonade_pitcher.bbmodel",
+  "parts": 86,
+  "render": "blend"
+ },
+ "food_lime": {
+  "bounds": [
+   -8,
+   0,
+   -7,
+   7.0,
+   9,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    9,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/lime.bbmodel on ware_plate.bbmodel",
+  "parts": 35
+ },
+ "food_macaron": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/macaron.bbmodel on ware_plate.bbmodel",
+  "parts": 44
+ },
+ "food_macchiato": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   6.5,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    6.5,
+    10
+   ]
+  },
+  "from": "food-bbmodels/macchiato.bbmodel",
+  "parts": 77,
+  "render": "blend"
+ },
+ "food_mango": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   8,
+   13,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    15,
+    13,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/mango.bbmodel on ware_plate.bbmodel",
+  "parts": 46
+ },
+ "food_maple_syrup": {
+  "bounds": [
+   -4,
+   0,
+   -3,
+   4.0,
+   13,
+   3.0
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -3
+   ],
+   "size": [
+    8,
+    13,
+    6
+   ]
+  },
+  "from": "food-bbmodels/maple_syrup.bbmodel",
+  "parts": 55,
+  "render": "blend"
+ },
+ "food_marinara": {
+  "bounds": [
+   -7.5,
+   0,
+   -6,
+   7.5,
+   11.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -7.5,
+    0,
+    -6
+   ],
+   "size": [
+    15,
+    11.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/marinara.bbmodel",
+  "parts": 51
+ },
+ "food_matcha_latte": {
+  "bounds": [
+   -6,
+   0,
+   -4.5,
+   7,
+   6.5,
+   4.5
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -4.5
+   ],
+   "size": [
+    13,
+    6.5,
+    9
+   ]
+  },
+  "from": "food-bbmodels/matcha_latte.bbmodel",
+  "parts": 54
+ },
+ "food_milkshake": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   16.0,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    16,
+    7
+   ]
+  },
+  "from": "food-bbmodels/milkshake.bbmodel",
+  "parts": 95,
+  "render": "blend"
+ },
+ "food_mochi": {
+  "bounds": [
+   -7,
+   0,
+   -5.5,
+   7,
+   5.5,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -5.5
+   ],
+   "size": [
+    14,
+    5.5,
+    11
+   ]
+  },
+  "from": "food-bbmodels/mochi.bbmodel",
+  "parts": 47
+ },
+ "food_mozzarella_ball": {
+  "bounds": [
+   -7,
+   0,
+   -6,
+   7,
+   8,
+   6
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -6
+   ],
+   "size": [
+    14,
+    8,
+    12
+   ]
+  },
+  "from": "food-bbmodels/mozzarella_ball.bbmodel",
+  "parts": 20
+ },
+ "food_mozzarella_sticks": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6,
+    14
+   ]
+  },
+  "from": "food-bbmodels/mozzarella_sticks.bbmodel",
+  "parts": 49
+ },
+ "food_muffin": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   11,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    11,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/muffin.bbmodel on ware_plate.bbmodel",
+  "parts": 41
+ },
+ "food_mustard": {
+  "bounds": [
+   -3,
+   0,
+   -3,
+   3,
+   13.5,
+   3
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -3
+   ],
+   "size": [
+    6,
+    13.5,
+    6
+   ]
+  },
+  "from": "food-bbmodels/mustard.bbmodel",
+  "parts": 5
+ },
+ "food_naan": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   3,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    3,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/naan.bbmodel on ware_plate.bbmodel",
+  "parts": 50
+ },
+ "food_nachos_supreme": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   9.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    9.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/nachos_supreme.bbmodel",
+  "parts": 84
+ },
+ "food_nitro_cold_brew": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   12.0,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    12,
+    7
+   ]
+  },
+  "from": "food-bbmodels/nitro_cold_brew.bbmodel",
+  "parts": 83,
+  "render": "blend"
+ },
+ "food_olive_bowl": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   8.0,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    8,
+    12
+   ]
+  },
+  "from": "food-bbmodels/olive_bowl.bbmodel",
+  "parts": 53
+ },
+ "food_olive_oil": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4,
+   14,
+   4.0
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8,
+    14,
+    8
+   ]
+  },
+  "from": "food-bbmodels/olive_oil.bbmodel",
+  "parts": 74,
+  "render": "blend"
+ },
+ "food_omelette": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6,
+    14
+   ]
+  },
+  "from": "food-bbmodels/omelette.bbmodel",
+  "parts": 44
+ },
+ "food_onion": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/onion.bbmodel on ware_plate.bbmodel",
+  "parts": 39
+ },
+ "food_onion_rings": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   9.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    9,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/onion_rings.bbmodel on ware_plate.bbmodel",
+  "parts": 101
+ },
+ "food_orange": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   13,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    13,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/orange.bbmodel on ware_plate.bbmodel",
+  "parts": 34
+ },
+ "food_pad_thai": {
+  "bounds": [
+   -7,
+   0,
+   -7.5,
+   7,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7.5
+   ],
+   "size": [
+    14,
+    6,
+    14.5
+   ]
+  },
+  "from": "food-bbmodels/pad_thai.bbmodel",
+  "parts": 71
+ },
+ "food_pancakes": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   10.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    10.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/pancakes.bbmodel",
+  "parts": 50
+ },
+ "food_panna_cotta": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   9.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    9.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/panna_cotta.bbmodel",
+  "parts": 47
+ },
+ "food_pavlova": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   9,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    9,
+    14
+   ]
+  },
+  "from": "food-bbmodels/pavlova.bbmodel",
+  "parts": 50
+ },
+ "food_peach": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   12,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/peach.bbmodel on ware_plate.bbmodel",
+  "parts": 31
+ },
+ "food_pear": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   16,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    16,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/pear.bbmodel on ware_plate.bbmodel",
+  "parts": 31
+ },
+ "food_pesto": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4,
+   8,
+   4
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8,
+    8,
+    8
+   ]
+  },
+  "from": "food-bbmodels/pesto.bbmodel",
+  "parts": 56,
+  "render": "blend"
+ },
+ "food_pho": {
+  "bounds": [
+   -7.5,
+   0,
+   -6,
+   7.5,
+   5.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -7.5,
+    0,
+    -6
+   ],
+   "size": [
+    15,
+    5.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/pho.bbmodel",
+  "parts": 36
+ },
+ "food_pickle_jar": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4,
+   13,
+   4
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8,
+    13,
+    8
+   ]
+  },
+  "from": "food-bbmodels/pickle_jar.bbmodel",
+  "parts": 79,
+  "render": "blend"
+ },
+ "food_pickled_ginger": {
+  "bounds": [
+   -6,
+   0,
+   -5,
+   6,
+   5.5,
+   5
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -5
+   ],
+   "size": [
+    12,
+    5.5,
+    10
+   ]
+  },
+  "from": "food-bbmodels/pickled_ginger.bbmodel",
+  "parts": 45
+ },
+ "food_pie_slice": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/pie_slice.bbmodel",
+  "parts": 45
+ },
+ "food_pineapple": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   17,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    16,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/pineapple.bbmodel on ware_plate.bbmodel",
+  "parts": 98
+ },
+ "food_pita": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/pita.bbmodel on ware_plate.bbmodel",
+  "parts": 42
+ },
+ "food_pizza_slice": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   4,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    4,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/pizza_slice.bbmodel on ware_plate.bbmodel",
+  "parts": 40
+ },
+ "food_plum": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/plum.bbmodel on ware_plate.bbmodel",
+  "parts": 39
+ },
+ "food_pomegranate": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7.5,
+   12.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14.5,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/pomegranate.bbmodel on ware_plate.bbmodel",
+  "parts": 65
+ },
+ "food_potato_skins": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   5.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/potato_skins.bbmodel",
+  "parts": 86
+ },
+ "food_pretzel": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   3.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    3.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/pretzel.bbmodel on ware_plate.bbmodel",
+  "parts": 44
+ },
+ "food_prosciutto": {
+  "bounds": [
+   -7,
+   0,
+   -5.5,
+   7,
+   4,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -5.5
+   ],
+   "size": [
+    14,
+    4,
+    11
+   ]
+  },
+  "from": "food-bbmodels/prosciutto.bbmodel",
+  "parts": 47
+ },
+ "food_pumpkin_spice_latte": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   6.5,
+   12.5,
+   4
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    10.5,
+    12.5,
+    8
+   ]
+  },
+  "from": "food-bbmodels/pumpkin_spice_latte.bbmodel",
+  "parts": 43
+ },
+ "food_radish": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   16.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    16,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/radish.bbmodel on ware_plate.bbmodel",
+  "parts": 46
+ },
+ "food_ramen": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   7.5,
+   12.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    13.5,
+    12.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/ramen.bbmodel",
+  "parts": 37
+ },
+ "food_ranch": {
+  "bounds": [
+   -5,
+   0,
+   -5,
+   5,
+   13.0,
+   5
+  ],
+  "box": {
+   "origin": [
+    -5,
+    0,
+    -5
+   ],
+   "size": [
+    10,
+    13,
+    10
+   ]
+  },
+  "from": "food-bbmodels/ranch.bbmodel",
+  "parts": 31
+ },
+ "food_raspberry": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/raspberry.bbmodel on ware_plate.bbmodel",
+  "parts": 98
+ },
+ "food_red_eye": {
+  "bounds": [
+   -7.5,
+   0,
+   -4.5,
+   6.0,
+   7,
+   4
+  ],
+  "box": {
+   "origin": [
+    -7.5,
+    0,
+    -4.5
+   ],
+   "size": [
+    13.5,
+    7,
+    8.5
+   ]
+  },
+  "from": "food-bbmodels/red_eye.bbmodel",
+  "parts": 41,
+  "render": "blend"
+ },
+ "food_rice_cake": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   7,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    7,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/rice_cake.bbmodel on ware_plate.bbmodel",
+  "parts": 88
+ },
+ "food_salami_slices": {
+  "bounds": [
+   -7,
+   0,
+   -5.5,
+   7,
+   6.5,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -5.5
+   ],
+   "size": [
+    14,
+    6.5,
+    11
+   ]
+  },
+  "from": "food-bbmodels/salami_slices.bbmodel",
+  "parts": 23
+ },
+ "food_salsa": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   9,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    9,
+    12
+   ]
+  },
+  "from": "food-bbmodels/salsa.bbmodel",
+  "parts": 29
+ },
+ "food_samosa": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   12,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/samosa.bbmodel on ware_plate.bbmodel",
+  "parts": 65
+ },
+ "food_sauerkraut": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   13.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    13.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/sauerkraut.bbmodel",
+  "parts": 26
+ },
+ "food_shawarma": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    15,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/shawarma.bbmodel on ware_plate.bbmodel",
+  "parts": 83
+ },
+ "food_smoothie": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4.0,
+   14,
+   4.0
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8,
+    14,
+    8
+   ]
+  },
+  "from": "food-bbmodels/smoothie.bbmodel",
+  "parts": 76,
+  "render": "blend"
+ },
+ "food_smoothie_bowl": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   5.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    5.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/smoothie_bowl.bbmodel",
+  "parts": 48
+ },
+ "food_soup": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   7.5,
+   9.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    13.5,
+    9.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/soup.bbmodel",
+  "parts": 53
+ },
+ "food_sourdough_boule": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/sourdough_boule.bbmodel on ware_plate.bbmodel",
+  "parts": 31
+ },
+ "food_soy_sauce": {
+  "bounds": [
+   -4,
+   0,
+   -4,
+   4.0,
+   12,
+   4.0
+  ],
+  "box": {
+   "origin": [
+    -4,
+    0,
+    -4
+   ],
+   "size": [
+    8,
+    12,
+    8
+   ]
+  },
+  "from": "food-bbmodels/soy_sauce.bbmodel",
+  "parts": 67,
+  "render": "blend"
+ },
+ "food_spill_amber": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_amber.bbmodel",
+  "parts": 25
+ },
+ "food_spill_blue": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_blue.bbmodel",
+  "parts": 25
+ },
+ "food_spill_coffee": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_coffee.bbmodel",
+  "parts": 25
+ },
+ "food_spill_green": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_green.bbmodel",
+  "parts": 25
+ },
+ "food_spill_orange": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_orange.bbmodel",
+  "parts": 25
+ },
+ "food_spill_pink": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_pink.bbmodel",
+  "parts": 25
+ },
+ "food_spill_red": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_red.bbmodel",
+  "parts": 25
+ },
+ "food_spill_tan": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_tan.bbmodel",
+  "parts": 25
+ },
+ "food_spill_water": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_water.bbmodel",
+  "parts": 25
+ },
+ "food_spill_white": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_white.bbmodel",
+  "parts": 25
+ },
+ "food_spill_yellow": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    15
+   ]
+  },
+  "from": "food-bbmodels/spill_yellow.bbmodel",
+  "parts": 25
+ },
+ "food_sriracha": {
+  "bounds": [
+   -3,
+   0,
+   -3,
+   3,
+   15.5,
+   3
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -3
+   ],
+   "size": [
+    6,
+    15.5,
+    6
+   ]
+  },
+  "from": "food-bbmodels/sriracha.bbmodel",
+  "parts": 5
+ },
+ "food_stew": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   7.5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    7.5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/stew.bbmodel",
+  "parts": 43
+ },
+ "food_strawberry": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   14.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    14.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/strawberry.bbmodel on ware_plate.bbmodel",
+  "parts": 53
+ },
+ "food_sushi": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   7.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    7.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/sushi.bbmodel on ware_plate.bbmodel",
+  "parts": 36
+ },
+ "food_taco": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   8.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    8.5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/taco.bbmodel on ware_plate.bbmodel",
+  "parts": 56
+ },
+ "food_teriyaki": {
+  "bounds": [
+   -3,
+   0,
+   -2,
+   3,
+   14,
+   2
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -2
+   ],
+   "size": [
+    6,
+    14,
+    4
+   ]
+  },
+  "from": "food-bbmodels/teriyaki.bbmodel",
+  "parts": 3
+ },
+ "food_tiramisu": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   11,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    11,
+    14
+   ]
+  },
+  "from": "food-bbmodels/tiramisu.bbmodel",
+  "parts": 25
+ },
+ "food_toast_butter": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/toast_butter.bbmodel",
+  "parts": 28
+ },
+ "food_tomato": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   12,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    12,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/tomato.bbmodel on ware_plate.bbmodel",
+  "parts": 50
+ },
+ "food_trail_mix": {
+  "bounds": [
+   -5.5,
+   0,
+   -5.5,
+   5.5,
+   7,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -5.5,
+    0,
+    -5.5
+   ],
+   "size": [
+    11,
+    7,
+    11
+   ]
+  },
+  "from": "food-bbmodels/trail_mix.bbmodel",
+  "parts": 78
+ },
+ "food_truffle_chocolate": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   6,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    6,
+    14
+   ]
+  },
+  "from": "food-bbmodels/truffle_chocolate.bbmodel",
+  "parts": 66
+ },
+ "food_turkish_coffee": {
+  "bounds": [
+   -8,
+   0,
+   -5,
+   7,
+   9,
+   4
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -5
+   ],
+   "size": [
+    15,
+    9,
+    9
+   ]
+  },
+  "from": "food-bbmodels/turkish_coffee.bbmodel",
+  "parts": 57
+ },
+ "food_vienna_coffee": {
+  "bounds": [
+   -5.5,
+   0,
+   -5.5,
+   5.5,
+   12.5,
+   5.5
+  ],
+  "box": {
+   "origin": [
+    -5.5,
+    0,
+    -5.5
+   ],
+   "size": [
+    11,
+    12.5,
+    11
+   ]
+  },
+  "from": "food-bbmodels/vienna_coffee.bbmodel",
+  "parts": 95
+ },
+ "food_vinegar": {
+  "bounds": [
+   -3,
+   0,
+   -3,
+   3,
+   15,
+   3
+  ],
+  "box": {
+   "origin": [
+    -3,
+    0,
+    -3
+   ],
+   "size": [
+    6,
+    15,
+    6
+   ]
+  },
+  "from": "food-bbmodels/vinegar.bbmodel",
+  "parts": 67,
+  "render": "blend"
+ },
+ "food_waffle": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   5.0,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    5,
+    14
+   ]
+  },
+  "dish": true,
+  "from": "food-bbmodels/waffle.bbmodel on ware_plate.bbmodel",
+  "parts": 36
+ },
+ "food_ware_bowl": {
+  "bounds": [
+   -6,
+   0,
+   -6,
+   6,
+   5,
+   6
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -6
+   ],
+   "size": [
+    12,
+    5,
+    12
+   ]
+  },
+  "from": "food-bbmodels/ware_bowl.bbmodel",
+  "parts": 56
+ },
+ "food_ware_drinking_glass": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   3.5,
+   10,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    7,
+    10,
+    7
+   ]
+  },
+  "from": "food-bbmodels/ware_drinking_glass.bbmodel",
+  "parts": 50,
+  "render": "blend"
+ },
+ "food_ware_mug": {
+  "bounds": [
+   -3.5,
+   0,
+   -3.5,
+   6,
+   7,
+   3.5
+  ],
+  "box": {
+   "origin": [
+    -3.5,
+    0,
+    -3.5
+   ],
+   "size": [
+    9.5,
+    7,
+    7
+   ]
+  },
+  "from": "food-bbmodels/ware_mug.bbmodel",
+  "parts": 21
+ },
+ "food_ware_plate": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   1.5,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    1.5,
+    14
+   ]
+  },
+  "from": "food-bbmodels/ware_plate.bbmodel",
+  "parts": 19
+ },
+ "foods": [
+  "alfajor",
+  "alfredo",
+  "americano",
+  "apple_cider",
+  "arepa",
+  "avocado",
+  "bacon",
+  "bagel",
+  "baklava",
+  "banana_1",
+  "banana_2",
+  "banana_3",
+  "banana_4",
+  "banana_peeled",
+  "bbq_sauce",
+  "bell_pepper",
+  "bibimbap",
+  "black_coffee",
+  "blackberry",
+  "blue_cheese",
+  "blueberry",
+  "brie_wheel",
+  "brioche",
+  "broccoli",
+  "brownie",
+  "bubble_tea",
+  "burger",
+  "burrito",
+  "butter_block",
+  "cabbage",
+  "cafe_au_lait",
+  "cafe_mocha",
+  "cannoli",
+  "cappuccino",
+  "caramel_macchiato",
+  "cauliflower",
+  "cereal",
+  "chai_tea",
+  "challah",
+  "cheese_wheel",
+  "cheesecake",
+  "cherry",
+  "churros",
+  "ciabatta",
+  "cinnamon_roll",
+  "cocoa_pod",
+  "cocoa_pod_cut",
+  "coconut",
+  "cold_brew",
+  "corn",
+  "corn_bread",
+  "cranberry",
+  "creme_brulee",
+  "croissant",
+  "cucumber",
+  "curry",
+  "dirty_matcha_latte",
+  "donut",
+  "double_espresso",
+  "dragonfruit",
+  "dumplings",
+  "eclair",
+  "edamame",
+  "eggplant",
+  "empanada",
+  "english_muffin",
+  "espresso",
+  "falafel",
+  "flat_white",
+  "focaccia",
+  "frappuccino",
+  "french_fries",
+  "fried_rice",
+  "fudge_square",
+  "garlic",
+  "garlic_bread",
+  "granola_bar",
+  "guacamole",
+  "gyro",
+  "honey_jar",
+  "horchata",
+  "hot_chocolate",
+  "hot_dog",
+  "hummus_bowl",
+  "iced_coffee",
+  "iced_latte",
+  "iced_tea",
+  "irish_coffee",
+  "jalapeno_poppers",
+  "jam_jar",
+  "jerky",
+  "kimchi",
+  "kiwi",
+  "kombucha",
+  "latte",
+  "lemon",
+  "lemonade_pitcher",
+  "lime",
+  "macaron",
+  "macchiato",
+  "mango",
+  "maple_syrup",
+  "marinara",
+  "matcha_latte",
+  "milkshake",
+  "mochi",
+  "mozzarella_ball",
+  "mozzarella_sticks",
+  "muffin",
+  "mustard",
+  "naan",
+  "nachos_supreme",
+  "nitro_cold_brew",
+  "olive_bowl",
+  "olive_oil",
+  "omelette",
+  "onion",
+  "onion_rings",
+  "orange",
+  "pad_thai",
+  "pancakes",
+  "panna_cotta",
+  "pavlova",
+  "peach",
+  "pear",
+  "pesto",
+  "pho",
+  "pickle_jar",
+  "pickled_ginger",
+  "pie_slice",
+  "pineapple",
+  "pita",
+  "pizza_slice",
+  "plum",
+  "pomegranate",
+  "potato_skins",
+  "pretzel",
+  "prosciutto",
+  "pumpkin_spice_latte",
+  "radish",
+  "ramen",
+  "ranch",
+  "raspberry",
+  "red_eye",
+  "rice_cake",
+  "salami_slices",
+  "salsa",
+  "samosa",
+  "sauerkraut",
+  "shawarma",
+  "smoothie",
+  "smoothie_bowl",
+  "soup",
+  "sourdough_boule",
+  "soy_sauce",
+  "sriracha",
+  "stew",
+  "strawberry",
+  "sushi",
+  "taco",
+  "teriyaki",
+  "tiramisu",
+  "toast_butter",
+  "tomato",
+  "trail_mix",
+  "truffle_chocolate",
+  "turkish_coffee",
+  "vienna_coffee",
+  "vinegar",
+  "waffle"
+ ],
  "knife_block": {
   "bounds": [
    -5.7,
@@ -489,7 +4864,214 @@
   "moved": 0.07,
   "parts": 35
  },
- "slushy_maker": {
+ "moving_chocolate_flow": {
+  "frames": 8,
+  "size": [
+   64,
+   64
+  ]
+ },
+ "moving_slush_moving": {
+  "frames": 16,
+  "size": [
+   64,
+   64
+  ]
+ },
+ "pasta_press": {
+  "bounds": [
+   -7,
+   0,
+   -6,
+   6,
+   15,
+   6
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -6
+   ],
+   "size": [
+    13,
+    15,
+    12
+   ]
+  },
+  "from": "cooking_plus_blockbench_complete.zip / pasta_press.json",
+  "parts": 6
+ },
+ "popcorn_maker": {
+  "bounds": [
+   -7,
+   0,
+   -7,
+   7,
+   16,
+   7
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -7
+   ],
+   "size": [
+    14,
+    16,
+    14
+   ]
+  },
+  "from": "cooking_plus_blockbench_complete.zip / popcorn_maker.json",
+  "parts": 5,
+  "render": "blend"
+ },
+ "slush_blue_1": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   1,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    1,
+    16
+   ]
+  },
+  "from": "the slush of slushy_maker_animated.bbmodel",
+  "parts": 1
+ },
+ "slush_blue_2": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    16
+   ]
+  },
+  "from": "the slush of slushy_maker_animated.bbmodel",
+  "parts": 1
+ },
+ "slush_blue_3": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   3,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    3,
+    16
+   ]
+  },
+  "from": "the slush of slushy_maker_animated.bbmodel",
+  "parts": 1
+ },
+ "slush_red_1": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   1,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    1,
+    16
+   ]
+  },
+  "from": "the slush of slushy_maker_animated.bbmodel",
+  "parts": 1
+ },
+ "slush_red_2": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   2,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    2,
+    16
+   ]
+  },
+  "from": "the slush of slushy_maker_animated.bbmodel",
+  "parts": 1
+ },
+ "slush_red_3": {
+  "bounds": [
+   -8,
+   0,
+   -8,
+   8,
+   3,
+   8
+  ],
+  "box": {
+   "origin": [
+    -8,
+    0,
+    -8
+   ],
+   "size": [
+    16,
+    3,
+    16
+   ]
+  },
+  "from": "the slush of slushy_maker_animated.bbmodel",
+  "parts": 1
+ },
+ "slushy_r0b0": {
   "bounds": [
    -7.6,
    0,
@@ -510,12 +5092,442 @@
     14
    ]
   },
-  "frames": 16,
-  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel",
-  "moved": 0.11,
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 85
+ },
+ "slushy_r0b1": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 91
+ },
+ "slushy_r0b2": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 97
+ },
+ "slushy_r0b3": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 92
+ },
+ "slushy_r0b4": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 92
+ },
+ "slushy_r1b0": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 91
+ },
+ "slushy_r1b1": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 97
+ },
+ "slushy_r1b2": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 103
+ },
+ "slushy_r1b3": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 98
+ },
+ "slushy_r1b4": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 98
+ },
+ "slushy_r2b0": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 97
+ },
+ "slushy_r2b1": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 103
+ },
+ "slushy_r2b2": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 109
+ },
+ "slushy_r2b3": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 104
+ },
+ "slushy_r2b4": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 104
+ },
+ "slushy_r3b0": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 92
+ },
+ "slushy_r3b1": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 98
+ },
+ "slushy_r3b2": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 104
+ },
+ "slushy_r3b3": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
   "parts": 99
  },
- "slushy_maker_empty": {
+ "slushy_r3b4": {
   "bounds": [
    -7.6,
    0,
@@ -536,9 +5548,189 @@
     14
    ]
   },
-  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_empty.bbmodel",
-  "moved": 0.11,
-  "parts": 85
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 99
+ },
+ "slushy_r4b0": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 92
+ },
+ "slushy_r4b1": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 98
+ },
+ "slushy_r4b2": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 104
+ },
+ "slushy_r4b3": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 99
+ },
+ "slushy_r4b4": {
+  "bounds": [
+   -7.6,
+   0,
+   -7,
+   7.6,
+   15.2,
+   7.0
+  ],
+  "box": {
+   "origin": [
+    -7.6,
+    0,
+    -7
+   ],
+   "size": [
+    15.2,
+    15.2,
+    14
+   ]
+  },
+  "from": "Cooking_Plus_Slushy_Animation.zip / slushy_maker_animated.bbmodel + slushy_maker_empty.bbmodel",
+  "parts": 99
+ },
+ "spills": [
+  "amber",
+  "blue",
+  "coffee",
+  "green",
+  "orange",
+  "pink",
+  "red",
+  "tan",
+  "water",
+  "white",
+  "yellow"
+ ],
+ "stand_mixer": {
+  "bounds": [
+   -6,
+   0,
+   -7,
+   6,
+   15,
+   7
+  ],
+  "box": {
+   "origin": [
+    -6,
+    0,
+    -7
+   ],
+   "size": [
+    12,
+    15,
+    14
+   ]
+  },
+  "from": "cooking_plus_blockbench_complete.zip / stand_mixer.json",
+  "parts": 6
+ },
+ "waffle_iron": {
+  "bounds": [
+   -7,
+   0,
+   -9,
+   7,
+   7.5,
+   8
+  ],
+  "box": {
+   "origin": [
+    -7,
+    0,
+    -8
+   ],
+   "size": [
+    14,
+    7.5,
+    16
+   ]
+  },
+  "from": "cooking_plus_blockbench_complete.zip / waffle_iron.json",
+  "parts": 5
  },
  "water_filter": {
   "bounds": [

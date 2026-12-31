@@ -7,6 +7,7 @@ SRC=$1; OUT=$2
 [ -f "$SRC/main.js" ] && [ -n "$OUT" ] || { echo "usage: make_sut.sh <the pack's scripts folder> <out folder>" >&2; exit 2; }
 mkdir -p "$OUT"
 cp "$SRC/cp_ui.js" "$OUT/cp_ui.js"
+cp "$SRC/cp_plates.js" "$OUT/cp_plates.js"
 sed -e 's#from "@minecraft/server";#from "../server.mjs";#' -e 's#from "@minecraft/server-ui";#from "../server-ui.mjs";#' "$SRC/main.js" > "$OUT/main.mjs"
 [ "$(grep -c 'from "../server' "$OUT/main.mjs")" -ge 2 ] || { echo "the script's import lines were not found" >&2; exit 2; }
 cat >> "$OUT/main.mjs" <<'JS'

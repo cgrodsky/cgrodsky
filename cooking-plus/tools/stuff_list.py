@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON = sys.argv[1] if len(sys.argv) > 1 else os.path.normpath(os.path.join(HERE, "..", "..", "cooking-plus.mcaddon"))
 OUT = os.path.normpath(os.path.join(HERE, "..", "STUFF_LIST.md"))
 MACHINES = {"cp:blender", "cp:coffee", "cp:fridge", "cp:hot_plate", "cp:microwave", "cp:oven", "cp:teapot", "cp:toaster", "cp:vending",
-            "cp:water_filter", "cp:air_fryer", "cp:chocolate_fountain", "cp:slushy_maker"}
+            "cp:water_filter", "cp:air_fryer", "cp:chocolate_fountain", "cp:slushy_maker",
+            "cp:deep_fryer", "cp:stand_mixer", "cp:pasta_press", "cp:waffle_iron", "cp:popcorn_maker"}
 z = zipfile.ZipFile(ADDON); names = z.namelist()
 lang = {}
 for line in z.read([n for n in names if n.endswith("_RP/texts/en_US.lang")][0]).decode("utf-8").splitlines():

@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20.4** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.5** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -112,7 +112,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   `HOOK_OLD=1 OLD_ADDON=<v0.20.3 file> run_play.sh <bds_base> <new folder> play/update_data.js` -
   what the Coffee Machine and the Water Filter hold is still there after the update (`HOOK_OLD=1` puts
   the test hook into the old pack too, so the test can read what the old script saved).
-  Run all twelve before a file goes out (each into its own new folder; the last line must be
+  `play/plates.js`: food needs its dish, drinks spill on a plate, what comes back.
+  Run all thirteen before a file goes out (each into its own new folder; the last line must be
   `--- clean`; `update` once with the last release and once with an older one); up to three servers
   at once work fine.
   Each scenario says in its first lines what a full run of it is (`// starts: 2`, `// needs: OLD_ADDON`,
@@ -319,6 +320,21 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   - `cooking-plus/tools/sprites/slushy_items_from_sheet.py` reads item pictures out of his JPEG sheet
     (one painted dot = about 16 screen dots; the Straws have their own grid, measured on the sheet:
     two dots per stripe, three per row. Never scale a pixel painting down - it blurs; find its grid).
+- **v0.20.5: lag, Slushy Maker, dishes, new food models.**
+  - Lag: a flipbook texture is copied by the game all the time, so only the dots that move are in it: 64 x 64
+    tiles (`cp_slush_moving`, `cp_chocolate_flow`) drawn through a second material instance (`"slush"`, `"flow"`;
+    the faces carry `"material_instance"`, their UVs are counted in the MODEL's texture size). Faces wholly
+    hidden by other parts are left out, textures are packed tight without losing a dot (`cp_vending`). That
+    this was the cause of the lag on Cam's device is NOT proven.
+  - Slushy Maker: states `cp:on`, `cp:red`, `cp:blue` (0..4 cups), 25 models. Empty hand = on/off; Slushy
+    Mixture fills both tanks and is used up; an Empty Slushy Cup takes a cup from the tapped tank, only when
+    on; off = no movement; broken with slush in it `cp:slush_spill` runs out (`slushRunsOut`, swept away after
+    100 ticks, list in the world property `cp:spills`).
+  - Dishes: a placeable food only goes on / in its dish (`plateTap`; tables `WARE`, `TWINS`, `SPILL` in the
+    built `scripts/cp_plates.js`; state `cp:dish` 1 = the block's own item, 2 = the food item of that name;
+    loot tables give both back). A drink on a plate = `cp:spilled_plate_<colour>`: drinkable, gives the plate back.
+  - Food models: `build/foods/make_foods.py` writes `food-bbmodels/*.bbmodel` (188; `--check` compares), then
+    `import_models.py`, then the build. Cam asked for these models to be made.
 - **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
   the plain files on, so they are NOT in git (`.gitignore`; names and sources in
   `cooking-plus/assets/uploads/sounds/SOURCES.md`). `python3 cooking-plus/tools/sounds/make_sounds.py`

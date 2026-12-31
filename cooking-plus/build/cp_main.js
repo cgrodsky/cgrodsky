@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import * as mc from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
+import { SPILL, TWINS, WARE } from "./cp_plates.js";              // made by build_cp_pack.py: which dish a food goes on or in
 import { UI_BTN, UI_FLAG, UI_SCREENS } from "./cp_ui.js";      // made by build/cp_ui.py: the painted machine screens
 
 // A machine block moves by showing one model after another: the block state "cp:anim" picks the model
@@ -1205,6 +1206,7 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
     try {
         const id = ev.brokenBlockPermutation && ev.brokenBlockPermutation.type.id;
         if (LIVE_MACHINES.has(id)) { spill(ev.dimension, ev.block.location); return; }
+        if (id === "cp:slushy_maker") { slushRunsOut(ev.dimension, ev.block.location, ev.brokenBlockPermutation); return; }
         if (id !== "cp:hot_plate") return;
         const l = ev.block.location, key = grillKey(ev.dimension.id, l);
         const grills = loadGrills(), g = grills[key];
@@ -1215,7 +1217,11 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
 });
 try {                                    // the same for a machine that is blown up
     world.afterEvents.blockExplode.subscribe((ev) => {
-        try { if (LIVE_MACHINES.has(ev.explodedBlockPermutation.type.id)) spill(ev.dimension, ev.block.location); } catch (e) {}
+        try {
+            const id = ev.explodedBlockPermutation.type.id;
+            if (LIVE_MACHINES.has(id)) spill(ev.dimension, ev.block.location);
+            else if (id === "cp:slushy_maker") slushRunsOut(ev.dimension, ev.block.location, ev.explodedBlockPermutation);
+        } catch (e) {}
     });
 } catch (e) {}
 // A machine put down is a new machine (as painted). Should its place still hold something from a machine that
@@ -1229,7 +1235,7 @@ world.afterEvents.playerPlaceBlock.subscribe((ev) => {
 // ordinary blocks.)
 const TAP_BLOCKS = new Set(["cp:blender", "cp:toaster", "cp:microwave", "cp:oven", "cp:teapot",
     "cp:fridge", "cp:coffee", "cp:water_filter", "cp:vending", "cp:hot_plate", "cp:cocoa_pod_block",
-    "cp:chocolate_fountain", "cp:air_fryer", "cp:slushy_maker"]);
+    "cp:chocolate_fountain", "cp:air_fryer", "cp:slushy_maker"]);   // (the Slushy Maker has its own rules, see tapSlushy)
 // Chocolate Fountain (v0.20.4, Cam's model and pictures): a tap switches it on - the chocolate flows (the
 // block's "on" look is his model with the 8 moving pictures). While it runs, a tap with one of these in the
 // hand dips one of them; a tap with an empty hand or with Liquid Chocolate switches it off again (the note in
@@ -1245,6 +1251,121 @@ const DIPS = {
 function flipOn(block) {                 // the "cp:on" look of a block, switched over
     block.setPermutation(block.permutation.withState("cp:on", block.permutation.getState("cp:on") !== true));
 }
+
+// ---- Slushy Maker (v0.20.5, the way Cam described it) ----
+// cp:on = power, cp:red / cp:blue = cups of slush left in each tank (0..4).
+//   empty hand:         switches it on / off (no mixture needed for that)
+//   Slushy Mixture:     fills BOTH tanks to the top and is used up (nothing happens when both are full)
+//   Empty Slushy Cup:   if it is on, fills the cup from the tank that was tapped; that tank goes down by one
+//   anything else:      nothing
+// Switched off, the slush stands still.
+const SLUSH_FULL = 4;
+const LEFT_OF = { south: [1, 0, "East", "West"], north: [-1, 0, "West", "East"], east: [0, -1, "North", "South"], west: [0, 1, "South", "North"] };
+// "minecraft:cardinal_direction" = the way the player looked who put it down -> the way to the red tank (his left): x, z, that side, the other side
+function tapsRedTank(block, face, at) {
+    const l = LEFT_OF[block.permutation.getState("minecraft:cardinal_direction")] || LEFT_OF.south;
+    if (String(face) === l[2]) return true;
+    if (String(face) === l[3]) return false;
+    return (at.x - 0.5) * l[0] + (at.z - 0.5) * l[1] > 0;
+}
+function takeOne(player, h) {            // one of the held stack is used up (not in Creative)
+    if (String(player.getGameMode()).toLowerCase() === "creative") return;
+    if (h.item.amount > 1) { h.item.amount -= 1; h.inv.setItem(h.slot, h.item); } else h.inv.setItem(h.slot);
+}
+function tapSlushy(block, player, red) {
+    const h = heldStack(player), id = h && h.item ? h.item.typeId : undefined, p = block.permutation;
+    const say = (text) => { try { player.onScreenDisplay.setActionBar(text); } catch (e) {} };
+    if (!id) { flipOn(block); return; }
+    if (id === "cp:slushy_mixture") {
+        if (p.getState("cp:red") === SLUSH_FULL && p.getState("cp:blue") === SLUSH_FULL) { say("Both tanks are full"); return; }
+        block.setPermutation(p.withState("cp:red", SLUSH_FULL).withState("cp:blue", SLUSH_FULL));
+        takeOne(player, h);
+        return;
+    }
+    if (id !== "cp:empty_slushy_cup") return;
+    if (p.getState("cp:on") !== true) { say("Turn it on first (empty hand)"); return; }
+    const key = red ? "cp:red" : "cp:blue", left = p.getState(key);
+    if (!(left > 0)) { say(`No ${red ? "red" : "blue"} slush left - tap with Slushy Mixture`); return; }
+    block.setPermutation(p.withState(key, left - 1));
+    takeOne(player, h);
+    giveItem(player, red ? "cp:red_slushy" : "cp:blue_slushy", 1);
+}
+
+// A broken Slushy Maker with slush in it: a little red and blue runs out over the floor, gets thin and is gone after
+// a few seconds. The puddles are blocks ("cp:slush_spill"), so their places are written into the world: after the
+// world was closed or the place unloaded in between, they are taken away as soon as they are loaded again.
+const SPILL_KEY = "cp:spills", SPILL_MAX = 120, SPILL_TICKS = 100;
+let spills = null;                       // place key -> tick at which the puddle starts to go (0 = at once)
+function spillMap() {
+    if (!spills) {
+        const m = new Map(); let raw;
+        try { raw = world.getDynamicProperty(SPILL_KEY); } catch (e) { return m; }
+        try { if (typeof raw === "string") for (const k of JSON.parse(raw)) if (typeof k === "string") m.set(k, 0); } catch (e) {}
+        spills = m;
+    }
+    return spills;
+}
+function saveSpills() { try { world.setDynamicProperty(SPILL_KEY, spills.size ? JSON.stringify([...spills.keys()]) : undefined); } catch (e) {} }
+function slushRunsOut(dim, loc, perm) {
+    const amount = { red: perm.getState("cp:red") || 0, blue: perm.getState("cp:blue") || 0 };
+    if (!amount.red && !amount.blue) return;
+    const l = LEFT_OF[perm.getState("minecraft:cardinal_direction")] || LEFT_OF.south, dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    // where slush coming to x, y, z comes to rest: straight down to the floor, at most 4 blocks. undefined: no room there
+    const rest = (x, y, z) => {
+        let b = dim.getBlock({ x, y, z });
+        if (!b || !b.isAir) return undefined;
+        for (let i = 0; i < 4; i++) {
+            const d = dim.getBlock({ x, y: y - 1, z });
+            if (!d) return undefined;
+            if (!d.isAir) return d.isLiquid || d.typeId === "cp:slush_spill" ? undefined : b;   // (not onto water or lava, not onto another puddle)
+            b = d; y--;
+        }
+        return undefined;
+    };
+    const flow = {};                     // flavour -> the places its slush can start from (its own side first, then where the machine stood)
+    for (const f of ["red", "blue"]) { const s = f === "red" ? 1 : -1; flow[f] = [[loc.x + l[0] * s, loc.y, loc.z + l[1] * s], [loc.x, loc.y, loc.z]]; }
+    const step = (n) => {
+        let more = false;
+        for (const f of n % 2 ? ["blue", "red"] : ["red", "blue"]) {
+            try {
+                while (amount[f] > 0 && flow[f].length) {
+                    const [x, y, z] = flow[f].shift(), b = rest(x, y, z);
+                    if (!b || spillMap().size >= SPILL_MAX) continue;
+                    b.setPermutation(mc.BlockPermutation.resolve("cp:slush_spill", { "cp:flavor": f, "cp:height": n < 1 ? 3 : n < 3 ? 2 : 1 }));
+                    const at = b.location;
+                    spillMap().set(locKey(b), system.currentTick + SPILL_TICKS); saveSpills();
+                    for (const [dx, dz] of dirs) flow[f].push([at.x + dx, at.y, at.z + dz]);
+                    amount[f]--;
+                    break;
+                }
+            } catch (e) { amount[f] = 0; }
+            if (amount[f] > 0 && flow[f].length) more = true;
+        }
+        if (more) system.runTimeout(() => step(n + 1), 5);           // it spreads block by block, as water does
+    };
+    step(0);
+}
+system.runInterval(() => {
+    const m = spillMap();
+    if (!m.size) return;
+    let changed = false;
+    for (const [k, at] of [...m]) {
+        if (system.currentTick < at) continue;
+        const w = /^(.+)\|(-?\d+),(-?\d+),(-?\d+)$/.exec(k);
+        try {
+            const b = w ? world.getDimension(w[1]).getBlock({ x: +w[2], y: +w[3], z: +w[4] }) : null;
+            if (w && !b) continue;                                   // not loaded now: look again later
+            if (b && b.typeId === "cp:slush_spill") {
+                const h = b.permutation.getState("cp:height");
+                if (at > 0 && h > 1) { b.setPermutation(b.permutation.withState("cp:height", h - 1)); continue; }   // thinner with every look
+                b.setType("minecraft:air");
+            }
+        } catch (e) { continue; }
+        m.delete(k); changed = true;
+    }
+    if (changed) saveSpills();
+}, 10);
+
 const machineTap = new Map();            // player id -> tick of the last tap a machine took from that player
 // After a button press in a machine menu the player is back in the world for a moment, until the next screen
 // is there. In Creative a fast second click in that moment would break the machine: not for half a second.
@@ -1253,6 +1374,71 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
     try {
         const t = lastPress.get(ev.player.id);
         if (t !== undefined && Math.abs(system.currentTick - t) <= PRESS_GUARD_TICKS && TAP_BLOCKS.has(ev.block.typeId)) ev.cancel = true;
+    } catch (e) {}
+});
+
+// ---- plates, bowls, mugs, glasses (v0.20.5, Cam: "you have to put a plate down or whatever you put that on or in") ----
+// A placeable food goes on (or in) its dish: tap the empty dish with the food in the hand and the dish turns into the
+// food's block, which shows both. On the bare ground it cannot be put (bottles and jars can). A drink or a runny dish on
+// a PLATE spills over it; a tap with an empty hand picks that plate up, and drinking it brings the plate to the mouth.
+const DISHES = new Set(Object.values(WARE));
+const DISH_NAME = { "cp:plate": "plate", "cp:bowl": "bowl", "cp:mug": "mug", "cp:drinking_glass": "drinking glass", "cp:serving_tray": "serving tray" };
+const EMPTIED = { "minecraft:milk_bucket": "minecraft:bucket", "minecraft:water_bucket": "minecraft:bucket" };
+// blocks of the game that do something when they are tapped: a tap on one with food in the hand still does that
+const OPENS = /chest|barrel|shulker|furnace|smoker|table|anvil|door|gate|button|lever|crafter|dispenser|dropper|hopper|bed$|stonecutter|loom|grindstone|brewing|beacon|lectern|jukebox|noteblock|comparator|repeater|cauldron|composter|campfire|sign|frame|bell|flower_pot|shelf|cake|respawn_anchor|daylight|command_block/;
+function hint(player, text) { try { player.onScreenDisplay.setActionBar(text); } catch (e) {} }
+function dishHint(player, food) { const d = DISH_NAME[WARE[food]]; hint(player, `Put a ${d} down first, then put it ${d === "plate" || d === "serving tray" ? "on" : "in"} there`); }
+function plateTap(ev, block, player, tid, sneaking) {                // true: this tap is dealt with
+    const id = ev.itemStack ? ev.itemStack.typeId : undefined;
+    const food = id ? TWINS[id] || (id.startsWith("cp:placed_") ? id : undefined) : undefined, dish = food ? WARE[food] : undefined;
+    let job;
+    if (!sneaking && DISHES.has(tid) && id) {
+        if (dish === tid) job = () => serve(block, player, tid, id, food);
+        else if (tid === "cp:plate" && SPILL[id]) job = () => spillOnPlate(block, player, id);
+        else if (dish) job = () => dishHint(player, food);
+    } else if (!sneaking && !id && tid.startsWith("cp:spilled_plate_")) job = () => pickUpPlate(block, player, tid);
+    if (!job && dish && food === id && (sneaking || (!TAP_BLOCKS.has(tid) && !(tid.startsWith("minecraft:") && OPENS.test(tid))))) job = () => dishHint(player, food);
+    if (!job) return false;
+    ev.cancel = true;
+    try { machineTap.set(player.id, system.currentTick); } catch (e) {}    // the food must not be eaten by the same tap
+    if (ev.isFirstEvent !== false) system.run(() => { try { if (alive(player) && alive(block) && block.typeId === tid) job(); } catch (e) {} });
+    return true;
+}
+function facingOf(player) {              // the way the player looks, as the game writes it down for a block that is put there
+    const y = ((player.getRotation().y % 360) + 360) % 360;
+    return y < 45 || y >= 315 ? "south" : y < 135 ? "west" : y < 225 ? "north" : "east";
+}
+function serve(block, player, tid, id, food) {
+    const h = heldStack(player);
+    if (!h || !h.item || h.item.typeId !== id) return;
+    block.setPermutation(mc.BlockPermutation.resolve(food, { "minecraft:cardinal_direction": facingOf(player), "cp:dish": food === id ? 1 : 2 }));
+    takeOne(player, h);
+}
+function spillOnPlate(block, player, id) {
+    const h = heldStack(player);
+    if (!h || !h.item || h.item.typeId !== id) return;
+    let empty = EMPTIED[id];
+    try { const f = h.item.getComponent("minecraft:food"); if (f && f.usingConvertsTo) empty = f.usingConvertsTo; } catch (e) {}
+    block.setPermutation(mc.BlockPermutation.resolve("cp:spilled_plate_" + SPILL[id], { "minecraft:cardinal_direction": facingOf(player) }));
+    const creative = String(player.getGameMode()).toLowerCase() === "creative";
+    takeOne(player, h);
+    if (empty && !creative) giveItem(player, typeof empty === "string" ? empty : empty.id || empty.typeId, 1);
+}
+function pickUpPlate(block, player, tid) {
+    const h = heldStack(player);
+    if (!h || h.item) return;
+    block.setType("minecraft:air");
+    h.inv.setItem(h.slot, new mc.ItemStack(tid, 1));                 // (the item has the block's name)
+    hint(player, "Hold use to drink it off the plate");
+}
+// The net under it: a food that got onto the ground another way (the tap went to a block that opens something) goes back.
+world.afterEvents.playerPlaceBlock.subscribe((ev) => {
+    try {
+        const id = ev.block.typeId;
+        if (!WARE[id]) return;
+        ev.block.setType("minecraft:air");
+        if (String(ev.player.getGameMode()).toLowerCase() !== "creative") giveItem(ev.player, id, 1);
+        dishHint(ev.player, id);
     } catch (e) {}
 });
 
@@ -1266,15 +1452,18 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     if (!block || !player) return;
     let tid, sneaking = false;
     try { tid = block.typeId; sneaking = player.isSneaking === true; } catch (e) { return; }
+    if (!ev.cancel && plateTap(ev, block, player, tid, sneaking)) return;
     if (!TAP_BLOCKS.has(tid)) return;
     if (ev.cancel) return;                   // another add-on (land protection) already refused this tap: the machine stays shut
     if (sneaking && ev.itemStack) return;    // sneak + something in the hand: build against the machine like any other block
     ev.cancel = true;                        // on every event, also while the button is held
     try { machineTap.set(player.id, system.currentTick); } catch (e) {}   // the held item must not be used by this tap (see the itemUse guard)
     if (ev.isFirstEvent === false) return;   // button still held: one press counts once
-    system.run(() => tapMachine(block, player, tid, sneaking));
+    let red = false;
+    try { if (tid === "cp:slushy_maker") red = tapsRedTank(block, ev.blockFace, ev.faceLocation); } catch (e) {}
+    system.run(() => tapMachine(block, player, tid, sneaking, red));
 });
-function tapMachine(block, player, tid, sneaking) {
+function tapMachine(block, player, tid, sneaking, red) {
     if (!alive(player) || !alive(block)) return;                       // the player left / the chunk unloaded in the meantime
     try { if (block.typeId !== tid) return; } catch (e) { return; }    // the block was swapped in the meantime
     const dk = `${player.id}:${block.typeId}:${locKey(block)}`;
@@ -1335,8 +1524,8 @@ function tapMachine(block, player, tid, sneaking) {
         } catch (e) {}
         return;
     }
-    if (tid === "cp:air_fryer" || tid === "cp:slushy_maker") {   // Air Fryer: his two fronts (idle / active). Slushy Maker: his empty
-                                                                 // model / his model with the moving ice. A tap switches between them.
+    if (tid === "cp:slushy_maker") { try { tapSlushy(block, player, red); } catch (e) {} return; }
+    if (tid === "cp:air_fryer") {        // his two fronts (idle / active): a tap switches between them
         try { flipOn(block); } catch (e) {}
         return;
     }

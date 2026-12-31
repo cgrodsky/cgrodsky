@@ -9,7 +9,7 @@ usage: python3 cooking-plus/tools/blocks/selftest_check_blocks.py <cooking-plus.
 pictures alike; only the comparison with the older add-on can notice those, so without --old they are
 left out and the last lines say so.
 """
-import io, json, os, re, subprocess, sys, zipfile
+import concurrent.futures, io, json, os, re, subprocess, sys, zipfile
 args = sys.argv[1:]; OLD = None
 if "--old" in args:
     i = args.index("--old"); OLD = args[i + 1] if i + 1 < len(args) else None; del args[i:i + 2]
@@ -20,7 +20,8 @@ CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_blocks.p
 os.makedirs(OUT, exist_ok=True)
 ZSRC = zipfile.ZipFile(SRC)
 RP = [n for n in ZSRC.namelist() if "_RP/" in n][0].split("_RP/")[0] + "_RP/"       # the resource pack's folder inside the add-on
-ok = []; left_out = []
+ok = []; left_out = []; waiting = []
+POOL = concurrent.futures.ThreadPoolExecutor(3)
 
 def variant(name, edit, expect=None, needs_old=False, add=None):
     """One broken copy. expect = words that one of the checker's FAIL lines must hold for this fault.
@@ -33,9 +34,14 @@ def variant(name, edit, expect=None, needs_old=False, add=None):
         data = zin.read(item.filename)
         res = edit(item.filename, data)
         if res is None: continue
+        item.compress_type = zipfile.ZIP_STORED              # (a throw-away copy: quick to write, quick to read)
         zout.writestr(item, res)
     for n, data in (add or {}).items(): zout.writestr(n, data)
     zout.close()
+    waiting.append(POOL.submit(judge, name, dst, expect))
+
+def judge(name, dst, expect):
+    """runs the checker on one copy (three at a time) -> (as it must be?, the line to print)"""
     r = subprocess.run([sys.executable, CHECK, dst] + (["--old", OLD] if OLD else []), capture_output=True, text=True)
     lines = r.stdout.strip().splitlines()
     fails = [l.strip() for l in lines if "FAIL" in l]
@@ -44,13 +50,14 @@ def variant(name, edit, expect=None, needs_old=False, add=None):
         good = r.returncode == 0 and not fails and not crashed and lines[-1] == "RESULT: ALL CHECKS PASSED"
         # a run without --old must say in plain words that it is not the release check; a run with --old must not
         if any(l.startswith("NOTE: no --old given") for l in lines) != (OLD is None): good = False
-        print("%-36s exit %d, %d problem line(s)%s" % (name, r.returncode, len(fails), ("   (the file as it is: passes, as it must)" if name == "ok_unchanged" else "   (nothing that shows was changed: passes, as it must)") if good else "   <-- THIS MUST PASS, BUT IT FAILS: " + (fails[0][:150] if fails else r.stderr.strip()[-150:])))
+        line = ("%-36s exit %d, %d problem line(s)%s" % (name, r.returncode, len(fails), ("   (the file as it is: passes, as it must)" if name == "ok_unchanged" else "   (nothing that shows was changed: passes, as it must)") if good else "   <-- THIS MUST PASS, BUT IT FAILS: " + (fails[0][:150] if fails else r.stderr.strip()[-150:])))
     else:
         hit = [l for l in fails if expect is None or expect in l]
         good = r.returncode == 1 and bool(hit) and not crashed
         why = "" if good else ("   <-- THE CHECKER STOPPED WITH A PYTHON ERROR" if crashed else "   <-- NOT NOTICED" if not fails else "   <-- noticed, but no line says '%s'" % expect)
-        print("%-36s exit %d, %d problem line(s)%s%s" % (name, r.returncode, len(fails), (": " + (hit or fails)[0][5:165]) if fails else "", why))
-    ok.append(good)
+        line = ("%-36s exit %d, %d problem line(s)%s%s" % (name, r.returncode, len(fails), (": " + (hit or fails)[0][5:165]) if fails else "", why))
+    os.remove(dst)
+    return good, line
 
 def cubes(g): return g["bones"][0]["cubes"]
 def geo_edit(target, fn):
@@ -178,7 +185,7 @@ variant("box_of_a_block_changed", block_file("fridge", lambda b: b["components"]
 variant("block_taken_out", lambda n, d: None if n.endswith("_BP/blocks/cp_mug.json") else d, "is gone - worlds would lose", needs_old=True)
 variant("block_renamed", block_file("mug", lambda b: b["description"].__setitem__("identifier", "cp:cup")), "is new (the older add-on does not have it", needs_old=True)
 variant("another_block_model_changed", geo_edit("cp_vending.geo.json", lambda g: cubes(g)[0].__setitem__("origin", [cubes(g)[0]["origin"][0], cubes(g)[0]["origin"][1] + 1, cubes(g)[0]["origin"][2]])),
-        "cp:vending (model geometry.cp_vending)", needs_old=True)
+        "cp:vending: its parts are not where they were", needs_old=True)
 variant("whole_block_tipped", block_file("vending", lambda b: b["components"].__setitem__("minecraft:transformation", {"rotation": [90, 0, 0]})), "moves, tips or resizes the whole block")
 variant("model_asked_for_with_extras", block_file("vending", lambda b: b["components"].__setitem__("minecraft:geometry", {"identifier": "geometry.cp_vending", "bone_visibility": {"root": False}})), "by its plain name")
 variant("game_model_name_typo", block_file("coffee", lambda b: b["components"].__setitem__("minecraft:geometry", "minecraft:geometry.full_blok")), "the game has no model of that name")
@@ -205,42 +212,44 @@ def png_edit(target, fn):
         from PIL import Image
         im = fn(Image.open(io.BytesIO(data)).convert("RGBA")); out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue()
     return e
-def paste(im, src, dst):                       # one picture of a tall file (256 wide) put over another
-    im.paste(im.crop((0, 256 * src, 256, 256 * src + 256)), (0, 256 * dst)); return im
+def paste(im, src, dst):                       # one picture of a tall file (64 wide) put over another
+    im.paste(im.crop((0, 64 * src, 64, 64 * src + 64)), (0, 64 * dst)); return im
 def dot(im, at, colour): im.putpixel(at, colour); return im
 def perm(b, cond): return [p for p in b["permutations"] if cond in p["condition"]][0]
 variant("moving_texture_list_gone", lambda n, d: None if n.endswith(FLIP) else d, "is missing - the table FLIPBOOKS")
 variant("moving_texture_slower", flip_edit(lambda d: d[1].__setitem__("ticks_per_frame", 20)), "'ticks_per_frame' is")
 variant("moving_texture_fewer_pictures", flip_edit(lambda d: d[1].__setitem__("frames", [0, 1, 2, 3])), "'frames' is")
 variant("moving_texture_blended", flip_edit(lambda d: d[0].__setitem__("blend_frames", True)), "'blend_frames' is")
-variant("moving_texture_one_left_out", flip_edit(lambda d: d.pop(0)), "does not make the texture cp_chocolate_fountain_on move")
+variant("moving_texture_one_left_out", flip_edit(lambda d: d.pop(0)), "does not make the texture cp_chocolate_flow move")
 variant("a_third_texture_moves", flip_edit(lambda d: d.append(dict(d[0], atlas_tile="cp_fridge"))), "the table FLIPBOOKS does not name it")
-variant("moving_texture_from_another_file", flip_edit(lambda d: d[0].__setitem__("flipbook_texture", "textures/blocks/cp_slushy_maker_animated")), "'flipbook_texture' is")
-variant("ice_pictures_cut_short", png_edit("cp_slushy_maker_animated.png", lambda im: im.crop((0, 0, 256, 256 * 15))), "one under the other")
-variant("ice_first_picture_differs", png_edit("cp_slushy_maker_animated.png", lambda im: dot(im, (3, 3), (255, 0, 0, 255))), "the first picture of")
-variant("ice_two_pictures_the_same", png_edit("cp_slushy_maker_animated.png", lambda im: paste(im, 3, 4)), "are the same")
-variant("chocolate_picture_with_a_hole", png_edit("cp_chocolate_fountain_on_flow.png", lambda im: (im.paste((0, 0, 0, 0), (0, 256 * 5, 256, 256 * 6)), im)[1]), "see-through")
+variant("moving_texture_from_another_file", flip_edit(lambda d: d[0].__setitem__("flipbook_texture", "textures/blocks/cp_slush_moving_frames")), "'flipbook_texture' is")
+variant("ice_pictures_cut_short", png_edit("cp_slush_moving_frames.png", lambda im: im.crop((0, 0, 64, 64 * 15))), "one under the other")
+variant("ice_first_picture_differs", png_edit("cp_slush_moving_frames.png", lambda im: dot(im, (3, 3), (255, 0, 0, 255))), "the first picture of")
+variant("ice_two_pictures_the_same", png_edit("cp_slush_moving_frames.png", lambda im: paste(im, 3, 4)), "are the same")
+variant("chocolate_picture_with_a_hole", png_edit("cp_chocolate_flow_frames.png", lambda im: (im.paste((0, 0, 0, 0), (0, 64 * 5, 64, 64 * 6)), im)[1]), "see-through")
 variant("fountain_never_switches_on", block_file("chocolate_fountain", lambda b: b["permutations"].remove(perm(b, "cp:on"))), "the state entry \"q.block_state('cp:on') == true\"")
 variant("fountain_on_with_the_still_texture", block_file("chocolate_fountain", lambda b: perm(b, "cp:on")["components"]["minecraft:material_instances"]["*"].__setitem__("texture", "cp_chocolate_fountain_off")),
         "the state entry \"q.block_state('cp:on') == true\"")
-variant("slushy_on_keeps_the_empty_model", block_file("slushy_maker", lambda b: perm(b, "cp:on")["components"].pop("minecraft:geometry")), "the state entry \"q.block_state('cp:on') == true\"")
+variant("slushy_level_shows_another", block_file("slushy_maker", lambda b: perm(b, "cp:red') == 2 && q.block_state('cp:blue') == 3")["components"].__setitem__("minecraft:geometry", "geometry.cp_slushy_r3b2")), "cp:slushy_maker: 'permutations")
 variant("air_fryer_without_its_switch", block_file("air_fryer", lambda b: b["description"].pop("states")), "it must have the one state cp:on")
 variant("knife_block_faces_the_wrong_way", block_file("knife_block", lambda b: perm(b, "'north'")["components"]["minecraft:transformation"].__setitem__("rotation", [0, 0, 0])), "'north'")
-variant("slushy_maker_does_not_turn", block_file("slushy_maker", lambda b: b["description"].pop("traits")), "it must turn to face the player")
+variant("slushy_maker_does_not_turn", block_file("slushy_maker", lambda b: b["description"].pop("traits")), "cp:slushy_maker: 'description / traits' is gone")
 variant("box_is_not_the_outline", block_file("water_filter", lambda b: b["components"]["minecraft:collision_box"].__setitem__("size", [16, 16, 16])), "the box a player bumps into")
 variant("light_nobody_asked_for", block_file("air_fryer", lambda b: b["components"].__setitem__("minecraft:light_emission", 15)), "its components are")
 variant("coffee_machine_a_cube_again", block_file("coffee", lambda b: b["components"].__setitem__("minecraft:geometry", "minecraft:geometry.full_block")), "its model is")
 variant("food_with_another_foods_texture", block_file("placed_burger", lambda b: b["components"]["minecraft:material_instances"]["*"].__setitem__("texture", "cp_placed_taco")), "it must be drawn with the texture cp_placed_burger")
-variant("food_of_another_shape", block_file("placed_burger", lambda b: b["components"].__setitem__("minecraft:geometry", "geometry.cp_food_bowl")), "its model is")
+variant("food_of_another_shape", block_file("placed_burger", lambda b: b["components"].__setitem__("minecraft:geometry", "geometry.cp_food_ramen")), "its model is")
 variant("glass_drawn_solid", block_file("placed_smoothie", lambda b: b["components"]["minecraft:material_instances"]["*"].__setitem__("render_method", "opaque")), "it must be drawn with the texture cp_placed_smoothie, \"blend\"")
 variant("food_drawn_see_through", block_file("placed_taco", lambda b: b["components"]["minecraft:material_instances"]["*"].__setitem__("render_method", "alpha_test")), "it must be drawn with the texture cp_placed_taco, \"opaque\"")
 variant("food_block_gone", lambda n, d: None if n.endswith("_BP/blocks/cp_placed_taco.json") else d, "cp:placed_taco is not in the add-on")
 variant("food_nobody_listed", lambda n, d: d, "no table of this checker names it",
         add={[x for x in ZSRC.namelist() if x.endswith("_BP/blocks/cp_placed_taco.json")][0].replace("taco", "new"): ZSRC.read([x for x in ZSRC.namelist() if x.endswith("_BP/blocks/cp_placed_taco.json")][0]).replace(b"cp:placed_taco", b"cp:placed_new")})
-variant("slushy_part_gone", geo_edit("cp_slushy_maker.geo.json", lambda g: cubes(g).pop(40)), "parts, the table says 99")
+variant("slushy_part_gone", geo_edit("cp_slushy_r4b4.geo.json", lambda g: cubes(g).pop(40)), "parts, the table says 99")
 variant("knife_too_thin", geo_edit("cp_knife_block.geo.json", lambda g: cubes(g)[20].__setitem__("size", [cubes(g)[20]["size"][0], 0.04, cubes(g)[20]["size"][2]])), "thinner than 0.1")
 variant("fountain_two_decimals", geo_edit("cp_chocolate_fountain_off.geo.json", lambda g: cubes(g)[30].__setitem__("origin", [cubes(g)[30]["origin"][0], 4.23, cubes(g)[30]["origin"][2]])), "more than one decimal place")
-variant("plate_moved_in_all_foods", geo_edit("cp_food_plate.geo.json", lambda g: cubes(g)[0].__setitem__("size", [13, 1, 12])), "must be the model's outline")
+variant("burger_box_is_a_whole_block", block_file("placed_burger", lambda b: b["components"]["minecraft:selection_box"].update(origin=[-8, 0, -8], size=[16, 16, 16])), "the box a player points at")
+variant("taco_has_no_parts_but_two", geo_edit("cp_food_taco.geo.json", lambda g: cubes(g).__delitem__(slice(2, None))), "a food must have 3 to")
+variant("deep_fryer_without_its_basket", geo_edit("cp_deep_fryer.geo.json", lambda g: cubes(g).pop(6)), "parts, the table says 8")
 variant("solid_texture_with_a_hole", png_edit("cp_water_filter.png", lambda im: dot(im, (255, 127), (0, 0, 0, 0))), "has see-through dots")
 variant("glass_texture_made_solid", png_edit("cp_placed_smoothie.png", lambda im: (im.putalpha(255), im)[1]), "must have glass that is partly see-through")
 variant("food_texture_missing", lambda n, d: None if n.endswith("textures/blocks/cp_placed_taco.png") else d, "cp_placed_taco.png is missing")
@@ -250,28 +259,31 @@ def mirror(axis):
     def fn(g):
         for c in cubes(g): c["origin"][axis] = round(-(c["origin"][axis] + c["size"][axis]), 1)
     return fn
+def one_face(g, fn):
+    c = [c for c in cubes(g) if c["uv"]][0]; fn(c["uv"][sorted(c["uv"])[0]])
 def unturn_up_down(g):
     for c in cubes(g):
         for f in ("up", "down"):
+            if f not in c["uv"]: continue                     # (left out: hidden by another part)
             u = c["uv"][f]; u["uv"] = [u["uv"][0] + u["uv_size"][0], u["uv"][1] + u["uv_size"][1]]; u["uv_size"] = [-u["uv_size"][0], -u["uv_size"][1]]
 variant("knife_block_mirrored", geo_edit("cp_knife_block.geo.json", mirror(0)), LOOKED)
 variant("water_filter_mirrored", geo_edit("cp_water_filter.geo.json", mirror(0)), LOOKED)
-variant("slushy_front_and_back_swapped", geo_edit("cp_slushy_maker.geo.json", mirror(2)), LOOKED)
-variant("cup_handle_on_the_other_side", geo_edit("cp_food_cup.geo.json", mirror(0)), LOOKED)
+variant("slushy_front_and_back_swapped", geo_edit("cp_slushy_r4b4.geo.json", mirror(2)), LOOKED)
+variant("cup_handle_on_the_other_side", geo_edit("cp_food_cappuccino.geo.json", mirror(0)), LOOKED)
 variant("fountain_inner_part_moved", geo_edit("cp_chocolate_fountain_on.geo.json", lambda g: cubes(g)[4]["origin"].__setitem__(0, round(cubes(g)[4]["origin"][0] + 0.3, 1))), LOOKED)
 variant("fryer_handle_moved", geo_edit("cp_air_fryer.geo.json", lambda g: cubes(g)[2]["origin"].__setitem__(0, 2)), LOOKED)
-variant("food_bigger_on_every_plate", geo_edit("cp_food_plate.geo.json", lambda g: cubes(g)[5].update(origin=[-5, 1, -5], size=[10, 3, 10])), LOOKED)
+variant("burger_part_bigger", geo_edit("cp_food_burger.geo.json", lambda g: cubes(g)[5]["size"].__setitem__(1, cubes(g)[5]["size"][1] + 0.5)), LOOKED)
 variant("coffee_pot_lower", geo_edit("cp_coffee.geo.json", lambda g: cubes(g)[3]["size"].__setitem__(1, 2)), LOOKED)
 variant("fountain_one_part_twice", geo_edit("cp_chocolate_fountain_on.geo.json", lambda g: cubes(g).__setitem__(60, json.loads(json.dumps(cubes(g)[61])))), LOOKED)
 variant("fountain_part_jumps_when_switched", geo_edit("cp_chocolate_fountain_off.geo.json", lambda g: cubes(g)[38]["size"].__setitem__(2, round(cubes(g)[38]["size"][2] + 0.1, 1))), "a part would jump when the block is switched")
-variant("face_from_another_place", geo_edit("cp_slushy_maker.geo.json", lambda g: cubes(g)[7]["uv"]["north"].__setitem__("uv", [20, 150])), LOOKED)
+variant("face_from_another_place", geo_edit("cp_slushy_r4b4.geo.json", lambda g: one_face(g, lambda u: u.__setitem__("uv", [20, 150]))), LOOKED)
 variant("tank_face_shifted", geo_edit("cp_water_filter.geo.json", lambda g: cubes(g)[6]["uv"]["north"].__setitem__("uv", [cubes(g)[6]["uv"]["north"]["uv"][0] + 3, cubes(g)[6]["uv"]["north"]["uv"][1] + 3])), LOOKED)
-variant("food_shows_the_plates_picture", geo_edit("cp_food_plate.geo.json", lambda g: cubes(g)[5]["uv"]["north"].__setitem__("uv", [16, 0])), LOOKED)
-variant("fruit_face_half_the_picture", geo_edit("cp_food_fruit.geo.json", lambda g: cubes(g)[0]["uv"]["north"].__setitem__("uv_size", [8, 8])), LOOKED)
+variant("burger_shows_another_place", geo_edit("cp_food_burger.geo.json", lambda g: one_face(g, lambda u: u.__setitem__("uv", [u["uv"][0] + (1 if u["uv"][0] < 9 else -1), u["uv"][1]]))), LOOKED)
+variant("fruit_face_part_of_the_picture", geo_edit("cp_food_strawberry.geo.json", lambda g: one_face(g, lambda u: u.__setitem__("uv_size", [v / 2 for v in u["uv_size"]]))), LOOKED)
 def swap_faces(g):
     c = cubes(g); a, b = json.loads(json.dumps(c[3]["uv"])), json.loads(json.dumps(c[6]["uv"])); c[3]["uv"], c[6]["uv"] = b, a
 variant("two_parts_with_each_others_faces", geo_edit("cp_chocolate_fountain_on.geo.json", swap_faces), LOOKED)
-variant("up_and_down_faces_not_turned", geo_edit("cp_slushy_maker.geo.json", unturn_up_down), LOOKED)
+variant("up_and_down_faces_not_turned", geo_edit("cp_slushy_r4b4.geo.json", unturn_up_down), LOOKED)
 NOT_LOOKED = "is not the picture that was looked at"
 def swap_files(a, b):
     A = [x for x in ZSRC.namelist() if x.endswith(a)][0]; B = [x for x in ZSRC.namelist() if x.endswith(b)][0]
@@ -298,7 +310,7 @@ def strip(count, order=None, each=None):
     return fn
 variant("two_foods_with_each_others_picture", swap_files("textures/blocks/cp_placed_taco.png", "textures/blocks/cp_placed_burger.png"), "(it is the picture of textures/blocks/cp_placed_")
 variant("lemon_is_a_bagel", copy_of("textures/blocks/cp_placed_lemon.png", "textures/blocks/cp_placed_bagel.png"), "(it is the picture of textures/blocks/cp_placed_bagel.png)")
-variant("ramen_tiles_swapped", png_edit("cp_placed_ramen.png", lambda im: (lambda a, b: (im.paste(b, (0, 0)), im.paste(a, (16, 0)), im)[2])(im.crop((0, 0, 16, 16)), im.crop((16, 0, 32, 16)))), NOT_LOOKED)
+variant("ramen_upside_down", png_edit("cp_placed_ramen.png", upside_down), NOT_LOOKED)
 variant("coffee_tile_rows_swapped", png_edit("cp_coffee.png", lambda im: roll_rows(im, 16)), NOT_LOOKED)
 variant("fryer_on_looks_switched_off", copy_of("textures/blocks/cp_air_fryer_on.png", "textures/blocks/cp_air_fryer.png"), "(it is the picture of textures/blocks/cp_air_fryer.png)")
 variant("fountain_off_shows_chocolate", copy_of("textures/blocks/cp_chocolate_fountain_off.png", "textures/blocks/cp_chocolate_fountain_on.png"), NOT_LOOKED)
@@ -313,12 +325,12 @@ def terrain_edit(fn):
     return e
 variant("taco_key_gives_the_burger", terrain_edit(lambda t: t.__setitem__("cp_placed_taco", {"textures": "textures/blocks/cp_placed_burger"})), "terrain_texture.json must give the texture cp_placed_taco")
 variant("fryer_on_key_gives_off", terrain_edit(lambda t: t.__setitem__("cp_air_fryer_on", {"textures": "textures/blocks/cp_air_fryer"})), "terrain_texture.json must give the texture cp_air_fryer_on")
-variant("ice_runs_backwards", png_edit("cp_slushy_maker_animated.png", strip(16, order=[0] + list(range(15, 0, -1)))), "the order is wrong")
-variant("ice_one_picture_again", png_edit("cp_slushy_maker_animated.png", strip(16, order=[0, 1, 2, 3, 4, 5, 6, 7, 8, 4, 10, 11, 12, 13, 14, 15])), "is picture 4 again")
-variant("ice_pictures_shifted", png_edit("cp_slushy_maker_animated.png", strip(16, each=lambda k, f: f if k == 0 else roll_rows(f, 3))), "not the picture that was looked at")
-variant("chocolate_two_pictures_swapped", png_edit("cp_chocolate_fountain_on_flow.png", strip(8, order=[0, 1, 2, 5, 4, 3, 6, 7])), "the order is wrong")
-variant("chocolate_half_a_loop", png_edit("cp_chocolate_fountain_on_flow.png", strip(8, order=[0, 1, 2, 3, 0, 1, 2, 3])), "again - all 8 pictures")
-variant("chocolate_two_pictures_only", png_edit("cp_chocolate_fountain_on_flow.png", strip(8, order=[0, 1, 0, 1, 0, 1, 0, 1])), "again - all 8 pictures")
+variant("ice_runs_backwards", png_edit("cp_slush_moving_frames.png", strip(16, order=[0] + list(range(15, 0, -1)))), "the order is wrong")
+variant("ice_one_picture_again", png_edit("cp_slush_moving_frames.png", strip(16, order=[0, 1, 2, 3, 4, 5, 6, 7, 8, 4, 10, 11, 12, 13, 14, 15])), "is picture 4 again")
+variant("ice_pictures_shifted", png_edit("cp_slush_moving_frames.png", strip(16, each=lambda k, f: f if k == 0 else roll_rows(f, 3))), "not the picture that was looked at")
+variant("chocolate_two_pictures_swapped", png_edit("cp_chocolate_flow_frames.png", strip(8, order=[0, 1, 2, 5, 4, 3, 6, 7])), "the order is wrong")
+variant("chocolate_half_a_loop", png_edit("cp_chocolate_flow_frames.png", strip(8, order=[0, 1, 2, 3, 0, 1, 2, 3])), "again - all 8 pictures")
+variant("chocolate_two_pictures_only", png_edit("cp_chocolate_flow_frames.png", strip(8, order=[0, 1, 0, 1, 0, 1, 0, 1])), "again - all 8 pictures")
 def lang_edit(fn):
     def e(name, data):
         if name.endswith("texts/en_US.lang"): return fn(data.decode("utf-8")).encode("utf-8")
@@ -338,13 +350,38 @@ variant("fountain_in_a_too_new_format", doc_file("chocolate_fountain", lambda d:
 variant("pizza_slice_list_misspelt", block_file("placed_pizza_slice", lambda b: b["description"]["menu_category"].__setitem__("category", "itmes")), "menu_category is")
 variant("knife_block_not_in_the_list", block_file("knife_block", lambda b: b["description"].pop("menu_category")), "menu_category is")
 variant("burger_cannot_be_broken", block_file("placed_burger", lambda b: b["components"].__setitem__("minecraft:destructible_by_mining", False)), "breaking it by hand")
-variant("slushy_maker_takes_ten_minutes", block_file("slushy_maker", lambda b: b["components"]["minecraft:destructible_by_mining"].__setitem__("seconds_to_destroy", 600)), "breaking it by hand")
+variant("slushy_maker_takes_ten_minutes", block_file("slushy_maker", lambda b: b["components"]["minecraft:destructible_by_mining"].__setitem__("seconds_to_destroy", 600)), "seconds_to_destroy' is 600")
 def ok_other_bytes(n, d):
-    if not n.endswith("textures/blocks/cp_slushy_maker_animated.png"): return d
+    if not n.endswith("textures/blocks/cp_slush_moving_frames.png"): return d
     from PIL import Image
     im = Image.open(io.BytesIO(d)); out = io.BytesIO(); im.save(out, "PNG", compress_level=1); return out.getvalue()
 variant("ok_ice_stored_another_way", ok_other_bytes)
 
+# ---- v0.20.5: textures of their own for some parts, faces left out, levels, dishes, spills
+def drop_face(k, f): return lambda g: cubes(g)[k]["uv"].pop(f)
+def add_big(name, data):                       # a moving texture as big as before v0.20.5 (the game copies every picture of it, all the time)
+    from PIL import Image
+    if name.endswith("textures/blocks/cp_slush_moving_frames.png") or name.endswith("textures/blocks/cp_slush_moving.png"):
+        im = Image.open(io.BytesIO(data)); im = im.resize((im.size[0] * 4, im.size[1] * 4), 0); out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue()
+    return data
+variant("ice_texture_big_again", add_big, "keep it small")
+variant("ice_still_while_on", block_file("slushy_maker", lambda b: perm(b, "cp:on")["components"]["minecraft:material_instances"]["slush"].__setitem__("texture", "cp_slush_still")), "the table says")
+variant("ice_moves_while_off", block_file("slushy_maker", lambda b: b["components"]["minecraft:material_instances"]["slush"].__setitem__("texture", "cp_slush_moving")), "the table says")
+variant("slushy_tanks_swapped", geo_edit("cp_slushy_r1b4.geo.json", mirror(0)), "slush stands")
+variant("slushy_one_cup_too_high", geo_edit("cp_slushy_r1b0.geo.json", lambda g: [c["origin"].__setitem__(1, c["origin"][1] + 1) for c in cubes(g)[75:]]), "slush stands")
+variant("parts_with_an_unknown_texture", block_file("chocolate_fountain", lambda b: perm(b, "cp:on")["components"]["minecraft:material_instances"]["flow"].__setitem__("texture", "cp_vending")), "PART_TEXTURES")
+variant("parts_without_their_texture", block_file("chocolate_fountain", lambda b: perm(b, "cp:on")["components"]["minecraft:material_instances"].pop("flow")), "which the block does not name")
+variant("a_face_one_can_see_left_out", geo_edit("cp_chocolate_fountain_off.geo.json", drop_face(0, "north")), "shows a hole there")
+variant("burger_plate_not_given_back", block_file("placed_burger", lambda b: perm(b, "cp:dish') == 1")["components"].__setitem__("minecraft:loot", "loot_tables/cp_nothing.json")), "broken it must drop")
+variant("latte_gives_a_plate", block_file("placed_latte", lambda b: perm(b, "cp:dish') == 1")["components"].__setitem__("minecraft:loot", "loot_tables/cp/burger_1.json")), "broken it must drop")
+variant("spilled_plate_in_the_creative_list", block_file("spilled_plate_red", lambda b: b["description"].__setitem__("menu_category", {"category": "items"})), "menu_category is")
+variant("spilled_plate_gives_nothing", block_file("spilled_plate_red", lambda b: b["components"].__setitem__("minecraft:loot", "loot_tables/cp_nothing.json")), "broken it must drop the plate")
+variant("puddle_stops_the_player", block_file("slush_spill", lambda b: b["components"].__setitem__("minecraft:collision_box", True)), "must be walked through")
+variant("puddle_of_the_other_colour", block_file("slush_spill", lambda b: b["permutations"][0]["components"].__setitem__("minecraft:geometry", "geometry.cp_slush_blue_3")), "do not pick its six models")
+variant("vending_shows_another_place", geo_edit("cp_vending.geo.json", lambda g: cubes(g)[0]["uv"]["north"]["uv"].__setitem__(0, cubes(g)[0]["uv"]["north"]["uv"][0] + 8)), "same dots as in the older add-on", needs_old=True)
+
+for w in waiting:
+    good, line = w.result(); print(line); ok.append(good)
 print("cases: %d | as they must be: %d%s" % (len(ok), sum(ok), " | left out (they need --old): %d" % len(left_out) if left_out else ""))
 if left_out: print("NOTE: without --old this is not the whole self-test: " + ", ".join(left_out))
 print("all noticed:", all(ok))

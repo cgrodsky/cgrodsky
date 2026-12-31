@@ -24,9 +24,14 @@ const ROUNDS = { 'cp:microwave': 3, 'cp:toaster': 3, 'cp:oven': 4, 'cp:teapot': 
 const FOOD = [['cp:hot_dog', 3], ['cp:tea', 1], ['cp:bread_loaf', 5], ['cp:ketchup', 2]];
 // Since v0.20.4 the Coffee Machine and the Water Filter are his models and turn to face the player. One that an
 // older version put down had no such state: it must come back as the same block, not turned ("south").
-const TURNS = ['cp:coffee', 'cp:water_filter'];
+// The same since v0.20.5 for the four dishes.
+const TURNS = ['cp:coffee', 'cp:water_filter', 'cp:bowl', 'cp:drinking_glass', 'cp:mug', 'cp:plate'];
 const kept = s => TURNS.includes(s) ? s + '{"minecraft:cardinal_direction":"south"}' : s;
-const NEW_ITEM = 'cp:marshmallow';                       // only v0.20.4 and later have it (OLD_ADDON must be older than that)
+const NEW_ITEM = 'cp:red_slushy';                        // only v0.20.5 and later have it (OLD_ADDON must be older than that)
+// Blocks only v0.20.4 has (an older OLD_ADDON: left out). v0.20.5 gave them more states: they must keep the ones they had.
+const LATER = [['cp:placed_burger', {}], ['cp:placed_latte', {}], ['cp:placed_smoothie', {}], ['cp:slushy_maker', { 'cp:on': true }], ['cp:slushy_maker', { 'cp:on': false }], ['cp:chocolate_fountain', { 'cp:on': true }], ['cp:knife_block', {}]];
+const laterAt = i => ({ x: C.x - 9 + i * 2, y: C.y, z: 0 });
+const states = b => b.permutation.getAllStates();
 const CHEST = { x: C.x + 6, y: C.y, z: 8 };
 const rowAt = i => ({ x: C.x - 9 + i, y: C.y, z: 2 });
 const midAt = m => ({ x: C.x + m[2], y: C.y, z: m[3] });
@@ -47,12 +52,13 @@ function* run(dim) {
     const notThere = [];
     BLOCKS.forEach((id, i) => { try { dim.setBlockType(rowAt(i), id); } catch (e) { notThere.push(id); } });
     for (const m of MID) { dim.setBlockType(midAt(m), m[0]); dim.getBlock(midAt(m)).setPermutation(BlockPermutation.resolve(m[0], { 'cp:anim': m[1] })); }
+    const later = LATER.map(([id, how], i) => { if (!knows(id)) return null; dim.getBlock(laterAt(i)).setPermutation(BlockPermutation.resolve(id, { ...how, 'minecraft:cardinal_direction': 'east' })); return states(dim.getBlock(laterAt(i))); });
     dim.setBlockType(CHEST, 'minecraft:chest');
     yield 5;
     const c = dim.getBlock(CHEST).getComponent('minecraft:inventory').container;
     FOOD.forEach(([id, n], i) => c.setItem(i, new ItemStack(id, n)));
     yield 20;
-    const left = { row: BLOCKS.map((id, i) => st(dim, rowAt(i))), mid: MID.map(m => st(dim, midAt(m))), chest: chestList(dim) };
+    const left = { row: BLOCKS.map((id, i) => st(dim, rowAt(i))), mid: MID.map(m => st(dim, midAt(m))), chest: chestList(dim), later };
     verdict('every block of the mod stands, and the six machines are on the pictures they were left on',
       notThere.length === 0 && left.row.every((s, i) => s.startsWith(BLOCKS[i])) && MID.every((m, i) => left.mid[i].startsWith(m[0]) && left.mid[i].includes('"cp:anim":' + m[1])) && same(left.chest.map(String), FOOD.map(String)),
       'not in this version: ' + j(notThere) + ' | ' + j(left));
@@ -67,7 +73,8 @@ function* run(dim) {
   verdict('the world now runs the NEW version (it knows ' + NEW_ITEM + ')', knows(NEW_ITEM), 'knows it: ' + knows(NEW_ITEM));
   const want = left.row.map(kept);
   const now = { row: BLOCKS.map((id, i) => st(dim, rowAt(i))), mid: MID.map(m => st(dim, midAt(m))), chest: chestList(dim) };
-  verdict('every block still stands, as the same block and in the same state (a Coffee Machine / Water Filter from before v0.20.4: not turned)', same(now.row, want), j(now.row.map((s, i) => s === left.row[i] ? 'same' : left.row[i] + ' -> ' + s)));
+  const laterKept = LATER.map(([id], i) => { const b = dim.getBlock(laterAt(i)), o = left.later[i]; return !o || (b.typeId === id && Object.keys(o).every(k => b.permutation.getState(k) === o[k])); });
+  verdict('every block still stands, as the same block and in the same state (one that turns to face the player only now: not turned)', same(now.row, want) && laterKept.every(Boolean), 'blocks of v0.20.4: ' + (left.later.some(Boolean) ? j(laterKept) + ' ' + j(LATER.map((l, i) => left.later[i] && states(dim.getBlock(laterAt(i))))) : 'not in the older file') + ' | ' + j(now.row.map((s, i) => s === left.row[i] ? 'same' : left.row[i] + ' -> ' + s)));
   verdict('the six machines left in the middle of a movement are still on the picture they were left on (nobody is in the world yet)', same(now.mid, left.mid), j(now.mid.map((s, i) => s === left.mid[i] ? s : left.mid[i] + ' -> ' + s)));
   verdict('the chest still holds the mod\'s food', same(now.chest.map(String), left.chest.map(String)), j(now.chest));
 
