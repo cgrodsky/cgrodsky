@@ -1,10 +1,13 @@
 # Cooking Plus — Progress
 
+## v0.20.7
+- Vending Machine recipe from his picture: any color of wool or concrete = that color of machine, any trapdoor works.
+- His new Waffle Iron model.
+
 ## v0.20.6
 - Vending Machine: his picture is the menu. Pick a thing, put diamonds in, PURCHASE, the PURCHASING window, change back.
 - Five new things to eat and drink from that picture: Soda Can, Bottled Water, Chips, Chocolate Bar, Energy Drink.
 - 16 colours of the machine (one per wool colour). They turn to face the player.
-- Next: the crafting recipe (needs his picture).
 
 ## v0.20.5
 - Lag: only the slush and the chocolate that really move are moving pictures now (64 x 64 instead of 256 x 256), hidden faces are gone, the Vending Machine's picture is packed tight.

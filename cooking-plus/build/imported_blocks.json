@@ -5729,8 +5729,8 @@
     16
    ]
   },
-  "from": "cooking_plus_blockbench_complete.zip / waffle_iron.json",
-  "parts": 5
+  "from": "waffle_iron.bbmodel",
+  "parts": 8
  },
  "water_filter": {
   "bounds": [

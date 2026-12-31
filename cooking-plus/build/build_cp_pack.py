@@ -17,7 +17,7 @@ RP_MOD   ="c0face01-0005-4a10-9b00-c00000000005"
 # Step only the THIRD number from now on (0.20.1 -> 0.20.2 ...). A world whose saved pack version is gone finds a
 # higher third number by itself, but never a higher second number: it then runs without the mod and the mod's
 # items vanish from chests (measured on a real 1.26.71 server, see CLAUDE.md).
-VER=[0,20,6]; ENG=[1,21,80]
+VER=[0,20,7]; ENG=[1,21,80]
 VTXT="v%d.%d"%(VER[0],VER[1])+(".%d"%VER[2] if VER[2] else "")   # in both pack names: two installed versions must be easy to tell apart
 
 # ---- BP manifest ----
@@ -315,6 +315,19 @@ json.dump(shaped("machete",["  I"," I ","S  "],{"I":"minecraft:iron_ingot","S":"
 for _rn,_slab in (("empty_slushy_cup","minecraft:quartz_slab"),("empty_slushy_cup_smooth","minecraft:smooth_quartz_slab")):
     json.dump(shaped_n(_rn,[" B ","SSS"],{"B":"minecraft:glass_bottle","S":_slab},"cp:empty_slushy_cup",16),
               open(os.path.join(OUT_BP,"recipes","cp_"+_rn+".json"),"w"), indent=1)
+
+# The Vending Machine (Cam's picture IMG_1870: "different color wool means different color machine, which trap door
+# doesn't matter"). The picture shows concrete, his words say wool: both work. The game has no tag for "any trapdoor"
+# (asked on a real 1.26.71 server), so every kind has recipes of its own: 16 colours x 2 x 22 trapdoors.
+TRAPDOORS=["trapdoor"]+[w+"_trapdoor" for w in ("spruce","birch","jungle","acacia","dark_oak","mangrove","cherry","pale_oak","bamboo","poplar",
+  "crimson","warped","iron","copper","exposed_copper","weathered_copper","oxidized_copper","waxed_copper","waxed_exposed_copper","waxed_weathered_copper","waxed_oxidized_copper")]
+for _c in WOOL:
+    for _m in ("wool","concrete"):
+        for _t in TRAPDOORS:
+            _rn="vending_%s_%s_%s"%(_c,_m,_t)
+            json.dump(shaped(_rn,["WCI","RGR","ITW"],{"W":"minecraft:%s_%s"%(_c,_m),"C":"minecraft:chest","I":"minecraft:iron_ingot",
+                      "R":"minecraft:redstone","G":"minecraft:glass","T":"minecraft:"+_t},"cp:vending_"+_c),
+                      open(os.path.join(OUT_BP,"recipes","cp_"+_rn+".json"),"w"), separators=(",",":"))
 
 # ---- cocoa tree set (Cam's EXACT Java models + textures) ----
 # log = full block (all faces cocoa_bark); leaves = full block, cutout; hanging pod = converted geo.

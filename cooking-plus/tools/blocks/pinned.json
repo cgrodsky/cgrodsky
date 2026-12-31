@@ -12642,12 +12642,15 @@
    "22d02f0c8a86"
   ],
   "geometry.cp_waffle_iron": [
-   "32x16",
-   "e57d1f9738ec",
-   "b9bb1ccc28a8",
-   "a3af6ae09fca",
-   "60fa6d8e5381",
-   "2f6e063ee6c9"
+   "256x256",
+   "a97bd27468b5",
+   "df4ad8379eb3",
+   "baac1dca3b8b",
+   "8d783831996d",
+   "8594194b7916",
+   "be43ce035449",
+   "0fe5884c0e33",
+   "514de8bfd8be"
   ],
   "geometry.cp_water_filter": [
    "256x128",
@@ -12943,9 +12946,9 @@
   "textures/blocks/cp_vending_case_red.png": "fdc57c8a59a62156d379111b",
   "textures/blocks/cp_vending_case_white.png": "84d14e8c03ed8c7f051d5cb7",
   "textures/blocks/cp_vending_case_yellow.png": "0557575144d9b166efdf9ad8",
-  "textures/blocks/cp_waffle_iron.png": "11953626d1470edefb5da4b7",
+  "textures/blocks/cp_waffle_iron.png": "4b89fed9ec2cb925457051a4",
   "textures/blocks/cp_water_filter.png": "08ec26072301858f87b6a701"
  },
- "version": "0.20.6",
+ "version": "0.20.7",
  "what": "check sums of the new models (one per part: place, size, the piece of the texture on each face) and of every dot of the new textures, written from an add-on whose models and textures were drawn and looked at; see check_blocks.py step 11"
 }

@@ -4,7 +4,7 @@
     python3 cooking-plus/build/import_models.py [--check]
 
 Reads (his files, untouched, in cooking-plus/assets/uploads/):
-    water_filter.bbmodel, knife_block.bbmodel                 Blockbench projects with the texture inside
+    water_filter.bbmodel, knife_block.bbmodel, waffle_iron.bbmodel   Blockbench projects with the texture inside
     Cooking_Plus_Chocolate_Fountain_Assets.zip                two Blockbench projects (off / on), 8 pictures of
                                                               flowing chocolate, 7 item pictures
     cooking_plus_assets_and_recipes.zip                       Java block models + flat 16 x 16 textures
@@ -12,7 +12,7 @@ Reads (his files, untouched, in cooking-plus/assets/uploads/):
     Cooking_Plus_Slushy_Animation.zip                         two Blockbench projects (empty / running), 16 pictures
                                                               of moving ice
     cooking_plus_blockbench_complete.zip                      Java block models + textures of five more machines
-                                                              (deep fryer, stand mixer, pasta press, waffle iron,
+                                                              (deep fryer, stand mixer, pasta press,
                                                               popcorn maker)
     cooking_plus_all_placeable_models.zip                     the NAMES of the 170 placeable foods. (Its models were
                                                               eight plain box shapes with flat squares on them; Cam:
@@ -286,7 +286,7 @@ def png_bytes(im):
 
 MACHINES = {      # his machine models of cooking_plus_blockbench_complete.zip -> their textures; True = one of them is glass
     "deep_fryer": (("deep_fryer_side", "cooking_oil", "fryer_basket"), False), "stand_mixer": (("stand_mixer_side", "stand_mixer_bowl"), False),
-    "pasta_press": (("pasta_press_iron", "pasta_press_brass"), False), "waffle_iron": (("waffle_iron_side", "waffle_iron_plate"), False),
+    "pasta_press": (("pasta_press_iron", "pasta_press_brass"), False),
     "popcorn_maker": (("popcorn_maker_top", "popcorn_maker_glass"), True)}
 
 # ---- moving textures (v0.20.5). The game copies EVERY picture of a moving texture into its big block picture,
@@ -398,6 +398,26 @@ def make():
         hide_covered(cubes); block(key, cubes, tex.size[0], tex.size[1], key + ".bbmodel")
         meta[key]["moved"] = round(float(moved), 2)
         out["cp_%s.png" % key] = png_bytes(fill_unused(tex, shown_mask(cubes, *tex.size)))
+
+    # --- his Waffle Iron (v0.20.7; it took the place of the one in the older zip): a Blockbench project of the kind
+    #     "Java block" with several textures inside. There a face's numbers count in sixteenths of its texture, whatever
+    #     the texture's size. Every piece a face shows goes dot by dot into one small picture.
+    bb = json.load(open(os.path.join(UP, "waffle_iron.bbmodel"), encoding="utf-8")); assert bb["meta"]["model_format"] == "java_block"
+    pics = [Image.open(io.BytesIO(base64.b64decode(t["source"].split(",", 1)[1]))).convert("RGBA") if t.get("source") else None for t in bb["textures"]]
+    flat = {"meta": {"model_format": "bedrock", "box_uv": False}, "elements": []}; big = Image.new("RGBA", (max(p.size[0] for p in pics if p), sum(p.size[1] for p in pics if p)), (0, 0, 0, 0)); row = {}; y = 0
+    for i, p in enumerate(pics):
+        if p: big.paste(p, (0, y)); row[i] = y; y += p.size[1]
+    for e in bb["elements"]:                                   # Java counts from the block's corner, Bedrock from its middle (x, z)
+        n = dict(e, **{"from": [e["from"][0] - 8, e["from"][1], e["from"][2] - 8], "to": [e["to"][0] - 8, e["to"][1], e["to"][2] - 8], "faces": {}})
+        for f, fd in e["faces"].items():
+            i = fd["texture"]; k = pics[i].size[0] / 16.0; u = [v * k for v in fd["uv"]]
+            n["faces"][f] = dict(fd, uv=[u[0], u[1] + row[i], u[2], u[3] + row[i]])
+        flat["elements"].append(n)
+    cubes, moved = bb_cubes(flat, "waffle_iron"); assert moved == 0; hide_covered(cubes)
+    (small,), at, W, H = sheet_of([rect(u) for c in cubes for u in c["uv"].values()], [big])
+    for c in cubes:
+        for f, u in c["uv"].items(): r = rect(u); c["uv"][f] = point(u, *at[r], r[2] - r[0], r[3] - r[1])
+    block("waffle_iron", cubes, W, H, "waffle_iron.bbmodel"); out["cp_waffle_iron.png"] = png_bytes(fill_unused(small, shown_mask(cubes, W, H)))
 
     # --- the Chocolate Fountain and the Slushy Maker: a still model and a running one, whose texture is
     #     several pictures one under the other (the game plays them: textures/flipbook_textures.json)

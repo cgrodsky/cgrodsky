@@ -1,6 +1,6 @@
 # Cooking Plus - everything the mod adds
 
-Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.6 (226 blocks + 316 items = 542 things).
+Everything here is NOT vanilla Minecraft. Taken straight from the mod file, v0.20.7 (226 blocks + 316 items = 542 things).
 The name after the dash is what you type in commands, like `/give @s cp:taco`.
 
 ## Machines (blocks you place and tap) (18)

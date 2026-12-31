@@ -32,7 +32,7 @@ file is committed to GitHub).
   to JSON at any Bedrock version, but the REAL item moves fine via trade/clone). Build: `build_v141.py`.
 - **`cooking-plus.mcaddon`** + **`cooking-plus/`** — the "Cooking Plus" mod (kitchen machines with
   painted UIs, ~285 food items cut from Cam's own sprite sheets, recipes, food effects). Designed by
-  Cam. **Current version: v0.20.6** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
+  Cam. **Current version: v0.20.7** (`VER` in `cooking-plus/build/build_cp_pack.py`). See
   "Working on Cooking Plus" below.
 - **`cooking-plus/prototypes/`** — stand-alone single-machine test add-ons Cam builds outside this
   repo and hands over for debugging (Coffee Machine V1.4.1, Water Filter V1.2). His uploads are kept
@@ -114,7 +114,8 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
   the test hook into the old pack too, so the test can read what the old script saved).
   `play/plates.js`: food needs its dish, drinks spill on a plate, what comes back.
   `play/vending.js`: the Vending Machine's two screens, diamonds in and out, the 16 colours.
-  Run all fourteen before a file goes out (each into its own new folder; the last line must be
+  `play/vending_recipe.js`: the game crafts every one of the 704 Vending Machine recipes.
+  Run all fifteen before a file goes out (each into its own new folder; the last line must be
   `--- clean`; `update` once with the last release and once with an older one); up to three servers
   at once work fine.
   Each scenario says in its first lines what a full run of it is (`// starts: 2`, `// needs: OLD_ADDON`,
@@ -344,8 +345,16 @@ Typical build loop (run from repo root, use the scratchpad for temp files):
     in it (0..99), `buy` = a sale under way. The sale is booked at the press, so nothing is lost or doubled when the
     menu closes. The PURCHASING window is closed by `uiManager.closeAllForms`.
   - 16 colours = 16 blocks `cp:vending_<wool colour>` (set `VENDS`: all one machine), one model, one small case texture each
-    (`make_vending_colours.py`). No crafting recipe yet: Cam's recipe picture never arrived (his words: wool colour =
-    machine colour, any trapdoor works).
+    (`make_vending_colours.py`).
+- **v0.20.7:** the Vending Machine's recipe (his picture IMG_1870: `WCI / RGR / ITW`; W = wool OR concrete of the machine's
+  colour - the picture shows concrete, his words say wool - T = any trapdoor). The game has no item tag for trapdoors or
+  concrete (asked with `ItemStack.getTags()` on 1.26.71), so the build writes 16 x 2 x 22 = 704 small recipe files; a new
+  kind of trapdoor in the game = one more name in `TRAPDOORS` (the play test counts them). The Waffle Iron is his newer
+  model `waffle_iron.bbmodel` (Blockbench "Java block" project: a face's numbers are sixteenths of its texture, whatever
+  its size); it still only stands there. `play/update.js` needs an item only the new version has: v0.20.7 has none over
+  v0.20.6, so its update runs are from v0.20.5 and older.
+- **PlayStation:** a console cannot open `.mcaddon` files. The way in is a world on the iPad (joined from the Friends tab)
+  or a Realm with the packs on. Not tried here; whether a Realm keeps "Beta APIs" is not confirmed anywhere we looked.
 - **Sounds:** Cam sent four stock sounds from Pixabay as `.mp3`. Their licence does not allow passing
   the plain files on, so they are NOT in git (`.gitignore`; names and sources in
   `cooking-plus/assets/uploads/sounds/SOURCES.md`). `python3 cooking-plus/tools/sounds/make_sounds.py`

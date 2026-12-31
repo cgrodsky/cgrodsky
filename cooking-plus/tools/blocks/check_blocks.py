@@ -218,7 +218,7 @@ MODEL_BLOCKS = {
     "cp:deep_fryer":        ("geometry.cp_deep_fryer", 8, "cp_deep_fryer", "opaque", None, [-7, 0, -8], [14, 12, 15]),
     "cp:stand_mixer":       ("geometry.cp_stand_mixer", 6, "cp_stand_mixer", "opaque", None, [-6, 0, -7], [12, 15, 14]),
     "cp:pasta_press":       ("geometry.cp_pasta_press", 6, "cp_pasta_press", "opaque", None, [-7, 0, -6], [13, 15, 12]),
-    "cp:waffle_iron":       ("geometry.cp_waffle_iron", 5, "cp_waffle_iron", "opaque", None, [-7, 0, -8], [14, 7.5, 16]),
+    "cp:waffle_iron":       ("geometry.cp_waffle_iron", 8, "cp_waffle_iron", "opaque", None, [-7, 0, -8], [14, 7.5, 16]),
     "cp:popcorn_maker":     ("geometry.cp_popcorn_maker", 5, "cp_popcorn_maker", "blend", None, [-7, 0, -7], [14, 16, 14]),
     "cp:knife_block":        ("geometry.cp_knife_block", 35, "cp_knife_block", "opaque", None, [-5.7, 0, -4.8], [11.4, 13.4, 9.6]),
     "cp:air_fryer":          ("geometry.cp_air_fryer", 3, "cp_air_fryer", "opaque", ("geometry.cp_air_fryer", 3, "cp_air_fryer_on"), [-6, 0, -7.5], [12, 14, 13.5]),
@@ -293,17 +293,16 @@ MENU = {"category": "items"}
 # in the running one (counted in his Blockbench files) - they must not move when the block is switched.
 SAME_PARTS = {"geometry.cp_chocolate_fountain_off": ("geometry.cp_chocolate_fountain_on", 61)}
 PINS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pinned.json")
-# Compared with v0.20.5: the Vending Machine turns to face the player now and has 16 coloured sisters; everything else
-# must be what it was.
+# Compared with v0.20.6: the Waffle Iron is his newer model; everything else must be what it was.
 OVERHANG = {"cp:deep_fryer", "cp:stand_mixer", "cp:pasta_press", "cp:waffle_iron", "cp:popcorn_maker"}     # models that reach past their block: the box stops at it
-BLOCKS_REDONE = {"cp:vending"}
-NEW_BLOCKS = {"cp:vending_" + c for c in COLOURS}
+BLOCKS_REDONE = {"cp:waffle_iron"}
+NEW_BLOCKS = set()
 _tx = lambda *n: {"textures/blocks/%s.png" % x for x in n}
 SLUSH_TEX = {"cp_slushy_maker_on", "cp_slushy_maker_off", "cp_slush_still", "cp_slush_moving", "cp_chocolate_flow"}
-NEW_TEXTURES = _tx(*("cp_vending_case_" + c for c in COLOURS))
-TEXTURES_REDONE = set()
+NEW_TEXTURES = set()
+TEXTURES_REDONE = _tx("cp_waffle_iron")
 GONE_ON_PURPOSE = set()
-TEXTURE_KEYS_CHANGED = {"cp_vending_case_" + c for c in COLOURS}
+TEXTURE_KEYS_CHANGED = set()
 PINNED_TEXTURES = (_tx(*(t for v in MODEL_BLOCKS.values() for t in [v[2]] + ([v[4][2]] if v[4] else [])), *SLUSH_TEX, "cp_vending", *("cp_vending_case_" + c for c in COLOURS)) | {f + ".png" for f, n, ticks in FLIPBOOKS.values()})
 MORE_PINNED_MODELS = ["geometry.cp_slushy_r%db%d" % (r, b) for r in range(5) for b in range(5)] + ["geometry.cp_slush_%s_%d" % (f, h) for f in ("red", "blue") for h in (1, 2, 3)] + ["geometry.cp_vending", "geometry.cp_vending_colour"]
 SAME_LOOK = {"cp:vending"}     # only the way it stands is new: every face must show the very dots it showed before
